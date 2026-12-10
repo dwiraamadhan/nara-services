@@ -16,18 +16,20 @@ class SchemaMigrationIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void shouldCreateAll24Tables43ForeignKeysAnd3Views() {
+    void shouldCreateAll27Tables48ForeignKeysAnd3Views() {
         Integer tableCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user_tables WHERE table_name <> 'flyway_schema_history'",
                 Integer.class
         );
-        assertThat(tableCount).isEqualTo(24);
+        // V1: 24 core tables + V6: EWALLET_PROVIDERS, BADGE_DEFINITIONS, QUEST_TEMPLATES
+        assertThat(tableCount).isEqualTo(27);
 
         Integer fkCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user_constraints WHERE constraint_type = 'R'",
                 Integer.class
         );
-        assertThat(fkCount).isEqualTo(43);
+        // V1: 43 FKs + V6: 5 FKs to the admin master tables
+        assertThat(fkCount).isEqualTo(48);
 
         Integer viewCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user_views WHERE view_name IN ('V_ALL_TRANSACTIONS', 'V_TRANSFER_DRAFT_STATE', 'V_EWALLET_DRAFT_STATE')",

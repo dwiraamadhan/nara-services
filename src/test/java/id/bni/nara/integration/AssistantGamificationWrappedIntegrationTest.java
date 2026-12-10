@@ -1,6 +1,7 @@
 package id.bni.nara.integration;
 
 import id.bni.nara.common.constants.ErrorCodeEnum;
+import id.bni.nara.common.util.WibTimeUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,13 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -42,6 +48,8 @@ class AssistantGamificationWrappedIntegrationTest {
         jdbcTemplate.update("UPDATE USER_CREDENTIALS SET pin_failed_count = 0, pin_locked_until = NULL WHERE user_id = 'usr_01'");
         jdbcTemplate.update("UPDATE ACCOUNTS SET effective_balance = 12500000 WHERE id = 'acc_01'");
         jdbcTemplate.update("UPDATE USER_PRIVACY_CONSENTS SET allow_anomaly_analysis = 1, allow_wrapped_analytics = 1, allow_quest_personalization = 1 WHERE user_id = 'usr_01'");
+        // The dev DB is shared with manual app runs, so put gamification back to the seed state before asserting on it.
+        resetGamificationToSeed();
 
         MvcResult custRes = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -69,11 +77,44 @@ class AssistantGamificationWrappedIntegrationTest {
         jdbcTemplate.update("UPDATE ACCOUNTS SET effective_balance = 12500000 WHERE id = 'acc_01'");
         jdbcTemplate.update("UPDATE EWALLET_ACCOUNTS SET cached_balance = 150000 WHERE id = 'tb_gopay_01'");
         jdbcTemplate.update("UPDATE USER_PRIVACY_CONSENTS SET allow_anomaly_analysis = 1, allow_wrapped_analytics = 1, allow_quest_personalization = 1 WHERE user_id = 'usr_01'");
-        jdbcTemplate.update("DELETE FROM USER_VOUCHERS WHERE source_quest_id = 'q_daily_s5'");
-        jdbcTemplate.update("UPDATE USER_QUESTS SET status = 'ACTIVE', claimed_at = NULL WHERE id = 'q_daily_s5'");
-        jdbcTemplate.update("UPDATE USER_QUESTS SET status = 'OFFERED' WHERE id = 'q_food_01'");
-        jdbcTemplate.update("UPDATE USER_BADGES SET progress_current = 0, is_unlocked = 0, unlocked_at = NULL WHERE id = 'bdg_voucher'");
-        jdbcTemplate.update("UPDATE RPG_PROFILES SET rpg_level = 3, xp = 320, next_level_xp = 500 WHERE user_id = 'usr_01'");
+        resetGamificationToSeed();
+    }
+
+    /** Mirrors R__demo_seed.sql for usr_01's quests, quest vouchers, initially locked badges and RPG profile. */
+    private void resetGamificationToSeed() {
+        jdbcTemplate.update("DELETE FROM USER_VOUCHERS WHERE user_id = 'usr_01' AND source_quest_id IN ('q_food_01', 'q_shop_01', 'q_daily_s5')");
+        jdbcTemplate.update("UPDATE USER_QUESTS SET status = 'OFFERED', claimed_at = NULL, current_spend = 185000, current_count = 0 WHERE id = 'q_food_01'");
+        jdbcTemplate.update("UPDATE USER_QUESTS SET status = 'OFFERED', claimed_at = NULL, current_spend = 120000, current_count = 0 WHERE id = 'q_shop_01'");
+        jdbcTemplate.update("UPDATE USER_QUESTS SET status = 'ACTIVE', claimed_at = NULL, current_spend = 0, current_count = 3 WHERE id = 'q_daily_s5'");
+        jdbcTemplate.update("UPDATE USER_BADGES SET progress_current = 0, is_unlocked = 0, unlocked_at = NULL WHERE user_id = 'usr_01' AND badge_code IN ('bdg_food', 'bdg_shop', 'bdg_split', 'bdg_voucher')");
+        jdbcTemplate.update("UPDATE RPG_PROFILES SET rpg_level = 3, xp = 320, next_level_xp = 500, pinned_badge_ids_json = '[\"bdg_starter\",\"bdg_investor\",\"bdg_bifast\"]' WHERE user_id = 'usr_01'");
+    }
+
+    /**
+     * Independent SQL oracle for the >= 20% anomaly rule: current-period DEBIT per category vs
+     * CATEGORY_MONTHLY_BASELINES. Ledger entries are append-only, so earlier runs keep adding transfers and
+     * top-ups to this month; the expectation is derived from the data rather than hardcoded to one category.
+     */
+    private Map<String, Double> qualifyingAnomalyPctByCategory(String period) {
+        Map<String, Double> pctByCategory = new HashMap<>();
+        jdbcTemplate.query("""
+                SELECT c.category_code,
+                       ROUND((c.curr_amt - b.baseline_avg_amount) * 100 / b.baseline_avg_amount, 1) AS pct
+                FROM (SELECT category_code, SUM(amount) AS curr_amt
+                      FROM v_all_transactions
+                      WHERE user_id = 'usr_01' AND period_ym = ? AND entry_type = 'DEBIT'
+                      GROUP BY category_code) c
+                JOIN CATEGORY_MONTHLY_BASELINES b
+                  ON b.user_id = 'usr_01' AND b.category_code = c.category_code AND b.baseline_avg_amount > 0
+                """,
+                rs -> {
+                    double pct = rs.getBigDecimal("pct").doubleValue();
+                    if (pct >= 20.0) {
+                        pctByCategory.put(rs.getString("category_code"), pct);
+                    }
+                },
+                period);
+        return pctByCategory;
     }
 
     @Test
@@ -157,8 +198,8 @@ class AssistantGamificationWrappedIntegrationTest {
                 .andExpect(jsonPath("$.data.intentType").value("MUTATION_QUERY"))
                 .andExpect(jsonPath("$.data.payload.totalAmount").value(0));
 
-        // 7. Spending Anomaly >= 20%
-        mockMvc.perform(post("/api/v1/assistant/chat")
+        // 7. Spending Anomaly >= 20%: top 3 qualifying categories by increase, matching the SQL oracle
+        MvcResult anomalyRes = mockMvc.perform(post("/api/v1/assistant/chat")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -166,8 +207,17 @@ class AssistantGamificationWrappedIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.intentType").value("SPENDING_ANOMALY"))
-                .andExpect(jsonPath("$.data.payload.anomalies[*].categoryCode",
-                        org.hamcrest.Matchers.hasItem("FOOD_BEVERAGE")));
+                .andReturn();
+        Map<String, Double> qualifying = qualifyingAnomalyPctByCategory(WibTimeUtil.currentPeriodYm());
+        List<JsonNode> anomalies = objectMapper.readTree(anomalyRes.getResponse().getContentAsString())
+                .path("data").path("payload").path("anomalies").valueStream().toList();
+        for (JsonNode item : anomalies) {
+            assertThat(qualifying).containsEntry(item.path("categoryCode").asString(), item.path("increasePercentage").asDouble());
+        }
+        // Compare percentages rather than codes so a tie at the 3rd slot cannot make the test flaky.
+        List<Double> expectedTopPcts = qualifying.values().stream().sorted(Comparator.reverseOrder()).limit(3).toList();
+        assertThat(anomalies.stream().map(a -> a.path("increasePercentage").asDouble()).toList())
+                .containsExactlyElementsOf(expectedTopPcts);
 
         // 8. Empty voice upload fails cleanly with 400 VALIDATION_ERROR
         MockMultipartFile emptyAudio = new MockMultipartFile("audio", "empty.m4a", "audio/m4a", new byte[0]);
