@@ -4,12 +4,11 @@ import id.bni.nara.module.assistant.ai.PromptGuardrail;
 import id.bni.nara.module.assistant.parser.ConversationEdgeCases;
 import id.bni.nara.module.assistant.parser.ConversationEdgeCases.Kind;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
-import id.bni.nara.module.assistant.service.TransferFollowUpService;
+import id.bni.nara.module.assistant.parser.TransferFollowUpParser;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.file.Files;
@@ -24,8 +23,7 @@ class EdgeCaseTest {
 
     private final Tier0IndonesianParser parser = new Tier0IndonesianParser();
     private final ConversationEdgeCases edgeCases = new ConversationEdgeCases(parser);
-    private final TransferFollowUpService followUp =
-            new TransferFollowUpService(new JdbcTemplate(), parser, null, new ObjectMapper());
+    private final TransferFollowUpParser followUpParser = new TransferFollowUpParser(parser);
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
@@ -107,7 +105,7 @@ class EdgeCaseTest {
             "setengahnya aja | 100000",
     })
     void relativeRevisionsUseTheDraftAmount(String message, long expected) {
-        var rel = followUp.relativeAmount(message, 200_000L);
+        var rel = followUpParser.parseRelativeAmount(message, 200_000L);
         assertThat(rel).as(message).isPresent();
         assertThat(rel.get().valid()).isTrue();
         assertThat(rel.get().amount()).isEqualTo(expected);
@@ -115,20 +113,20 @@ class EdgeCaseTest {
 
     @Test
     void relativeRevisionExplainsTheArithmetic() {
-        var rel = followUp.relativeAmount("tambah 50rb lagi", 200_000L).orElseThrow();
+        var rel = followUpParser.parseRelativeAmount("tambah 50rb lagi", 200_000L).orElseThrow();
         assertThat(rel.note()).isEqualTo("Rp200.000 + Rp50.000 = Rp250.000");
     }
 
     @Test
     void subtractingTooMuchIsInvalid() {
-        var rel = followUp.relativeAmount("kurangi 300rb", 200_000L).orElseThrow();
+        var rel = followUpParser.parseRelativeAmount("kurangi 300rb", 200_000L).orElseThrow();
         assertThat(rel.valid()).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"tambahin jadi 300rb", "naikin jadi 500rb", "jadinya 500k aja", "dua setengah juta", "kurang lebih 50rb"})
     void absoluteAmountsAreNotRelative(String message) {
-        assertThat(followUp.relativeAmount(message, 200_000L)).as(message).isEmpty();
+        assertThat(followUpParser.parseRelativeAmount(message, 200_000L)).as(message).isEmpty();
     }
 
     @ParameterizedTest

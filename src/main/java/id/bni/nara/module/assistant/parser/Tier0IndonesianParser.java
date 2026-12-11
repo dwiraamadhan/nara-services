@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -143,6 +144,11 @@ public class Tier0IndonesianParser {
             return Set.of();
         }
     }
+    private static final int MIN_TYPO_TOKEN_LENGTH = 4;
+    private static final int LONG_TOKEN_LENGTH_THRESHOLD = 9;
+    private static final int DEFAULT_MAX_EDIT_DISTANCE = 1;
+    private static final int LONG_TOKEN_MAX_EDIT_DISTANCE = 2;
+
     private static final Pattern RECIPIENT_MARKER = Pattern.compile("(?:ke|buat|untuk|kepada)");
 
     public Tier0Result parse(String message) {
@@ -183,27 +189,43 @@ public class Tier0IndonesianParser {
         if (message == null || message.isBlank()) {
             return message;
         }
-        String lower = message.toLowerCase();
-        Matcher m = WORD.matcher(lower);
-        StringBuilder out = new StringBuilder(lower.length());
-        String prevWord = null;
-        while (m.find()) {
-            String token = m.group();
-            String replacement = token;
-            boolean recipientSlot = prevWord != null && RECIPIENT_MARKER.matcher(prevWord).matches();
-            if (!recipientSlot && token.length() >= 4
-                    && !TYPO_LEXICON.contains(token) && !KNOWN_WORDS.contains(token)) {
-                int maxDist = token.length() >= 9 ? 2 : 1;
-                Optional<String> fix = FuzzyMatchUtil.closestUnique(token, TYPO_LEXICON, maxDist);
-                if (fix.isPresent() && fix.get().charAt(0) == token.charAt(0)) {
-                    replacement = fix.get();
-                }
-            }
-            m.appendReplacement(out, Matcher.quoteReplacement(replacement));
-            prevWord = token;
+        String lowercaseMessage = message.toLowerCase(Locale.ROOT);
+        Matcher wordMatcher = WORD.matcher(lowercaseMessage);
+        StringBuilder normalizedMessageBuilder = new StringBuilder(lowercaseMessage.length());
+        String previousWord = null;
+
+        while (wordMatcher.find()) {
+            String currentWord = wordMatcher.group();
+            String correctedWord = resolveTypoCorrection(currentWord, previousWord);
+            wordMatcher.appendReplacement(normalizedMessageBuilder, Matcher.quoteReplacement(correctedWord));
+            previousWord = currentWord;
         }
-        m.appendTail(out);
-        return out.toString();
+        wordMatcher.appendTail(normalizedMessageBuilder);
+        return normalizedMessageBuilder.toString();
+    }
+
+    private String resolveTypoCorrection(String currentWord, String previousWord) {
+        if (!isEligibleForTypoCorrection(currentWord, previousWord)) {
+            return currentWord;
+        }
+        int maxEditDistance = resolveMaxEditDistance(currentWord);
+        return FuzzyMatchUtil.closestUnique(currentWord, TYPO_LEXICON, maxEditDistance)
+                .filter(candidateKeyword -> candidateKeyword.charAt(0) == currentWord.charAt(0))
+                .orElse(currentWord);
+    }
+
+    private boolean isEligibleForTypoCorrection(String currentWord, String previousWord) {
+        boolean isRecipientPosition = previousWord != null && RECIPIENT_MARKER.matcher(previousWord).matches();
+        return !isRecipientPosition
+                && currentWord.length() >= MIN_TYPO_TOKEN_LENGTH
+                && !TYPO_LEXICON.contains(currentWord)
+                && !KNOWN_WORDS.contains(currentWord);
+    }
+
+    private int resolveMaxEditDistance(String word) {
+        return word.length() >= LONG_TOKEN_LENGTH_THRESHOLD
+                ? LONG_TOKEN_MAX_EDIT_DISTANCE
+                : DEFAULT_MAX_EDIT_DISTANCE;
     }
 
     public ParsedAction detectAction(String message) {

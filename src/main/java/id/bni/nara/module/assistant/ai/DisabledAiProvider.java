@@ -1,13 +1,13 @@
 package id.bni.nara.module.assistant.ai;
 
-import id.bni.nara.common.constants.ErrorCodeEnum;
-import id.bni.nara.common.exception.error.BusinessException;
+// [STT temporarily disabled]
+// import id.bni.nara.module.assistant.model.constants.AssistantErrorEnum;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
 @Component
-public class DisabledAiProvider implements LlmNluProvider, VoiceSttProvider {
+public class DisabledAiProvider implements LlmNluProvider /* [STT temporarily disabled], VoiceSttProvider */ {
 
     @Override
     public String providerId() {
@@ -24,9 +24,9 @@ public class DisabledAiProvider implements LlmNluProvider, VoiceSttProvider {
         return Optional.empty();
     }
 
-    @Override
-    public String transcribe(byte[] audioBytes, String filename, String contentType) {
-        throw new BusinessException(ErrorCodeEnum.FEATURE_MAINTENANCE,
-                "Provider STT dalam mode disabled/offline. Silakan ketik perintah di chat.");
-    }
+    // [STT temporarily disabled]
+    // @Override
+    // public String transcribe(byte[] audioBytes, String filename, String contentType) {
+    //     throw AssistantErrorEnum.STT_PROVIDER_DISABLED.toException();
+    // }
 }

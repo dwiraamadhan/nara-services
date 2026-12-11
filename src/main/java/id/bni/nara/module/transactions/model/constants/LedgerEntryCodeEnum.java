@@ -2,5 +2,7 @@ package id.bni.nara.module.transactions.model.constants;
 
 public enum LedgerEntryCodeEnum {
     TRANSFER,
-    FEE
+    FEE,
+    EWALLET_TOPUP,
+    EWALLET_FEE
 }

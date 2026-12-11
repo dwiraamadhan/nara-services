@@ -52,15 +52,16 @@ class PluggableAiProviderTest {
                 os.write(bytes);
             }
         });
-        server.createContext("/v1/audio/transcriptions", exchange -> {
-            String resp = "{\"text\":\"Transfer ke Siti dua ratus lima puluh ribu\"}";
-            byte[] bytes = resp.getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, bytes.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(bytes);
-            }
-        });
+        // [STT temporarily disabled]
+        // server.createContext("/v1/audio/transcriptions", exchange -> {
+        //     String resp = "{\"text\":\"Transfer ke Siti dua ratus lima puluh ribu\"}";
+        //     byte[] bytes = resp.getBytes(StandardCharsets.UTF_8);
+        //     exchange.getResponseHeaders().add("Content-Type", "application/json");
+        //     exchange.sendResponseHeaders(200, bytes.length);
+        //     try (OutputStream os = exchange.getResponseBody()) {
+        //         os.write(bytes);
+        //     }
+        // });
         server.start();
 
         String baseUrl = "http://localhost:" + server.getAddress().getPort() + "/v1";
@@ -81,8 +82,9 @@ class PluggableAiProviderTest {
         assertThat(extracted.get().recipientAlias()).isEqualTo("Siti");
         assertThat(extracted.get().amount()).isEqualTo(250_000L);
 
-        String transcript = router.transcribeAudio(new byte[]{1, 2, 3, 4}, "cmd.m4a", "audio/m4a");
-        assertThat(transcript).isEqualTo("Transfer ke Siti dua ratus lima puluh ribu");
+        // [STT temporarily disabled]
+        // String transcript = router.transcribeAudio(new byte[]{1, 2, 3, 4}, "cmd.m4a", "audio/m4a");
+        // assertThat(transcript).isEqualTo("Transfer ke Siti dua ratus lima puluh ribu");
 
         // Verify zero-code swap to disabled when key is absent
         AiProviderProperties offProps = new AiProviderProperties(
