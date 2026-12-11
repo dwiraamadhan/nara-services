@@ -72,6 +72,30 @@ class ThresholdTest(unittest.TestCase):
         self.assertEqual(best.confidence, 0.60)  # highest grid value that still accepts p1 = 0.62
         self.assertGreaterEqual(best.margin, cal.MIN_MARGIN)
 
+    def test_tie_keeps_production_thresholds(self):
+        probs, labels = self.probs[:4], self.labels[:4]
+        # 0.50/0.10 accepts the same sentences as the most cautious best setting (0.60/...), so it is kept.
+        kept = cal.choose_thresholds(probs, labels, OOS, prefer=(0.50, 0.10))
+        self.assertEqual((kept.confidence, kept.margin), (0.50, 0.10))
+        self.assertEqual(kept.in_domain_accuracy, 1.0)
+
+    def test_preference_never_overrides_safety_or_accuracy(self):
+        # 0.95 rejects the 0.62 row, so it is not among the best and the usual choice is made.
+        best = cal.choose_thresholds(self.probs[:4], self.labels[:4], OOS, prefer=(0.95, 0.60))
+        self.assertEqual(best.confidence, 0.60)
+        unsafe = cal.choose_thresholds(self.probs, self.labels, OOS, prefer=(0.50, 0.10))
+        self.assertEqual(unsafe.oos_false_positives, 0)
+
+    def test_tightens_only_as_far_as_needed(self):
+        # The 0.70 OOS row forces confidence above 0.70; the gate moves to the nearest safe setting
+        # instead of the strictest one on the grid.
+        best = cal.choose_thresholds(self.probs, self.labels, OOS, prefer=(0.60, 0.20))
+        self.assertEqual(best.oos_false_positives, 0)
+        self.assertGreater(best.confidence, 0.70)
+        self.assertLess(best.confidence, max(cal.CONF_GRID))
+        strictest = cal.choose_thresholds(self.probs, self.labels, OOS)
+        self.assertLessEqual(best.confidence, strictest.confidence)
+
     def test_floors(self):
         self.assertEqual(min(cal.CONF_GRID), cal.MIN_CONFIDENCE)
         self.assertEqual(min(cal.MARGIN_GRID), cal.MIN_MARGIN)

@@ -175,6 +175,7 @@ Hasil pada model `nlu-model-v3` (125 kalimat validasi, 178 holdout):
 - Ambang hanya mengubah konfigurasi, bukan file model, jadi tidak perlu rilis model baru.
 - Konfigurasi lokal (`.env`) yang masih berisi `0.78/0.25` akan menimpa default baru. Saat start, backend mencatat di log bila nilai config berbeda dari `labels.json`.
 - Setiap kali melatih ulang, jalankan `--calibrate` lalu samakan `application.yml`/`.env.example` dengan hasilnya.
+- Bila model sangat yakin di validasi, banyak ambang memberi skor yang sama. Dulu yang seri diputus ke setelan paling ketat, sehingga percobaan v4 mendapat 0.95/0.60 dan akurasi in-domain holdout turun ke 87%. Sekarang `choose_thresholds` mempertahankan ambang produksi (`--conf-threshold`/`--margin-threshold`, default 0.60/0.20) bila ambang itu termasuk setelan terbaik. Bila tidak, misalnya karena satu kalimat OOS validasi lolos di 0.60, gerbang digeser ke setelan terbaik yang paling dekat dengan ambang produksi, bukan langsung ke setelan paling ketat.
 
 ## 15. Edge case percakapan
 
@@ -200,7 +201,21 @@ Semua respons memakai `intentType` yang sudah ada (`GENERAL_HELP`, `CLARIFICATIO
 
 Bila menambah pola, jalankan tes ini lebih dulu.
 
-**Data latih.** Dataset mendapat 38 baris `edge_complaint`, `edge_cancel`, `edge_smalltalk` (OOS) dan `edge_long_preamble`. Baris terakhir ini kalimat panjang dengan perintah di akhir, untuk masalah pemotongan 64 token. Holdout mendapat 18 baris subgroup `edge_case`. Model v3 belum dilatih dengan data ini, dan `data/val.jsonl` sengaja tidak dibuat ulang supaya replay routing tetap sebanding. Data ini baru berpengaruh pada model v4.
+**Data latih.** Dataset mendapat 38 baris `edge_complaint`, `edge_cancel`, `edge_smalltalk` (OOS) dan `edge_long_preamble`. Baris terakhir ini kalimat panjang dengan perintah di akhir, untuk masalah pemotongan 64 token. Holdout mendapat 18 baris subgroup `edge_case`. Model v3 belum dilatih dengan data ini, dan `data/val.jsonl` sengaja tidak dibuat ulang supaya replay routing tetap sebanding.
+
+**Percobaan v4 (10 Des 2026): tidak dirilis, v3 tetap dipakai.** Hasil di holdout 196 kalimat dengan ambang 0.60/0.20:
+
+| | v3 | v4 (semua data edge) | v4b (tanpa basa-basi/batal) | v4c (tanpa komplain/batal) |
+|---|---|---|---|---|
+| In-domain benar | **98.5%** (132/134) | 94.8% | 97.0% | 97.0% |
+| OOS lolos | 12/62 | **1/62** | 4/62 | 7/62 |
+| Kalimat edge benar | 4/18 | **18/18** | 14/18 | 11/18 |
+| Typo probes | 19/19 | 19/19 | 18/19 | 19/19 |
+
+- Semua OOS yang lolos di v3 adalah kalimat edge, dan kalimat itu sudah ditangkap `ConversationEdgeCases` sebelum model dipanggil. Jadi di produksi keuntungan v4 hampir tidak terasa.
+- Kerugiannya terasa: v4 menganggap pertanyaan Quest biasa ("lencana baru apa yang kebuka", p1 0.99) sebagai OOS. Di mode `enforce`, itu cukup untuk menolak hasil Tier-0 yang benar.
+- v4c dikalibrasi dengan aturan baru dan tetap di 0.60/0.20. Kesalahan in-domainnya berupa ragu (p1 0.49-0.57, ditolak gerbang), bukan yakin-tapi-salah seperti v4. OOS yang lolos semuanya kalimat komplain/batal, yang memang ditangani `ConversationEdgeCases`. Basa-basi ('oke makasih', 'siap kak') sudah benar. Tetap di bawah v3, jadi tidak dirilis.
+- Langkah berikutnya: latih ulang setelah ada data nyata dari log (bagian 13) dan contoh Quest santai yang lebih banyak, lalu bandingkan beberapa seed sebelum rilis.
 
 Belum ditangani (dimitigasi kartu konfirmasi + PIN):
 - Nama kontak yang sama dengan e-wallet ("transfer ke dana 50rb").

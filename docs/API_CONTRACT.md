@@ -267,7 +267,7 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 ### G. wondr Wrapped (1 Endpoint)
 | Method | Path | Auth | Ringkasan |
 |---|---|---|---|
-| `GET` | `/api/v1/assistant/wrapped?period=YYYY-MM` | Bearer | Ringkasan 6-slide deterministik (`topCategory`, `topMerchant`, `peakHourPattern`, `topPartner`, `rpgSummary`, `personalityTagline`) |
+| `GET` | `/api/v1/assistant/wrapped?period=YYYY-MM` | Bearer | Ringkasan 6-slide deterministik (`topCategory`, `topMerchant`, `peakHourPattern`, `topPartner`, `rpgSummary`, `personalityTagline`). Terbuka untuk semua user; `403` karena izin `allowWrappedAnalytics` hanya aktif jika `NARA_WRAPPED_CONSENT_GATE=true` |
 
 ---
 

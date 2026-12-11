@@ -357,7 +357,9 @@ def calibrate(args, ort_session, hf_tok, val_logits, val_true, holdout_rows) -> 
     if hold_logits is not None and nll(hold_logits, y_hold, fitted_t) > nll(hold_logits, y_hold, 1.0):
         adopted_t = 1.0
 
-    chosen = choose_thresholds(softmax_t(val_logits, adopted_t), y_val, oos_id)
+    # Ties keep the thresholds passed on the command line (production defaults), see calibration.py.
+    chosen = choose_thresholds(softmax_t(val_logits, adopted_t), y_val, oos_id,
+                               prefer=(args.conf_threshold, args.margin_threshold))
 
     def summary(logits, labels, temperature, conf, margin):
         s = gate_score(softmax_t(logits, temperature), labels, oos_id, conf, margin)
@@ -418,8 +420,8 @@ def main() -> int:
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=3e-5)
     parser.add_argument("--max-length", type=int, default=64)
-    parser.add_argument("--conf-threshold", type=float, default=0.78)
-    parser.add_argument("--margin-threshold", type=float, default=0.25)
+    parser.add_argument("--conf-threshold", type=float, default=0.60)
+    parser.add_argument("--margin-threshold", type=float, default=0.20)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--temperature", type=float, default=1.0,
                         help="Softmax temperature written to labels.json (overridden by --calibrate)")

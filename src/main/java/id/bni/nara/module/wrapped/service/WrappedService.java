@@ -20,6 +20,7 @@ import id.bni.nara.module.wrapped.repository.WrappedTransactionRepository;
 import id.bni.nara.module.wrapped.repository.WrappedTransactionRepository.TransactionRow;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -56,10 +57,17 @@ public class WrappedService {
     private final GamificationService gamificationService;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Whether the AI Privacy Vault "wrapped analytics" consent blocks Wrapped. Off while the vault is
+     * hidden in the app, so every user can open Wrapped. Field-injected to keep the constructor as is.
+     */
+    @Value("${nara.privacy.wrapped-consent-gate:false}")
+    private boolean wrappedConsentGate;
+
     /** Closed (past) months are served from WRAPPED_MONTHLY_SNAPSHOTS; the current month is always recomputed. */
     @Transactional
     public WondrWrappedDataDto getWrapped(String userId, String periodParam) {
-        if (!privacyService.isWrappedAllowed(userId)) {
+        if (wrappedConsentGate && !privacyService.isWrappedAllowed(userId)) {
             throw new BusinessException(ErrorCodeEnum.FORBIDDEN,
                     "Fitur wondr Wrapped dinonaktifkan di AI Privacy Vault. Aktifkan izin analitik untuk membukanya.");
         }

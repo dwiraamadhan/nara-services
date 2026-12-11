@@ -192,8 +192,8 @@ class BackendAuditFixesUnitTest {
 
     @Test
     void wrappedAndInsights_rejectMalformedPeriodBeforeQueryingDatabase() {
+        // Consent gate is off by default (NARA_WRAPPED_CONSENT_GATE), so privacy is never consulted here.
         PrivacyService privacyService = mock(PrivacyService.class);
-        when(privacyService.isWrappedAllowed("usr_01")).thenReturn(true);
         WrappedTransactionRepository wrappedTransactions = mock(WrappedTransactionRepository.class);
         WrappedSnapshotRepository wrappedSnapshots = mock(WrappedSnapshotRepository.class);
         InsightsTransactionRepository insightsTransactions = mock(InsightsTransactionRepository.class);

@@ -618,7 +618,7 @@ Detail pipeline: §6.6 dan §8.
 |---|---|---|
 | GET | `/assistant/wrapped?period=YYYY-MM` | 6 slide deterministik: hari aktif, jumlah transaksi, jam puncak, kategori teratas, merchant teratas, partner transfer teratas, ringkasan RPG + tagline personality |
 
-- Cek `isWrappedAllowed` terlebih dulu; jika tidak diizinkan: FORBIDDEN.
+- Cek `isWrappedAllowed` hanya jika `NARA_WRAPPED_CONSENT_GATE=true`; jika tidak diizinkan: FORBIDDEN. Default `false` (AI Privacy Vault sedang disembunyikan di aplikasi), jadi Wrapped terbuka untuk semua user.
 - **Bulan lalu** (sudah tutup): baca cache `WRAPPED_MONTHLY_SNAPSHOTS`. Jika tidak ada atau rusak, compute lalu `insertIfAbsent` (Oracle `MERGE`, best-effort).
 - **Bulan berjalan**: selalu di-compute, tidak di-cache.
 
@@ -971,9 +971,9 @@ Voucher: `AVAILABLE → USED` lewat `POST /assistant/vouchers/{id}/redeem`. Klai
 
 ```mermaid
 flowchart LR
-    A["GET /assistant/wrapped?period"] --> B{"isWrappedAllowed?"}
-    B -->|tidak| F["403 NARA-4004"]
-    B -->|ya| C{"bulan sudah lewat?"}
+    A["GET /assistant/wrapped?period"] --> B{"consent gate aktif<br/>& !isWrappedAllowed?"}
+    B -->|ya| F["403 NARA-4004"]
+    B -->|tidak| C{"bulan sudah lewat?"}
     C -->|ya| D{"snapshot ada & valid?"}
     D -->|ya| R["return payload_json"]
     D -->|tidak| E["compute dari v_all_transactions<br/>+ GamificationService"] --> S["MERGE insertIfAbsent"] --> R2["return"]
@@ -1459,12 +1459,13 @@ flowchart LR
     T --> O["model.quant.onnx + tokenizer + labels.json (temperature)<br/>+ eval_report.json + model.sha256"]
     T --> K["export_known_words.py → nlu/known-words.txt"]
     O --> GR["GitHub Release (nlu-model-v3)"]
-    GR --> F["scripts/fetch-model.sh → models/nara-intent-onnx/"]
+    GR --> F["scripts/fetch-model.sh / fetch-model.ps1 → models/nara-intent-onnx/"]
     F --> RT["OnnxLocalNluProvider (runtime)"]
 ```
 
 - File `.onnx` (~120 MB) di-gitignore; sisa file model ikut di-commit.
-- Evaluasi memakai `nlp-training/eval/holdout.jsonl` (178 kalimat).
+- Unduh model setelah clone: `scripts/fetch-model.sh` (macOS/Linux) atau, di Windows tanpa Git Bash, `powershell -ExecutionPolicy Bypass -File scripts\fetch-model.ps1`. Keduanya memverifikasi sha256 dan memakai `gh` bila sudah login (wajib untuk repo private).
+- Evaluasi memakai `nlp-training/eval/holdout.jsonl` (196 kalimat).
 - Detail lengkap: [NLU_ASSISTANT.md](./NLU_ASSISTANT.md) dan [nlp-training/README.md](../nlp-training/README.md).
 
 ---
@@ -1484,6 +1485,7 @@ flowchart LR
 | `nara.security.refresh-exp-days` | `NARA_JWT_REFRESH_EXP_DAYS` | 7 |
 | `nara.security.cors-allowed-origins` | `NARA_CORS_ALLOWED_ORIGINS` | localhost:8081, :5173 |
 | `nara.fees.ewallet-topup` | `NARA_EWALLET_ADMIN_FEE` | 1500 |
+| `nara.privacy.wrapped-consent-gate` | `NARA_WRAPPED_CONSENT_GATE` | `false` (true = consent `allow_wrapped_analytics` memblokir Wrapped) |
 | `nara.ai.provider` | `NARA_AI_PROVIDER` | `onnx-local` (`openai-compatible` \| `gemini` \| `disabled`) |
 | `nara.ai.base-url` | `NARA_AI_BASE_URL` | `https://ai.sumopod.com/v1` |
 | `nara.ai.api-key` | `NARA_AI_API_KEY` | (kosong) |

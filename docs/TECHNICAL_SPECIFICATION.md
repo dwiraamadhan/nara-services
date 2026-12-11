@@ -1164,7 +1164,7 @@ Header `Idempotency-Key` wajib; respons berbentuk struk yang sama dengan transfe
 
 ### 6.2 Diagram relasi entitas
 
-24 tabel, 43 foreign key, 3 view, 3 trigger.
+24 tabel inti (V1), 43 foreign key, 3 view, 3 trigger. V6 menambah 3 tabel master admin (`EWALLET_PROVIDERS`, `BADGE_DEFINITIONS`, `QUEST_TEMPLATES`) dan 5 FK, sehingga total skema menjadi 27 tabel dan 48 FK; ketiganya belum tergambar di diagram ini (lihat `SYSTEM_OVERVIEW.md`).
 
 ```mermaid
 erDiagram
@@ -1314,6 +1314,7 @@ Indeks unik implisit dari constraint: `uq_users_cif`, `uq_users_email`, `uq_auth
 | V3 | `V3__triggers.sql` | 3 trigger append-only |
 | V4 | `V4__rename_users_email_column.sql` | `USERS.email_or_identifier` → `email`; constraint `uq_users_identifier` → `uq_users_email` |
 | V5 | `V5__add_user_credentials_biometric_index.sql` | Index `idx_user_cred_bio_hash` |
+| V6 | `V6__admin_master_tables.sql` | `EWALLET_PROVIDERS`, `BADGE_DEFINITIONS`, `QUEST_TEMPLATES` (+5 FK), `USER_QUESTS.template_id`, `BANKS.created_at`, backfill |
 | R | `db/seed/R__demo_seed.sql` | Data demo (MERGE, idempotent): pengguna demo, 5 bank, 3 metode, rekening, penerima, e-wallet, transaksi, quest, badge. Hanya dimuat profil `dev` |
 
 **Aturan migrasi (to-be):**
@@ -1881,7 +1882,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `Tier0IndonesianParserTest` | Unit | 3 | Nominal informal; deteksi intent dan parameter; nama bulan |
 | `UtilAndJwtTest` | Unit | 2 | JWT tanda tangan/verifikasi/token tidak valid; format IDR, masking rekening, redaksi field sensitif (sesuai implementasi rollback) |
 | `AuthAndRbacIntegrationTest` | Integrasi | 2 | Login, rotasi refresh, logout, RBAC, Swagger end-to-end; kunci PIN setelah 3 kali salah, buka kunci oleh admin, enroll biometrik |
-| `SchemaMigrationIntegrationTest` | Integrasi | 3 | 24 tabel, 43 FK, 3 view; seed sintetis; trigger append-only menolak `UPDATE`/`DELETE` |
+| `SchemaMigrationIntegrationTest` | Integrasi | 3 | 27 tabel, 48 FK, 3 view; seed sintetis; trigger append-only menolak `UPDATE`/`DELETE` |
 | `TransferAndEwalletIntegrationTest` | Integrasi | 4 | CRUD penerima (validasi alias, soft delete); lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai; transfer paralel dengan draf berbeda tanpa race; penerima baru muncul di tab terakhir dan riwayat |
 | `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali, validasi suara; insights, riwayat, Wrapped, privasi, quest dual-track end-to-end |
 
@@ -2292,7 +2293,7 @@ Menghubungkan fitur blueprint dengan persyaratan, endpoint (nomor di 5.4), tabel
 | `PDP-01` AI Privacy Vault | privacy | `FR-PRV-01`..`05`, `CMP-01`, `CMP-02` | #33–35 | `USER_PRIVACY_CONSENTS`, `SECURITY_EVENTS` | `AssistantGamificationWrappedIntegrationTest` | `TC-15` |
 | `ADM-01` Admin analytics dan RBAC | admin | `FR-ADM-01`..`05` | #36–39 | `USERS`, `USER_CREDENTIALS`, `AUTH_SESSIONS`, `ASSISTANT_INTENT_LOGS`, `SECURITY_EVENTS`, `v_all_transactions`, `USER_QUESTS` | `AuthAndRbacIntegrationTest` | `TC-13` |
 | Endpoint kompatibilitas (di luar MVP) | compat | — | #40–44 | — | — | — |
-| Skema, audit append-only, migrasi | common, db | `DM-01`..`DM-09` | — | 24 tabel, 3 view, 3 trigger | `SchemaMigrationIntegrationTest` | `TC-14` |
+| Skema, audit append-only, migrasi | common, db | `DM-01`..`DM-09` | — | 27 tabel, 3 view, 3 trigger | `SchemaMigrationIntegrationTest` | `TC-14` |
 | Aturan emas `GR-1`..`GR-4` | lintas modul | `FR-TRF-04`, `FR-TRF-05`, `FR-AST-03`, `FR-AST-06`, `FR-GAM-07` | #15, #17–20 | `TRANSFERS`, `EWALLET_TOPUPS`, `ACCOUNT_LEDGER_ENTRIES` | `TransferAndEwalletIntegrationTest`, `AssistantGamificationWrappedIntegrationTest` | `TC-01`..`TC-05`, `TC-15`, `TC-16` |
 
 ## Lampiran E. Referensi
