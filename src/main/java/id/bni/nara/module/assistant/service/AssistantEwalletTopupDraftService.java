@@ -1,0 +1,274 @@
+package id.bni.nara.module.assistant.service;
+
+import id.bni.nara.common.util.CryptoHashUtil;
+import id.bni.nara.common.util.IdrFormatter;
+import id.bni.nara.common.util.WibTimeUtil;
+import id.bni.nara.module.accounts.model.constants.AccountStatusEnum;
+import id.bni.nara.module.accounts.model.entity.Account;
+import id.bni.nara.module.accounts.model.entity.EwalletAccount;
+import id.bni.nara.module.accounts.model.entity.EwalletProvider;
+import id.bni.nara.module.accounts.repository.AccountRepository;
+import id.bni.nara.module.accounts.repository.EwalletAccountRepository;
+import id.bni.nara.module.accounts.repository.EwalletProviderRepository;
+import id.bni.nara.module.assistant.mapper.AssistantMapper;
+import id.bni.nara.module.assistant.model.constants.AssistantErrorEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantIdPrefixEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
+import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
+import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
+import id.bni.nara.module.assistant.model.dto.response.AssistantNotFoundPayload;
+import id.bni.nara.module.assistant.model.dto.response.AssistantPayload;
+import id.bni.nara.module.assistant.model.dto.response.AssistantTopupBillOptionDto;
+import id.bni.nara.module.assistant.repository.EwalletTopupDraftRepository;
+import id.bni.nara.module.assistant.support.AssistantSourceAccountSelector;
+import id.bni.nara.module.assistant.validator.EwalletTopupPolicyValidator;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Handles conversational e-wallet top-up intents: wallet lookup, ambiguity/clarification prompts,
+ * pre-flight balance validation, and single-use draft creation.
+ */
+@Service
+@RequiredArgsConstructor
+public class AssistantEwalletTopupDraftService {
+
+    private final EwalletAccountRepository ewalletAccountRepository;
+    private final EwalletProviderRepository ewalletProviderRepository;
+    private final EwalletTopupDraftRepository ewalletTopupDraftRepository;
+    private final AccountRepository accountRepository;
+    private final AssistantMapper assistantMapper;
+    private final EwalletTopupPolicyValidator ewalletTopupPolicyValidator;
+
+    @Transactional
+    public AssistantChatResponse handleTopupEwalletIntent(
+            String userId,
+            String intentId,
+            AssistantChatRequest chatRequest,
+            String providerCode,
+            String walletLabelHint,
+            Long amount,
+            BiConsumer<String, AssistantPayload> persistIntentNow
+    ) {
+        List<EwalletAccount> matchingWallets = resolveTargetWallets(
+                userId, providerCode, chatRequest.selectedOptionId(), walletLabelHint
+        );
+        if (matchingWallets.isEmpty()) {
+            return buildWalletNotFoundResponse(intentId, providerCode);
+        }
+        if (matchingWallets.size() > 1) {
+            return buildMultipleWalletsResponse(intentId, amount, matchingWallets);
+        }
+
+        EwalletAccount targetWallet = matchingWallets.getFirst();
+        if (amount == null || amount <= 0) {
+            return buildAmountClarificationResponse(intentId, targetWallet);
+        }
+
+        BigDecimal requestedAmount = BigDecimal.valueOf(amount);
+        EwalletProvider provider = ewalletProviderRepository.findById(targetWallet.getProviderCode()).orElse(null);
+        ewalletTopupPolicyValidator.validateProviderPolicy(targetWallet.getProviderCode(), provider, requestedAmount);
+
+        List<Account> activeSourceAccounts = loadActiveSourceAccounts(userId);
+        Account sourceAccount = AssistantSourceAccountSelector.selectPreferredOrPrimary(
+                activeSourceAccounts, chatRequest.preferredSourceAccountId()
+        );
+        BigDecimal adminFee = ewalletTopupPolicyValidator.resolveEffectiveFee(provider);
+        BigDecimal requiredAmount = requestedAmount.add(adminFee);
+
+        if (sourceAccount.getEffectiveBalance().compareTo(requiredAmount) < 0) {
+            return buildInsufficientBalanceResponse(intentId, sourceAccount, activeSourceAccounts, requiredAmount);
+        }
+
+        persistIntentNow.accept(AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name(), null);
+
+        String inquiryToken = createAndPersistTopupDraft(
+                userId, intentId, targetWallet, sourceAccount, requestedAmount, adminFee
+        );
+        return buildTopupDraftReadyResponse(intentId, targetWallet, sourceAccount, amount, adminFee, inquiryToken);
+    }
+
+    private AssistantChatResponse buildWalletNotFoundResponse(String intentId, String providerCode) {
+        String targetLabel = providerCode != null
+                ? providerCode
+                : AssistantReplyMessageEnum.EWALLET_FALLBACK_LABEL.getTemplate();
+        String replyMessage = providerCode != null
+                ? AssistantReplyMessageEnum.TOPUP_WALLET_NOT_FOUND_BY_PROVIDER.format(providerCode)
+                : AssistantReplyMessageEnum.TOPUP_WALLET_NOT_FOUND_GENERIC.getTemplate();
+        return new AssistantChatResponse(
+                intentId,
+                AssistantIntentTypeEnum.NOT_FOUND.name(),
+                replyMessage,
+                new AssistantNotFoundPayload(AssistantIntentTypeEnum.NOT_FOUND.name(), targetLabel)
+        );
+    }
+
+    private AssistantChatResponse buildMultipleWalletsResponse(
+            String intentId,
+            Long amount,
+            List<EwalletAccount> matchingWallets
+    ) {
+        Map<String, EwalletProvider> providersByCode = loadProvidersByCode(matchingWallets);
+        List<AssistantTopupBillOptionDto> walletOptions = matchingWallets.stream()
+                .map(wallet -> assistantMapper.toEwalletOptionDto(
+                        wallet,
+                        ewalletTopupPolicyValidator.resolveEffectiveFee(providersByCode.get(wallet.getProviderCode()))
+                ))
+                .toList();
+        return new AssistantChatResponse(
+                intentId,
+                AssistantIntentTypeEnum.TOPUP_BILL_MULTI.name(),
+                AssistantReplyMessageEnum.TOPUP_SELECT_WALLET_PROMPT.getTemplate(),
+                assistantMapper.toTopupBillMultiPayload(
+                        AssistantReplyMessageEnum.TOPUP_MULTI_CATEGORY_LABEL.getTemplate(),
+                        amount,
+                        walletOptions
+                )
+        );
+    }
+
+    private AssistantChatResponse buildAmountClarificationResponse(String intentId, EwalletAccount targetWallet) {
+        return new AssistantChatResponse(
+                intentId,
+                AssistantIntentTypeEnum.CLARIFICATION.name(),
+                AssistantReplyMessageEnum.TOPUP_ASK_AMOUNT_CLARIFICATION.format(
+                        targetWallet.getProviderName(), targetWallet.getPhoneNumber()
+                ),
+                null
+        );
+    }
+
+    private List<Account> loadActiveSourceAccounts(String userId) {
+        List<Account> activeSourceAccounts = accountRepository
+                .findByUserIdAndStatusOrderByIsPrimaryDescAccountNumberAsc(userId, AccountStatusEnum.ACTIVE.name());
+        if (activeSourceAccounts.isEmpty()) {
+            throw AssistantErrorEnum.NO_ACTIVE_SOURCE_ACCOUNT.toException();
+        }
+        return activeSourceAccounts;
+    }
+
+    private AssistantChatResponse buildInsufficientBalanceResponse(
+            String intentId,
+            Account sourceAccount,
+            List<Account> activeSourceAccounts,
+            BigDecimal requiredAmount
+    ) {
+        List<Account> alternativeSourceAccounts = activeSourceAccounts.stream()
+                .filter(candidate -> !candidate.getId().equals(sourceAccount.getId())
+                        && candidate.getEffectiveBalance().compareTo(requiredAmount) >= 0)
+                .toList();
+        long requiredTotal = requiredAmount.longValue();
+        long availableBalance = sourceAccount.getEffectiveBalance().longValue();
+        return new AssistantChatResponse(
+                intentId,
+                AssistantIntentTypeEnum.INSUFFICIENT_BALANCE.name(),
+                AssistantReplyMessageEnum.TOPUP_INSUFFICIENT_BALANCE.format(
+                        sourceAccount.getProductName(), IdrFormatter.formatIdr(requiredTotal)
+                ),
+                assistantMapper.toInsufficientBalancePayload(
+                        requiredTotal, availableBalance, sourceAccount, alternativeSourceAccounts, null
+                )
+        );
+    }
+
+    private String createAndPersistTopupDraft(
+            String userId,
+            String intentId,
+            EwalletAccount targetWallet,
+            Account sourceAccount,
+            BigDecimal requestedAmount,
+            BigDecimal adminFee
+    ) {
+        String inquiryToken = AssistantIdPrefixEnum.EWALLET_TOKEN.getPrefix() + CryptoHashUtil.randomTokenHex(12);
+        String draftId = AssistantIdPrefixEnum.EWALLET_DRAFT.getPrefix() + CryptoHashUtil.newUuid().substring(0, 12);
+        OffsetDateTime createdAt = WibTimeUtil.nowWib();
+        OffsetDateTime expiresAt = createdAt.plusMinutes(AssistantPolicyEnum.DRAFT_TTL_MINUTES.getValue());
+
+        ewalletTopupDraftRepository.save(assistantMapper.toEwalletTopupDraft(
+                draftId,
+                CryptoHashUtil.sha256Hex(inquiryToken),
+                userId,
+                intentId,
+                targetWallet,
+                sourceAccount,
+                requestedAmount,
+                adminFee,
+                createdAt,
+                expiresAt
+        ));
+        return inquiryToken;
+    }
+
+    private AssistantChatResponse buildTopupDraftReadyResponse(
+            String intentId,
+            EwalletAccount targetWallet,
+            Account sourceAccount,
+            Long amount,
+            BigDecimal adminFee,
+            String inquiryToken
+    ) {
+        return new AssistantChatResponse(
+                intentId,
+                AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name(),
+                AssistantReplyMessageEnum.TOPUP_DRAFT_READY.format(
+                        targetWallet.getProviderName(), targetWallet.getPhoneNumber(), IdrFormatter.formatIdr(amount)
+                ),
+                assistantMapper.toTopupBillPayload(targetWallet, adminFee, amount, sourceAccount, inquiryToken)
+        );
+    }
+
+    private Map<String, EwalletProvider> loadProvidersByCode(List<EwalletAccount> wallets) {
+        Set<String> distinctProviderCodes = wallets.stream()
+                .map(EwalletAccount::getProviderCode)
+                .collect(Collectors.toSet());
+        return ewalletProviderRepository.findAllById(distinctProviderCodes).stream()
+                .collect(Collectors.toMap(EwalletProvider::getProviderCode, Function.identity()));
+    }
+
+    private List<EwalletAccount> resolveTargetWallets(
+            String userId,
+            String providerCode,
+            String selectedOptionId,
+            String walletLabelHint
+    ) {
+        if (selectedOptionId != null && !selectedOptionId.isBlank()) {
+            Optional<List<EwalletAccount>> explicitlySelectedWallet = ewalletAccountRepository
+                    .findByIdAndUserId(selectedOptionId.trim(), userId)
+                    .map(List::of);
+            if (explicitlySelectedWallet.isPresent()) {
+                return explicitlySelectedWallet.get();
+            }
+        }
+        List<EwalletAccount> matchingWallets = providerCode != null
+                ? ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase(userId, providerCode)
+                : ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc(userId);
+
+        return filterWalletsByHint(matchingWallets, walletLabelHint);
+    }
+
+    private List<EwalletAccount> filterWalletsByHint(List<EwalletAccount> wallets, String walletLabelHint) {
+        if (wallets.size() <= 1 || walletLabelHint == null) {
+            return wallets;
+        }
+        String normalizedHint = walletLabelHint.toLowerCase(Locale.ROOT);
+        List<EwalletAccount> hintedWallets = wallets.stream()
+                .filter(wallet -> wallet.getLabelHint() != null
+                        && wallet.getLabelHint().toLowerCase(Locale.ROOT).contains(normalizedHint))
+                .toList();
+        return hintedWallets.isEmpty() ? wallets : hintedWallets;
+    }
+}

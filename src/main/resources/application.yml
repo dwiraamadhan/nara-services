@@ -70,8 +70,9 @@ nara:
       max-length: ${NARA_AI_ONNX_MAX_LENGTH:64}
       # off | shadow | enforce: how the model takes part when Tier-0 regex already found an intent (docs/NLU_ASSISTANT.md)
       routing-mode: ${NARA_AI_ONNX_ROUTING_MODE:shadow}
-    stt:
-      provider: ${NARA_AI_STT_PROVIDER:openai-compatible}
-      base-url: ${NARA_AI_STT_BASE_URL:${NARA_AI_BASE_URL:https://ai.sumopod.com/v1}}
-      api-key: ${NARA_AI_STT_API_KEY:${NARA_AI_API_KEY:}}
-      model: ${NARA_AI_STT_MODEL:whisper-1}
+    # [STT temporarily disabled]
+    # stt:
+    #   provider: ${NARA_AI_STT_PROVIDER:openai-compatible}
+    #   base-url: ${NARA_AI_STT_BASE_URL:${NARA_AI_BASE_URL:https://ai.sumopod.com/v1}}
+    #   api-key: ${NARA_AI_STT_API_KEY:${NARA_AI_API_KEY:}}
+    #   model: ${NARA_AI_STT_MODEL:whisper-1}

@@ -1,7 +1,8 @@
 package id.bni.nara.module.assistant.ai;
 
-public interface VoiceSttProvider {
-    String providerId();
-    boolean isEnabled();
-    String transcribe(byte[] audioBytes, String filename, String contentType);
-}
+// [STT temporarily disabled]
+// public interface VoiceSttProvider {
+//     String providerId();
+//     boolean isEnabled();
+//     String transcribe(byte[] audioBytes, String filename, String contentType);
+// }

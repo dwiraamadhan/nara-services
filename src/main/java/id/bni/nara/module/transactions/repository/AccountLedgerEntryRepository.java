@@ -1,6 +1,9 @@
 package id.bni.nara.module.transactions.repository;
 
 import id.bni.nara.module.transactions.model.entity.AccountLedgerEntry;
+import id.bni.nara.module.transactions.repository.projection.CategorySpendTotalProjection;
+import id.bni.nara.module.transactions.repository.projection.MutationAggregateProjection;
+import id.bni.nara.module.transactions.repository.projection.MutationTransactionProjection;
 import id.bni.nara.module.transactions.repository.projection.TransactionHistoryProjection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -70,5 +74,100 @@ public interface AccountLedgerEntryRepository extends JpaRepository<AccountLedge
             @Param("filterByEnd") boolean filterByEnd,
             @Param("endExclusive") OffsetDateTime endExclusive,
             Pageable pageable
+    );
+
+    @Query(value = """
+            SELECT MEDIAN(amount)
+            FROM v_all_transactions
+            WHERE user_id = :userId
+              AND category_code = :categoryCode
+              AND entry_type = :entryType
+            """, nativeQuery = true)
+    BigDecimal findMedianOutgoingTransferAmount(
+            @Param("userId") String userId,
+            @Param("categoryCode") String categoryCode,
+            @Param("entryType") String entryType
+    );
+
+    @Query(value = """
+            SELECT category_code AS categoryCode,
+                   COALESCE(SUM(amount), 0) AS currentAmount
+            FROM v_all_transactions
+            WHERE user_id = :userId
+              AND period_ym = :period
+              AND entry_type = :entryType
+            GROUP BY category_code
+            """, nativeQuery = true)
+    List<CategorySpendTotalProjection> findCategorySpendTotalsByPeriod(
+            @Param("userId") String userId,
+            @Param("period") String period,
+            @Param("entryType") String entryType
+    );
+
+    @Query(value = """
+            SELECT COALESCE(SUM(amount), 0) AS totalAmount,
+                   COUNT(*) AS transactionCount
+            FROM v_all_transactions
+            WHERE user_id = :userId
+              AND entry_type = :entryType
+              AND status <> :excludedStatus
+              AND (
+                  (:useDateRange = 1 AND created_at >= :startInclusive AND (:hasEndExclusive = 0 OR created_at < :endExclusive))
+                  OR (:useDateRange = 0 AND period_ym = :period)
+              )
+              AND (:hasCategory = 0 OR category_code = :categoryCode)
+              AND (:hasKeyword = 0 OR UPPER(COALESCE(merchant_name, '')) LIKE :keywordPattern OR UPPER(COALESCE(description, '')) LIKE :keywordPattern)
+            """, nativeQuery = true)
+    MutationAggregateProjection findMutationAggregate(
+            @Param("userId") String userId,
+            @Param("entryType") String entryType,
+            @Param("excludedStatus") String excludedStatus,
+            @Param("useDateRange") int useDateRange,
+            @Param("period") String period,
+            @Param("startInclusive") OffsetDateTime startInclusive,
+            @Param("hasEndExclusive") int hasEndExclusive,
+            @Param("endExclusive") OffsetDateTime endExclusive,
+            @Param("hasCategory") int hasCategory,
+            @Param("categoryCode") String categoryCode,
+            @Param("hasKeyword") int hasKeyword,
+            @Param("keywordPattern") String keywordPattern
+    );
+
+    @Query(value = """
+            SELECT ledger_entry_id AS ledgerEntryId,
+                   account_id AS accountId,
+                   period_ym AS periodYm,
+                   created_at AS createdAt,
+                   entry_type AS entryType,
+                   category_code AS categoryCode,
+                   merchant_name AS merchantName,
+                   description AS description,
+                   method_code AS methodCode,
+                   status AS status,
+                   amount AS amount
+            FROM v_all_transactions
+            WHERE user_id = :userId
+              AND entry_type = :entryType
+              AND (
+                  (:useDateRange = 1 AND created_at >= :startInclusive AND (:hasEndExclusive = 0 OR created_at < :endExclusive))
+                  OR (:useDateRange = 0 AND period_ym = :period)
+              )
+              AND (:hasCategory = 0 OR category_code = :categoryCode)
+              AND (:hasKeyword = 0 OR UPPER(COALESCE(merchant_name, '')) LIKE :keywordPattern OR UPPER(COALESCE(description, '')) LIKE :keywordPattern)
+            ORDER BY created_at DESC
+            FETCH FIRST 5 ROWS ONLY
+            """, nativeQuery = true)
+    List<MutationTransactionProjection> findTop5MutationTransactions(
+            @Param("userId") String userId,
+            @Param("entryType") String entryType,
+            @Param("useDateRange") int useDateRange,
+            @Param("period") String period,
+            @Param("startInclusive") OffsetDateTime startInclusive,
+            @Param("hasEndExclusive") int hasEndExclusive,
+            @Param("endExclusive") OffsetDateTime endExclusive,
+            @Param("hasCategory") int hasCategory,
+            @Param("categoryCode") String categoryCode,
+            @Param("hasKeyword") int hasKeyword,
+            @Param("keywordPattern") String keywordPattern
     );
 }

@@ -168,14 +168,15 @@ class AssistantGamificationWrappedIntegrationTest {
                 .andExpect(jsonPath("$.data.payload.anomalies[*].categoryCode",
                         org.hamcrest.Matchers.hasItem("FOOD_BEVERAGE")));
 
-        // 8. Empty voice upload fails cleanly with 400 VALIDATION_ERROR
-        MockMultipartFile emptyAudio = new MockMultipartFile("audio", "empty.m4a", "audio/m4a", new byte[0]);
-        mockMvc.perform(multipart("/api/v1/assistant/voice/transcribe")
-                        .file(emptyAudio)
-                        .param("sessionId", "ses_it_01")
-                        .header("Authorization", "Bearer " + customerToken))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.errorCode").value(ErrorCodeEnum.VALIDATION_ERROR.getCode()));
+        // [STT temporarily disabled]
+        // // 8. Empty voice upload fails cleanly with 400 VALIDATION_ERROR
+        // MockMultipartFile emptyAudio = new MockMultipartFile("audio", "empty.m4a", "audio/m4a", new byte[0]);
+        // mockMvc.perform(multipart("/api/v1/assistant/voice/transcribe")
+        //                 .file(emptyAudio)
+        //                 .param("sessionId", "ses_it_01")
+        //                 .header("Authorization", "Bearer " + customerToken))
+        //         .andExpect(status().isBadRequest())
+        //         .andExpect(jsonPath("$.error.errorCode").value(ErrorCodeEnum.VALIDATION_ERROR.getCode()));
 
         // 9. Admin AI routing metrics sees Tier-0 Gateway requests
         mockMvc.perform(get("/api/v1/admin/ai/routing-metrics")

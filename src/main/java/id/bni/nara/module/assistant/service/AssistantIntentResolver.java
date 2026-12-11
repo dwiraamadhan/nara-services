@@ -1,0 +1,403 @@
+package id.bni.nara.module.assistant.service;
+
+import id.bni.nara.common.config.PiiRedactionLoggingFilter;
+import id.bni.nara.common.util.CategoryMetaCatalog;
+import id.bni.nara.common.util.WibTimeUtil;
+import id.bni.nara.module.assistant.ai.AiProviderRouter;
+import id.bni.nara.module.assistant.ai.ExtractedNluIntent;
+import id.bni.nara.module.assistant.ai.LlmNluProvider;
+import id.bni.nara.module.assistant.ai.NluRoutingMode;
+import id.bni.nara.module.assistant.ai.NluRoutingPolicy;
+import id.bni.nara.module.assistant.ai.OnnxLocalNluProvider;
+import id.bni.nara.module.assistant.ai.PromptGuardrail;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantLlmActionEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
+import id.bni.nara.module.assistant.model.constants.ConfirmationReplyEnum;
+import id.bni.nara.module.assistant.model.dto.internal.ActiveDraft;
+import id.bni.nara.module.assistant.model.dto.internal.AssistantEdgeReply;
+import id.bni.nara.module.assistant.model.dto.internal.ChatResolutionContext;
+import id.bni.nara.module.assistant.model.dto.internal.FollowUpSlots;
+import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
+import id.bni.nara.module.assistant.model.dto.internal.RelativeAmount;
+import id.bni.nara.module.assistant.model.dto.internal.ResolvedChatIntent;
+import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
+import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
+import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
+import id.bni.nara.module.assistant.parser.RecipientSlotResolver;
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.ParsedAction;
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.ParsedMutationCriteria;
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.Tier0Result;
+import id.bni.nara.module.assistant.parser.TransferFollowUpParser;
+import id.bni.nara.module.assistant.support.AssistantEdgeCaseHandler;
+import id.bni.nara.module.transactions.model.constants.LedgerCategoryCodeEnum;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.Optional;
+
+/**
+ * Resolves incoming assistant messages through the ordered NLU and conversational follow-up
+ * pipeline: guardrail -> edge cases -> Tier-0/ONNX routing -> follow-ups -> LLM fallback.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AssistantIntentResolver {
+
+    private final Tier0IndonesianParser tier0Parser;
+    private final RecipientSlotResolver recipientSlotResolver;
+    private final AiProviderRouter aiProviderRouter;
+    private final TransferFollowUpService transferFollowUpService;
+    private final TransferFollowUpParser transferFollowUpParser;
+    private final AssistantTransferService assistantTransferService;
+    private final AssistantEdgeCaseHandler edgeCaseHandler;
+
+    public ResolvedChatIntent resolve(String userId, AssistantChatRequest req) {
+        ChatResolutionContext context = new ChatResolutionContext(userId, req);
+
+        if (PromptGuardrail.evaluatePreFilterRejection(context.getMessage()).isPresent()) {
+            context.applyGuardrailRejection();
+            return context.toResolvedIntent();
+        }
+
+        Optional<AssistantEdgeReply> edge = edgeCaseHandler.tryHandle(userId, req, context.getMessage());
+        if (edge.isPresent()) {
+            context.applyEdgeReply(edge.get());
+            return context.toResolvedIntent();
+        }
+
+        applyTier0AndOnnxRouting(context);
+        resolvePendingSuggestionConfirmation(context);
+        resolveActiveDraftFollowUp(context);
+        resolveLlmFallback(context);
+        return context.toResolvedIntent();
+    }
+
+    private void applyTier0AndOnnxRouting(ChatResolutionContext context) {
+        Tier0Result tier0 = tier0Parser.parse(context.getMessage());
+        context.applyTier0(tier0);
+
+        if (context.getResolvedAction() == ParsedAction.UNKNOWN || context.isSingleWord()) {
+            return;
+        }
+
+        Optional<OnnxLocalNluProvider.Analysis> analysis = aiProviderRouter.onnxAnalysisForRouting(context.getMessage());
+        if (analysis.isEmpty()) {
+            return;
+        }
+
+        var detail = analysis.get().detail();
+        NluRoutingPolicy.Decision decision = NluRoutingPolicy.decide(tier0, detail);
+        if (!decision.changesRouting()) {
+            return;
+        }
+
+        boolean enforce = aiProviderRouter.onnxRoutingMode() == NluRoutingMode.ENFORCE;
+        log.warn("NLU_ROUTING_DISAGREEMENT mode={} tier0={} model={} p1={} margin={} decision={} msg=\"{}\"",
+                enforce ? "enforce" : "shadow", tier0.action(), detail.gatedLabel(),
+                String.format("%.3f", detail.p1()), String.format("%.3f", detail.margin()),
+                decision.reason(), PiiRedactionLoggingFilter.redact(context.getMessage()));
+
+        if (!enforce) {
+            return;
+        }
+        if (decision.outcome() == NluRoutingPolicy.Outcome.REJECT_OUT_OF_SCOPE) {
+            context.applyOnnxOutOfScope();
+            return;
+        }
+
+        Tier0Result reread = tier0Parser.slotsFor(decision.action(), context.getMessage());
+        String resolvedAlias = resolveTransferAliasIfMissing(context.getUserId(), context.getMessage(), decision.action(), reread.recipientAlias());
+        context.applyOnnxEnforceOverride(decision.action(), reread, resolvedAlias);
+    }
+
+    private void resolvePendingSuggestionConfirmation(ChatResolutionContext context) {
+        if (!context.canAttemptPendingSuggestion()) {
+            return;
+        }
+        String sessionId = context.getRawRequest().sessionId();
+        transferFollowUpService.findPendingSuggestion(context.getUserId(), sessionId)
+                .ifPresent(pendingSuggestion -> applyPendingSuggestionResolution(context, pendingSuggestion));
+    }
+
+    private void applyPendingSuggestionResolution(
+            ChatResolutionContext context,
+            PendingSuggestion pendingSuggestion
+    ) {
+        ConfirmationReplyEnum confirmationReply = transferFollowUpParser.classifyReply(context.getMessage());
+        Optional<SuggestedRecipient> selectedRecipient =
+                findMatchingSuggestedRecipient(context, pendingSuggestion, confirmationReply);
+
+        if (selectedRecipient.isPresent()) {
+            applySelectedSuggestedRecipient(context, pendingSuggestion, selectedRecipient.get());
+            return;
+        }
+
+        switch (confirmationReply) {
+            case NO -> context.applyConfirmationClarification(new AssistantChatResponse(
+                    null,
+                    AssistantIntentTypeEnum.CLARIFICATION.name(),
+                    AssistantReplyMessageEnum.SUGGESTION_REJECTED_CLARIFICATION.getTemplate(),
+                    null
+            ));
+            case YES -> context.applyConfirmationDisambiguation(
+                    pendingSuggestion.amount(),
+                    pendingSuggestion.queryName(),
+                    buildSuggestionDisambiguationResponse(context.getUserId(), pendingSuggestion)
+            );
+            case NONE -> {
+                // Keep context unchanged so subsequent follow-up or LLM fallback stages can interpret the message.
+            }
+        }
+    }
+
+    private void applySelectedSuggestedRecipient(
+            ChatResolutionContext context,
+            PendingSuggestion pendingSuggestion,
+            SuggestedRecipient selectedRecipient
+    ) {
+        String sessionId = context.getRawRequest().sessionId();
+        AssistantChatRequest requestWithSelectedRecipient = new AssistantChatRequest(
+                sessionId,
+                context.getRawRequest().message(),
+                context.getRawRequest().preferredSourceAccountId(),
+                selectedRecipient.id(),
+                context.getRawRequest().intentHint()
+        );
+        ActiveDraft activeDraft =
+                transferFollowUpService.findActiveDraft(context.getUserId(), sessionId).orElse(null);
+        context.applySelectedSuggestion(
+                requestWithSelectedRecipient,
+                pendingSuggestion.amount(),
+                selectedRecipient.displayName(),
+                activeDraft
+        );
+    }
+
+    private AssistantChatResponse buildSuggestionDisambiguationResponse(
+            String userId,
+            PendingSuggestion pendingSuggestion
+    ) {
+        return new AssistantChatResponse(
+                null,
+                AssistantIntentTypeEnum.DISAMBIGUATION.name(),
+                AssistantReplyMessageEnum.SUGGESTION_MULTIPLE_DISAMBIGUATION.format(pendingSuggestion.queryName()),
+                assistantTransferService.buildDisambiguationPayloadForSuggestions(
+                        userId,
+                        pendingSuggestion.queryName(),
+                        pendingSuggestion.amount(),
+                        pendingSuggestion.candidates()
+                )
+        );
+    }
+
+    private Optional<SuggestedRecipient> findMatchingSuggestedRecipient(
+            ChatResolutionContext context,
+            PendingSuggestion pendingSuggestion,
+            ConfirmationReplyEnum confirmationReply
+    ) {
+        return findRecipientBySelectedOption(context, pendingSuggestion)
+                .or(() -> findSingleConfirmedRecipient(pendingSuggestion, confirmationReply))
+                .or(() -> findRecipientMentionedByName(context, pendingSuggestion, confirmationReply));
+    }
+
+    private Optional<SuggestedRecipient> findRecipientBySelectedOption(
+            ChatResolutionContext context,
+            PendingSuggestion pendingSuggestion
+    ) {
+        if (!context.hasSelectedOption()) {
+            return Optional.empty();
+        }
+        String selectedOptionId = context.getRawRequest().selectedOptionId().trim();
+        return pendingSuggestion.candidates().stream()
+                .filter(candidate -> candidate.id().equals(selectedOptionId))
+                .findFirst();
+    }
+
+    private Optional<SuggestedRecipient> findSingleConfirmedRecipient(
+            PendingSuggestion pendingSuggestion,
+            ConfirmationReplyEnum confirmationReply
+    ) {
+        if (confirmationReply != ConfirmationReplyEnum.YES
+                || pendingSuggestion.candidates().size() != 1) {
+            return Optional.empty();
+        }
+        return Optional.of(pendingSuggestion.candidates().getFirst());
+    }
+
+    private Optional<SuggestedRecipient> findRecipientMentionedByName(
+            ChatResolutionContext context,
+            PendingSuggestion pendingSuggestion,
+            ConfirmationReplyEnum confirmationReply
+    ) {
+        if (confirmationReply == ConfirmationReplyEnum.NO) {
+            return Optional.empty();
+        }
+        return transferFollowUpParser.pickCandidateByName(context.getMessage(), pendingSuggestion.candidates());
+    }
+
+    private void resolveActiveDraftFollowUp(ChatResolutionContext context) {
+        if (!context.canAttemptActiveDraftFollowUp()) {
+            return;
+        }
+        String sessionId = context.getRawRequest().sessionId();
+        transferFollowUpService.findActiveDraft(context.getUserId(), sessionId)
+                .ifPresent(activeDraft -> applyActiveDraftFollowUp(context, activeDraft));
+    }
+
+    private void applyActiveDraftFollowUp(
+            ChatResolutionContext context,
+            ActiveDraft activeDraft
+    ) {
+        Optional<RelativeAmount> relativeAmountAdjustment =
+                transferFollowUpParser.parseRelativeAmount(context.getMessage(), activeDraft.amount());
+
+        Optional<String> invalidAdjustmentNote = relativeAmountAdjustment
+                .filter(adjustment -> !adjustment.valid())
+                .map(RelativeAmount::note);
+        if (invalidAdjustmentNote.isPresent()) {
+            context.applyConfirmationClarification(buildInvalidRelativeAmountResponse(invalidAdjustmentNote.get()));
+            return;
+        }
+
+        FollowUpSlots extractedSlots =
+                extractAdjustedFollowUpSlots(context, relativeAmountAdjustment);
+        if (extractedSlots.isEmpty()
+                || shouldDeferToNonTransferIntent(context, relativeAmountAdjustment.isPresent())) {
+            return;
+        }
+
+        context.applyActiveDraftRevision(activeDraft, extractedSlots);
+    }
+
+    private AssistantChatResponse buildInvalidRelativeAmountResponse(String adjustmentNote) {
+        return new AssistantChatResponse(
+                null,
+                AssistantIntentTypeEnum.CLARIFICATION.name(),
+                AssistantReplyMessageEnum.INVALID_RELATIVE_AMOUNT_CLARIFICATION.format(adjustmentNote),
+                null
+        );
+    }
+
+    private FollowUpSlots extractAdjustedFollowUpSlots(
+            ChatResolutionContext context,
+            Optional<RelativeAmount> relativeAmountAdjustment
+    ) {
+        FollowUpSlots extractedSlots =
+                transferFollowUpService.extractSlots(context.getUserId(), context.getMessage());
+        return relativeAmountAdjustment
+                .map(extractedSlots::withRelativeAmount)
+                .orElse(extractedSlots);
+    }
+
+    private boolean shouldDeferToNonTransferIntent(
+            ChatResolutionContext context,
+            boolean hasRelativeAmountRevision
+    ) {
+        if (context.getResolvedAction() != ParsedAction.UNKNOWN
+                || hasRelativeAmountRevision
+                || transferFollowUpParser.isBareAmountRevision(context.getMessage())) {
+            return false;
+        }
+        return isConfidentNonTransferIntent(context);
+    }
+
+    private boolean isConfidentNonTransferIntent(ChatResolutionContext context) {
+        double minConfidence = AssistantPolicyEnum.LLM_MIN_CONFIDENCE_PERCENT.asPercentRate();
+        return getOrFetchLlmIntent(context)
+                .filter(extractedIntent -> extractedIntent.confidence() >= minConfidence)
+                .map(extractedIntent -> AssistantLlmActionEnum.toParsedAction(extractedIntent.action()))
+                .filter(llmAction -> llmAction != ParsedAction.TRANSFER && llmAction != ParsedAction.UNKNOWN)
+                .isPresent();
+    }
+
+    private void resolveLlmFallback(ChatResolutionContext context) {
+        if (!context.canAttemptLlmFallback()) {
+            return;
+        }
+
+        Optional<ExtractedNluIntent> extractedIntentOpt = getOrFetchLlmIntent(context);
+        if (extractedIntentOpt.isEmpty()) {
+            return;
+        }
+
+        ExtractedNluIntent extractedIntent = extractedIntentOpt.get();
+        if (AssistantIntentTypeEnum.OUT_OF_SCOPE.name().equalsIgnoreCase(extractedIntent.action())) {
+            context.applyLlmOutOfScope(context.getCachedLlmProviderId());
+            return;
+        }
+
+        double minConfidence = AssistantPolicyEnum.LLM_MIN_CONFIDENCE_PERCENT.asPercentRate();
+        if (extractedIntent.confidence() < minConfidence) {
+            return;
+        }
+
+        ParsedAction resolvedAction = AssistantLlmActionEnum.toParsedAction(extractedIntent.action());
+        String recipientAlias = context.getRecipientAlias() != null
+                ? context.getRecipientAlias()
+                : extractedIntent.recipientAlias();
+        recipientAlias = resolveTransferAliasIfMissing(
+                context.getUserId(), context.getMessage(), resolvedAction, recipientAlias
+        );
+        ParsedMutationCriteria resolvedCriteria =
+                resolveLlmMutationCriteria(context, resolvedAction, extractedIntent);
+
+        context.applyLlmIntent(
+                context.getCachedLlmProviderId(),
+                resolvedAction,
+                extractedIntent,
+                recipientAlias,
+                resolvedCriteria
+        );
+    }
+
+    private Optional<ExtractedNluIntent> getOrFetchLlmIntent(ChatResolutionContext context) {
+        if (!context.hasCachedLlmIntent()) {
+            LlmNluProvider activeProvider = aiProviderRouter.activeLlmProvider();
+            context.cacheLlmResult(activeProvider.providerId(), activeProvider.extractIntent(context.getMessage()));
+        }
+        return context.getCachedLlmIntent();
+    }
+
+    private String resolveTransferAliasIfMissing(
+            String userId,
+            String message,
+            ParsedAction action,
+            String currentAlias
+    ) {
+        if (action == ParsedAction.TRANSFER && (currentAlias == null || currentAlias.isBlank())) {
+            return recipientSlotResolver.resolveAliasForUser(userId, message).orElse(null);
+        }
+        return currentAlias;
+    }
+
+    private ParsedMutationCriteria resolveLlmMutationCriteria(
+            ChatResolutionContext context,
+            ParsedAction action,
+            ExtractedNluIntent extractedIntent
+    ) {
+        if (action != ParsedAction.MUTATION_QUERY || context.getMutationCriteria() != null) {
+            return context.getMutationCriteria();
+        }
+        ParsedMutationCriteria localWindow = tier0Parser.parseMutationCriteria(context.getMessage());
+        if (localWindow != null && localWindow.hasDateRange()) {
+            return localWindow;
+        }
+        String period = extractedIntent.period() != null ? extractedIntent.period() : WibTimeUtil.currentPeriodYm();
+        String categoryName = extractedIntent.categoryCode() != null
+                ? CategoryMetaCatalog.get(extractedIntent.categoryCode()).name()
+                : AssistantReplyMessageEnum.ALL_EXPENSES_LABEL.getTemplate();
+        return new ParsedMutationCriteria(
+                period,
+                WibTimeUtil.formatMonthLabel(period),
+                extractedIntent.categoryCode(),
+                categoryName,
+                extractedIntent.keywordFilter(),
+                LedgerCategoryCodeEnum.SALARY.name().equals(extractedIntent.categoryCode())
+        );
+    }
+}

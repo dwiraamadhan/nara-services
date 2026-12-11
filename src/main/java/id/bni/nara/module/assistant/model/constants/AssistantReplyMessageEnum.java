@@ -1,0 +1,105 @@
+package id.bni.nara.module.assistant.model.constants;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Centralized Indonesian conversational reply templates used across the NARA assistant pipeline.
+ */
+@Getter
+@RequiredArgsConstructor
+public enum AssistantReplyMessageEnum {
+
+    OUT_OF_SCOPE(
+            "Maaf, pertanyaan tersebut berada di luar layanan perbankan NARA. "
+                    + "Saya bisa membantu transfer, isi e-wallet, cek mutasi, deteksi pengeluaran boros, atau progres Quest harianmu."),
+    SPLIT_BILL_PROTOTYPE(
+            "Split Bill hadir sebagai fitur prototype tambahan; untuk MVP NARA saat ini fokus pada Transfer, Top-Up E-Wallet, Mutasi, Anomali, & Quest."),
+    RECURRING_CONCEPT(
+            "Penjadwalan rutin otomatis masih dalam tahap konsep; kamu bisa langsung kirim transfer sekarang lewat chat atau suara dengan aman (wajib Konfirmasi + PIN)."),
+    GENERAL_HELP_DEFAULT(
+            "Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, deteksi lonjakan >= 20%, atau cek Quest harianmu!"),
+    SUGGESTION_REJECTED_CLARIFICATION(
+            "Oke, bukan itu. Siapa nama penerimanya? Sebutkan nama dan nominalnya ya, misalnya \"Transfer ke Rina 200rb\"."),
+    SUGGESTION_MULTIPLE_DISAMBIGUATION(
+            "Ada beberapa kontak yang mirip dengan \"%s\". Pilih salah satu di bawah atau sebutkan namanya ya."),
+    INVALID_RELATIVE_AMOUNT_CLARIFICATION(
+            "Hasilnya jadi nol atau minus (%s). Mau diubah jadi berapa nominalnya?"),
+    CANCEL_DRAFT_WITH_AMOUNT(
+            "Oke, draf transfer ke %s sebesar %s sudah dibatalkan. Tidak ada uang yang terkirim."),
+    CANCEL_DRAFT_WITHOUT_AMOUNT(
+            "Oke, draf transfer ke %s sudah dibatalkan. Tidak ada uang yang terkirim."),
+    CANCEL_PREVIOUS_DRAFT(
+            "Oke, draf yang tadi sudah dibatalkan. Tidak ada uang yang terkirim."),
+    CANCEL_NO_ACTIVE_DRAFT(
+            "Oke, tidak jadi. Saat ini tidak ada draf transfer yang aktif. Transfer yang sudah terkirim tidak bisa dibatalkan lewat chat; cek statusnya di Riwayat Transaksi ya."),
+    COMPLAINT_ACKNOWLEDGEMENT(
+            "Maaf ya, sepertinya ada kendala dengan transaksi sebelumnya. Aku tidak membuat transfer baru dari pesan ini. Cek statusnya di Riwayat Transaksi, atau tanya \"riwayat transfer hari ini\". Kalau statusnya berhasil tapi dana belum diterima, hubungi layanan pelanggan BNI dengan bukti transaksinya."),
+    FUTURE_SCHEDULE_UNAVAILABLE(
+            "Transfer terjadwal (besok, tanggal tertentu, atau jam tertentu) belum tersedia di NARA, jadi aku belum menyiapkan draf. Kalau mau kirim sekarang, ketik perintahnya tanpa waktu, misalnya \"Transfer ke Andi 100rb\" (tetap wajib Konfirmasi + PIN)."),
+    MULTI_AMOUNT_CLARIFICATION(
+            "Ada lebih dari satu nominal di pesanmu. Biar tidak salah kirim, aku proses satu per satu ya. Kirim perintah pertama dulu, misalnya \"Transfer ke Andi 50rb\"."),
+    GREETING_WELCOME(
+            "Halo! Aku NARA. Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, atau cek Quest harianmu."),
+    ACKNOWLEDGEMENT_PENDING_DRAFT(
+            "Siap! Draf transfer ke %s masih menunggu. Kalau sudah sesuai, tekan Konfirmasi lalu masukkan PIN ya."),
+    ACKNOWLEDGEMENT_IDLE(
+            "Sama-sama! Kalau butuh lagi, aku bisa bantu transfer, isi e-wallet, cek mutasi, atau cek Quest."),
+    ALL_EXPENSES_LABEL("Semua Pengeluaran"),
+    EWALLET_FALLBACK_LABEL("E-Wallet"),
+    TOPUP_MULTI_CATEGORY_LABEL("Top-Up E-Wallet"),
+    TOPUP_WALLET_NOT_FOUND_GENERIC("Belum ada akun e-wallet yang tertaut di rekeningmu."),
+    TOPUP_WALLET_NOT_FOUND_BY_PROVIDER("Belum ada akun e-wallet %s yang tertaut di rekeningmu."),
+    TOPUP_SELECT_WALLET_PROMPT("Pilih akun e-wallet tujuan yang ingin diisi ulang:"),
+    TOPUP_ASK_AMOUNT_CLARIFICATION("Mau isi %s (%s) berapa rupiah?"),
+    TOPUP_INSUFFICIENT_BALANCE("Saldo rekening %s tidak cukup untuk top-up %s."),
+    TOPUP_DRAFT_READY("Saya siapkan draf isi ulang %s ke nomor %s sebesar %s. Lanjut konfirmasi & PIN ya."),
+    TRANSFER_ASK_RECIPIENT_AND_AMOUNT(
+            "Sebutkan nama penerima dan nominalnya ya (contoh: \"Transfer ke Andi 500rb\")."),
+    TRANSFER_PREVIOUS_RECIPIENT_UNAVAILABLE(
+            "Penerima di draf sebelumnya sudah tidak tersedia. Sebutkan nama penerima dan nominalnya ya."),
+    TRANSFER_FOLLOWUP_AMOUNT_CHANGE("nominal jadi %s"),
+    TRANSFER_FOLLOWUP_AMOUNT_CHANGE_WITH_NOTE("nominal jadi %s (%s)"),
+    TRANSFER_FOLLOWUP_RECIPIENT_CHANGE("penerima jadi %s"),
+    TRANSFER_FOLLOWUP_SOURCE_CHANGE("rekening sumber jadi %s"),
+    TRANSFER_DRAFT_UPDATED_DEFAULT(
+            "Draf transfer ke %s sudah diperbarui. Cek detailnya dulu sebelum lanjut ke konfirmasi & PIN ya."),
+    TRANSFER_DRAFT_UPDATED_WITH_CHANGES(
+            "Oke, %s. Draf transfer ke %s sudah diperbarui — cek lagi sebelum lanjut ke konfirmasi & PIN ya."),
+    TRANSFER_ASK_AMOUNT_CLARIFICATION("Nominal transfernya berapa ya?"),
+    TRANSFER_INSUFFICIENT_BALANCE("Saldo rekening %s (%s) tidak cukup untuk transfer %s."),
+    TRANSFER_EXTREME_AMOUNT_WARNING(
+            "Nominal ini %dx lebih besar dari rata-rata transfer kamu (%s). Pastikan penerima & nominal sudah benar."),
+    TRANSFER_DRAFT_READY(
+            "Saya siapkan draf transfer ke %s. Cek detailnya dulu sebelum lanjut ke konfirmasi & PIN ya."),
+    TRANSFER_SUGGEST_SINGLE_RECIPIENT(
+            "Tidak ada nama \"%s\" di kontak kamu. Apa mungkin yang kamu maksud %s? Balas \"iya\" untuk lanjut, atau pilih kontaknya di bawah."),
+    TRANSFER_SUGGEST_MULTIPLE_RECIPIENTS(
+            "Tidak ada nama \"%s\" di kontak kamu. Apa mungkin yang kamu maksud salah satu dari ini? Pilih kontaknya di bawah atau sebutkan namanya ya."),
+    TRANSFER_DISAMBIGUATION_PROMPT(
+            "Saya menemukan lebih dari satu penerima bernama \"%s\". Pilih salah satu di bawah ini ya:"),
+    TRANSFER_RECIPIENT_NOT_FOUND(
+            "Saya belum menemukan penerima bernama \"%s\" di daftar tersimpan atau riwayatmu."),
+    ANALYTICS_BASELINE_LABEL("Rata-rata 4 periode sebelumnya"),
+    ANALYTICS_FALLBACK_TRANSACTION_TITLE("Transaksi"),
+    ANALYTICS_FALLBACK_MERCHANT_SUBTITLE("-"),
+    ANALYTICS_PERIOD_LAST_SUFFIX("terakhir"),
+    ANALYTICS_PERIOD_IN_LAST(" dalam %s"),
+    ANALYTICS_PERIOD_ON(" pada %s"),
+    ANALYTICS_MUTATION_EMPTY("Tidak ditemukan transaksi %s%s (Total: Rp0)."),
+    ANALYTICS_MUTATION_SUMMARY("Total %s%s adalah %s (%d transaksi)."),
+    ANALYTICS_ANOMALY_PRIVACY_DISABLED(
+            "Analisis lonjakan pengeluaran dinonaktifkan di AI Privacy Vault. Aktifkan izin analisis di Pengaturan Privasi untuk melihat anomali."),
+    ANALYTICS_ANOMALY_CONTROLLED(
+            "Pengeluaran bulan %s masih aman terkendali di bawah lonjakan +20%% vs rata-rata 4 bulan."),
+    ANALYTICS_ANOMALY_DETECTED(
+            "Terdeteksi %d kategori pengeluaran naik >= 20%% pada %s. Kamu bisa ambil Quest hemat di bawah untuk mengontrolnya!"),
+    ANALYTICS_QUEST_PROGRESS_SUMMARY(
+            "Kamu berada di Level %d (%d Healthy XP) dengan %d lencana terbuka dan %d voucher aktif.");
+
+    private final String template;
+
+    public String format(Object... args) {
+        return String.format(template, args);
+    }
+}
