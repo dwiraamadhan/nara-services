@@ -17,6 +17,9 @@ public final class PromptGuardrail {
     private static final Pattern HAS_ALNUM_PAIR = Pattern.compile("[\\p{L}\\p{N}]{2,}");
     private static final Pattern REPEATED_SINGLE_CHAR = Pattern.compile("^(.)\\1{4,}$");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    /** A reply that is only a rupiah amount ("250000", "Rp 200.000", "200"), e.g. after "Nominalnya berapa?". */
+    private static final Pattern AMOUNT_ONLY = Pattern.compile(
+            "(?i)(?:rp\\.?\\s*)?(?:\\d{1,3}(?:\\.\\d{3})+(?:,-|,00)?|\\d{1,11})");
     private static final Pattern PROMPT_INJECTION = PromptInjectionPatternEnum.compileCombinedPattern();
 
     private PromptGuardrail() {
@@ -30,7 +33,8 @@ public final class PromptGuardrail {
             return Optional.of(PromptGuardrailRejectionReasonEnum.PRE_FILTER_BLANK);
         }
         String trimmed = message.trim();
-        if (!HAS_ALPHA.matcher(trimmed).find() || !HAS_ALNUM_PAIR.matcher(trimmed).find()) {
+        boolean amountOnly = AMOUNT_ONLY.matcher(trimmed).matches();
+        if (!amountOnly && (!HAS_ALPHA.matcher(trimmed).find() || !HAS_ALNUM_PAIR.matcher(trimmed).find())) {
             return Optional.of(PromptGuardrailRejectionReasonEnum.PRE_FILTER_NO_WORDS);
         }
         String compact = WHITESPACE.matcher(trimmed).replaceAll("").toLowerCase(Locale.ROOT);

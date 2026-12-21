@@ -23,6 +23,36 @@ class Tier0IndonesianParserTest {
     }
 
     @Test
+    void understandsMoreEverydayWording() {
+        // slang units and compound amounts
+        assertThat(parser.parseIndonesianAmount("tf ke moci 200rebu")).isEqualTo(200_000L);
+        assertThat(parser.parseIndonesianAmount("tf ke moci 200 rbu")).isEqualTo(200_000L);
+        assertThat(parser.parseIndonesianAmount("tf ke moci 2 jeti")).isEqualTo(2_000_000L);
+        assertThat(parser.parseIndonesianAmount("tf ke moci 1jt 500rb")).isEqualTo(1_500_000L);
+        assertThat(parser.parseIndonesianAmount("tf ke moci 1 juta 500 ribu")).isEqualTo(1_500_000L);
+        assertThat(parser.parseIndonesianAmount("TF KE MOCI 200RB")).isEqualTo(200_000L);
+        // two separate amounts stay ambiguous, and a bare "200" is never guessed
+        assertThat(parser.parseIndonesianAmount("tf ke andi 1jt, budi 500rb")).isNull();
+        assertThat(parser.parseIndonesianAmount("tf ke moci 200")).isNull();
+
+        // recipient without "ke", and "Rp" not glued to the name
+        assertThat(parser.parse("tf moci 200rb").recipientAlias()).isEqualTo("moci");
+        assertThat(parser.parse("kirimin uang moci 50rb").recipientAlias()).isEqualTo("moci");
+        assertThat(parser.parse("tf ke moci Rp 200.000,-").recipientAlias()).isEqualTo("moci");
+        assertThat(parser.parse("kirim duit 50rb").recipientAlias()).isNull();
+        assertThat(parser.parse("transfer lagi 50rb").recipientAlias()).isNull();
+
+        // more verbs, quest and e-wallet spellings
+        assertThat(parser.parse("mau ngirim ke moci 200rb").action()).isEqualTo(ParsedAction.TRANSFER);
+        assertThat(parser.parse("pindahin duit ke moci 200rb").action()).isEqualTo(ParsedAction.TRANSFER);
+        assertThat(parser.parse("transferan dari andi udah masuk?").action()).isNotEqualTo(ParsedAction.TRANSFER);
+        assertThat(parser.parse("misi aku gimana").action()).isEqualTo(ParsedAction.QUEST_PROGRESS);
+        assertThat(parser.parse("misi kak, mau tanya").action()).isNotEqualTo(ParsedAction.QUEST_PROGRESS);
+        assertThat(parser.parse("isi go pay 100rb").ewalletProvider()).isEqualTo("GOPAY");
+        assertThat(parser.parse("isi link aja 50rb").ewalletProvider()).isEqualTo("LINKAJA");
+    }
+
+    @Test
     void detectsIntentsAndExtractsParameters() {
         var tx = parser.parse("Tolong transfer ke Andi 500rb ya");
         assertThat(tx.action()).isEqualTo(ParsedAction.TRANSFER);

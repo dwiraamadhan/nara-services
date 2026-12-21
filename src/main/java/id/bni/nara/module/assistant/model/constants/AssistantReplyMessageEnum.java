@@ -66,6 +66,11 @@ public enum AssistantReplyMessageEnum {
             "Draf transfer ke %s sudah diperbarui. Cek detailnya dulu sebelum lanjut ke konfirmasi & PIN ya."),
     TRANSFER_DRAFT_UPDATED_WITH_CHANGES(
             "Oke, %s. Draf transfer ke %s sudah diperbarui — cek lagi sebelum lanjut ke konfirmasi & PIN ya."),
+    TRANSFER_ASK_AMOUNT_FOR_RECIPIENT(
+            "Nominal transfer ke %s berapa ya? Contoh: \"200rb\" atau \"200.000\"."),
+    TRANSFER_AMOUNT_NEEDS_UNIT(
+            "Biar tidak salah kirim, \"%s\" itu maksudnya berapa? Tulis nominal ke %s pakai satuan ya, misalnya \"%srb\" atau \"%s.000\"."),
+    TRANSFER_ASK_RECIPIENT_FOR_AMOUNT("Mau transfer %s ke siapa? Sebutkan nama penerimanya ya."),
     TRANSFER_ASK_AMOUNT_CLARIFICATION("Nominal transfernya berapa ya?"),
     TRANSFER_INSUFFICIENT_BALANCE("Saldo rekening %s (%s) tidak cukup untuk transfer %s."),
     TRANSFER_EXTREME_AMOUNT_WARNING(

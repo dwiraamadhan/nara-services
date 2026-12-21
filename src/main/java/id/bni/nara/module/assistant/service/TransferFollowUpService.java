@@ -8,6 +8,7 @@ import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.dto.internal.ActiveDraft;
 import id.bni.nara.module.assistant.model.dto.internal.FollowUpSlots;
 import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
+import id.bni.nara.module.assistant.model.dto.internal.PendingTransferSlot;
 import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
 import id.bni.nara.module.assistant.parser.TransferFollowUpParser;
 import id.bni.nara.module.assistant.repository.AssistantIntentLogRepository;
@@ -58,6 +59,34 @@ public class TransferFollowUpService {
                 .filter(row -> AssistantIntentOutcomeEnum.RECIPIENT_SUGGESTION.name().equals(row.getOutcomeCode())
                         && row.isFreshFlag())
                 .flatMap(this::buildPendingSuggestionIfCandidatesPresent);
+    }
+
+    /**
+     * Transfer still waiting for its amount or recipient in this session: the latest intent was a
+     * {@link AssistantIntentOutcomeEnum#TRANSFER_AWAITING_AMOUNT} or
+     * {@link AssistantIntentOutcomeEnum#TRANSFER_AWAITING_RECIPIENT} logged within the last 5 minutes.
+     */
+    @Transactional(readOnly = true)
+    public Optional<PendingTransferSlot> findPendingTransferSlot(String userId, String sessionId) {
+        if (isInvalidSessionContext(userId, sessionId)) {
+            return Optional.empty();
+        }
+        return assistantIntentLogRepository.findLatestByUserIdAndSessionId(userId, sessionId)
+                .filter(LatestSessionIntentProjection::isFreshFlag)
+                .flatMap(row -> {
+                    if (AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT.name().equals(row.getOutcomeCode())
+                            && row.getExtractedAlias() != null) {
+                        return Optional.of(new PendingTransferSlot(
+                                AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT, row.getExtractedAlias(), null));
+                    }
+                    if (AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name().equals(row.getOutcomeCode())
+                            && row.getExtractedAmount() != null) {
+                        return Optional.of(new PendingTransferSlot(
+                                AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null,
+                                row.getExtractedAmount().longValue()));
+                    }
+                    return Optional.empty();
+                });
     }
 
     /**

@@ -11,6 +11,7 @@ import id.bni.nara.module.assistant.ai.NluRoutingMode;
 import id.bni.nara.module.assistant.ai.NluRoutingPolicy;
 import id.bni.nara.module.assistant.ai.OnnxLocalNluProvider;
 import id.bni.nara.module.assistant.ai.PromptGuardrail;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantLlmActionEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantMenuShortcutEnum;
@@ -22,6 +23,7 @@ import id.bni.nara.module.assistant.model.dto.internal.AssistantEdgeReply;
 import id.bni.nara.module.assistant.model.dto.internal.ChatResolutionContext;
 import id.bni.nara.module.assistant.model.dto.internal.FollowUpSlots;
 import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
+import id.bni.nara.module.assistant.model.dto.internal.PendingTransferSlot;
 import id.bni.nara.module.assistant.model.dto.internal.RelativeAmount;
 import id.bni.nara.module.assistant.model.dto.internal.ResolvedChatIntent;
 import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
@@ -45,6 +47,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Resolves incoming assistant messages through the ordered NLU and conversational follow-up
@@ -54,6 +57,13 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AssistantIntentResolver {
+
+    /** Reply that is only a number, e.g. "200" or "Rp 200": the transfer service then asks for a unit. */
+    private static final Pattern BARE_NUMBER_REPLY =
+            Pattern.compile("(?i)\\s*(?:rp\\.?\\s*)?\\d{1,3}\\s*(?:aja|saja|ya)?\\s*");
+    /** Reply that looks like a recipient name: 1-4 words of letters, optionally after "ke". */
+    private static final Pattern NAME_REPLY =
+            Pattern.compile("(?i)\\s*(?:(?:ke|buat|untuk)\\s+)?\\p{L}+(?:\\s+\\p{L}+){0,3}\\s*");
 
     private final Tier0IndonesianParser tier0Parser;
     private final RecipientSlotResolver recipientSlotResolver;
@@ -80,6 +90,7 @@ public class AssistantIntentResolver {
         applyTier0AndOnnxRouting(context);
         resolvePendingSuggestionConfirmation(context);
         resolveActiveDraftFollowUp(context);
+        resolvePendingTransferSlot(context);
         resolveMenuShortcut(context);
         resolveLlmFallback(context);
         return context.toResolvedIntent();
@@ -321,6 +332,41 @@ public class AssistantIntentResolver {
                 .map(extractedIntent -> AssistantLlmActionEnum.toParsedAction(extractedIntent.action()))
                 .filter(llmAction -> llmAction != ParsedAction.TRANSFER && llmAction != ParsedAction.UNKNOWN)
                 .isPresent();
+    }
+
+    /**
+     * Completes a transfer NARA just asked about: after "Nominal transfer ke moci berapa?" a reply of
+     * "200rb" (or a bare "200", which gets the unit question again) continues with moci; after
+     * "Mau transfer Rp200.000 ke siapa?" a short name reply continues with that amount.
+     */
+    private void resolvePendingTransferSlot(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        Optional<PendingTransferSlot> pending =
+                transferFollowUpService.findPendingTransferSlot(context.getUserId(), context.getRawRequest().sessionId());
+        if (pending.isEmpty()) {
+            return;
+        }
+        String message = context.getMessage();
+        String namedRecipient = tier0Parser.extractRecipientQuery(message);
+        if (pending.get().awaiting() == AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT) {
+            boolean answersAmount = context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches();
+            if (answersAmount) {
+                context.applyPendingTransferSlot(
+                        namedRecipient != null ? namedRecipient : pending.get().recipientAlias(),
+                        context.getResolvedAmount());
+            }
+            return;
+        }
+        boolean answersRecipient = context.getResolvedAmount() == null
+                && NAME_REPLY.matcher(message).matches()
+                && transferFollowUpParser.classifyReply(message) == ConfirmationReplyEnum.NONE
+                && AssistantMenuShortcutEnum.match(message).isEmpty();
+        if (answersRecipient) {
+            String recipient = namedRecipient != null ? namedRecipient : message.replaceFirst("(?i)^(?:ke|buat|untuk)\\s+", "");
+            context.applyPendingTransferSlot(recipient.trim(), pending.get().amount());
+        }
     }
 
     /** "Where is X?": point to an existing screen deterministically instead of asking the LLM. */

@@ -74,10 +74,12 @@ public class Tier0IndonesianParser {
     ) {}
 
     private static final Pattern UNIT_AMOUNT = Pattern.compile(
-            "(?:rp\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(rb|ribu|k|jt|juta)\\b"
+            "(?:rp\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(rb|rbu|ribu|rebu|k|jt|jeti|juta)\\b",
+            Pattern.CASE_INSENSITIVE
     );
     private static final Pattern PLAIN_AMOUNT = Pattern.compile(
-            "(?:rp\\s*)?(\\d{1,3}(?:\\.\\d{3})+|\\d{4,11})\\b"
+            "(?:rp\\.?\\s*)?(\\d{1,3}(?:\\.\\d{3})+|\\d{4,11})(?:,-|,00)?\\b",
+            Pattern.CASE_INSENSITIVE
     );
     private static final Pattern FILLER_WORDS = Pattern.compile(
             "\\b(mau|tolong|coba|dong|ya|yah|aja|deh|sih|nih|dulu|sekarang|sebesar|senilai|nominal|rupiah)\\b",
@@ -87,8 +89,21 @@ public class Tier0IndonesianParser {
             "(?:transfer|kirim|tf|trf)?\\s*(?:ke|buat|untuk)\\s+([a-zA-Z\\s]{2,30})",
             Pattern.CASE_INSENSITIVE
     );
+    /** Words that follow a transfer verb without being a recipient: "kirim duit", "transfer lagi". */
+    private static final Set<String> NOT_A_NAME_AFTER_VERB = Set.of(
+            "duit", "uang", "dana", "saldo", "lagi", "pakai", "pake", "via", "lewat", "dari", "sama", "juga", "dong"
+    );
+    /** "tf moci 200rb", "kirimin uang moci 50rb": the name right after the verb when there is no "ke". */
+    private static final Pattern RECIPIENT_AFTER_VERB = Pattern.compile(
+            "\\b(?:transfer(?:in|kan)?|kirim(?:in|kan)?|ngirim(?:in)?|tf(?:in|kan)?|trf(?:in)?)\\s+"
+                    + "(?:(?:duit|uang|dana)\\s+)?([a-zA-Z][a-zA-Z\\s]{1,29})",
+            Pattern.CASE_INSENSITIVE
+    );
 
-    private static final Pattern P_QUEST = Pattern.compile("\\b(quest|tantangan|progres|badge|lencana|voucher|reward|hadiah)\\b");
+    private static final Pattern P_QUEST = Pattern.compile(
+            "\\b(quest|tantangan|progres|badge|lencana|voucher|reward|hadiah"
+                    // "misi" alone is also short for "permisi", so it needs an owner or a quest word.
+                    + "|misi(?:ku|\\s+(?:aku|saya|hemat|harian|mingguan|hari\\s+ini)))\\b");
     private static final Pattern P_SPLIT = Pattern.compile("\\b(split\\s*bill|patungan|bagi\\s*tagihan)\\b");
     private static final Pattern P_RECUR = Pattern.compile("\\b(ingatkan|jadwal|jadwalkan|jadwalin|rutin|tiap\\s+tanggal|setiap\\s+tanggal|tiap\\s+bulan|setiap\\s+bulan|tiap\\s+minggu)\\b");
     private static final Pattern P_ANOMALY = Pattern.compile("\\b(bengkak|boros|lonjakan|melonjak|anomali|kenapa.*naik|kenapa.*banyak|kebocoran)\\b");
@@ -101,12 +116,15 @@ public class Tier0IndonesianParser {
             "\\b(uang|duit|duitku|saldo|gaji|belanja|belanjaan|beli|kopi|ngopi|makan|makanan|minuman|transport|bensin|ojek"
                     + "|kategori|rekening|tabungan|dompet|hiburan|langganan|tagihan|listrik|pulsa|kuota|keuangan|kas"
                     + "|ewallet|e-wallet|gopay|ovo|linkaja)\\b");
-    private static final Pattern P_TX_VERB = Pattern.compile("\\b(transfer(?:in|kan)?|kirim(?:in|kan)?|tf|trf|isi|topup|top-up|bayar)\\b");
+    private static final String TRANSFER_VERBS =
+            "transfer(?:in|kan)?|kirim(?:in|kan)?|ngirim(?:in)?|tf(?:in|kan)?|trf(?:in)?"
+                    + "|pindah(?:in|kan)\\s+(?:duit|uang|dana|saldo)";
+    private static final Pattern P_TX_VERB = Pattern.compile("\\b(" + TRANSFER_VERBS + "|isi|topup|top-up|bayar)\\b");
     // "bayar" is deliberately not here: "bayar utang ke hendra 400k" is a transfer, and "bayar" + an
     // e-wallet name is still caught by P_EWALLET_NAME.
     private static final Pattern P_TOPUP_VERB = Pattern.compile("\\b(isi|topup|top-up|top up)\\b");
-    private static final Pattern P_EWALLET_NAME = Pattern.compile("\\b(gopay|ovo|linkaja|ewallet|e-wallet)\\b");
-    private static final Pattern P_TRANSFER = Pattern.compile("\\b(transfer(?:in|kan)?|kirim(?:in|kan)?|tf|trf)\\b");
+    private static final Pattern P_EWALLET_NAME = Pattern.compile("\\b(go\\s?pay|ovo|link\\s?aja|ewallet|e-wallet)\\b");
+    private static final Pattern P_TRANSFER = Pattern.compile("\\b(" + TRANSFER_VERBS + ")\\b");
 
     /**
      * Intent keywords eligible for typo correction. Deliberately excludes amount words
@@ -296,15 +314,23 @@ public class Tier0IndonesianParser {
         boolean[] taken = new boolean[normalized.length()];
 
         Matcher um = UNIT_AMOUNT.matcher(normalized);
+        int lastMillionEnd = -1;
         while (um.find()) {
             try {
                 double base = Double.parseDouble(um.group(1).replace(',', '.'));
                 String unit = um.group(2);
-                long value = ("jt".equals(unit) || "juta".equals(unit))
-                        ? Math.round(base * 1_000_000.0) : Math.round(base * 1_000.0);
-                if (value > 0) {
+                boolean million = "jt".equals(unit) || "juta".equals(unit) || "jeti".equals(unit);
+                long value = million ? Math.round(base * 1_000_000.0) : Math.round(base * 1_000.0);
+                // "1jt 500rb" / "1 juta 500 ribu" is one amount (1.500.000), not two.
+                boolean compoundTail = !million && value < 1_000_000 && lastMillionEnd >= 0
+                        && normalized.substring(lastMillionEnd, um.start()).isBlank();
+                if (compoundTail) {
+                    AmountHit head = hits.removeLast();
+                    hits.add(new AmountHit(head.start(), head.value() + value));
+                } else if (value > 0) {
                     hits.add(new AmountHit(um.start(), value));
                 }
+                lastMillionEnd = million && value > 0 ? um.end() : -1;
                 java.util.Arrays.fill(taken, um.start(), um.end(), true);
             } catch (NumberFormatException ignored) {
                 // not an amount
@@ -382,14 +408,20 @@ public class Tier0IndonesianParser {
             String candidate = m.group(1).trim().replaceAll("\\s+", " ");
             return candidate.length() >= 2 ? candidate : null;
         }
+        m = RECIPIENT_AFTER_VERB.matcher(cleaned);
+        if (m.find()) {
+            String candidate = m.group(1).trim().replaceAll("\\s+", " ");
+            String firstWord = candidate.split(" ")[0].toLowerCase(Locale.ROOT);
+            return candidate.length() >= 2 && !NOT_A_NAME_AFTER_VERB.contains(firstWord) ? candidate : null;
+        }
         return null;
     }
 
     public String extractEwalletProvider(String message) {
         String lower = message.toLowerCase();
-        if (lower.contains("gopay")) return "GOPAY";
+        if (lower.matches("(?s).*\\bgo\\s?pay\\b.*")) return "GOPAY";
         if (lower.contains("ovo")) return "OVO";
-        if (lower.contains("linkaja")) return "LINKAJA";
+        if (lower.matches("(?s).*\\blink\\s?aja\\b.*")) return "LINKAJA";
         return null;
     }
 

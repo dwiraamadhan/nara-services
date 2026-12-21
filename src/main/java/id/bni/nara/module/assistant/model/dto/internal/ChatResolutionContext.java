@@ -64,6 +64,13 @@ public class ChatResolutionContext {
         this.confirmationResponse = edge.response();
     }
 
+    public void applyPendingTransferSlot(String alias, Long amount) {
+        this.resolvedAction = ParsedAction.TRANSFER;
+        this.recipientAlias = alias;
+        this.resolvedAmount = amount;
+        this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
+    }
+
     public void applyMenuShortcut(AssistantChatResponse response) {
         this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
         this.resolvedAction = ParsedAction.NAVIGATE;

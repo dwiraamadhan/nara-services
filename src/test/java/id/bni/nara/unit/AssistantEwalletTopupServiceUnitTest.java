@@ -347,6 +347,27 @@ class AssistantEwalletTopupServiceUnitTest {
     }
 
     @Test
+    void handleTopupEwalletIntent_resolvesProviderFromAdminAliasesWhenParserFoundNone() {
+        EwalletProvider gopay = provider("GOPAY", 1, 1500L, 10_000L, 10_000_000L);
+        gopay.setAliasesCsv("gopay,go-pay,dompet hijau");
+        EwalletProvider ovo = provider("OVO", 1, 1500L, 10_000L, 10_000_000L);
+        ovo.setAliasesCsv("ovo");
+        when(ewalletProviderRepository.findAllByOrderByProviderNameAsc()).thenReturn(List.of(gopay, ovo));
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr_01", "GOPAY")).thenReturn(List.of());
+
+        @SuppressWarnings("unchecked")
+        BiConsumer<String, AssistantPayload> noopPersist = mock(BiConsumer.class);
+        AssistantChatResponse response = draftService.handleTopupEwalletIntent(
+                "usr_01", "intent_alias",
+                new AssistantChatRequest("ses_13", "isi dompet hijau 50rb", null, null, null),
+                null, null, 50_000L, noopPersist
+        );
+
+        assertThat(response.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TOPUP_WALLET_NOT_FOUND_BY_PROVIDER.format("GOPAY"));
+    }
+
+    @Test
     void handleTopupEwalletIntent_returnsInsufficientBalanceWithAlternatives() {
         EwalletAccount gopay = ewalletAccount("tb_gopay_01", "GOPAY", "GoPay");
         Account lowPrimary = activeAccount("acc_01", 20_000L);

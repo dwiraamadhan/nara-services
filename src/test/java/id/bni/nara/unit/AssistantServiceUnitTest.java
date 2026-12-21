@@ -20,6 +20,7 @@ import id.bni.nara.module.assistant.model.constants.AssistantRoutingTierEnum;
 import id.bni.nara.module.assistant.model.dto.internal.ActiveDraft;
 import id.bni.nara.module.assistant.model.dto.internal.FollowUpSlots;
 import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
+import id.bni.nara.module.assistant.model.dto.internal.PendingTransferSlot;
 import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
@@ -581,5 +582,60 @@ class AssistantServiceUnitTest {
 
         assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.TRANSFER_INTENT.name());
         verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), any(), eq(50_000L), any());
+    }
+
+    private void stubTransferIntent() {
+        when(assistantTransferService.handleTransferIntent(eq("usr_01"), anyString(), any(), any(), any(), any()))
+                .thenAnswer(inv -> new AssistantChatResponse(
+                        inv.getArgument(1), AssistantIntentTypeEnum.TRANSFER_INTENT.name(), "Draf siap", null));
+    }
+
+    @Test
+    void chat_amountReplyAfterAskingAmount_continuesWithRememberedRecipient() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_20")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT, "moci", null)));
+        stubTransferIntent();
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_20", "200rb", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.TRANSFER_INTENT.name());
+        verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("moci"), eq(200_000L), any());
+    }
+
+    @Test
+    void chat_bareNumberReplyAfterAskingAmount_goesBackToTransferWithoutAnAmount() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_21")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT, "moci", null)));
+        stubTransferIntent();
+
+        assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_21", "200", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("moci"), isNull(), any());
+    }
+
+    @Test
+    void chat_nameReplyAfterAskingRecipient_continuesWithRememberedAmount() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_22")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null, 200_000L)));
+        stubTransferIntent();
+
+        assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_22", "ke moci", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("moci"), eq(200_000L), any());
+    }
+
+    @Test
+    void chat_menuQuestionWhileWaitingForRecipient_isNotTakenAsAName() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_23")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null, 200_000L)));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_23", "kartu kreditku di mana", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.NAVIGATION.name());
+        verifyNoInteractions(assistantTransferService);
     }
 }

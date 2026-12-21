@@ -6,7 +6,7 @@ konteks multi-turn, konfirmasi nama penerima, parser nominal, routing model, dan
 ## 1. Alur pesan
 
 ```
-pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> pencari menu -> ONNX fallback -> LLM cloud (opsional)
+pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> slot transfer yang kurang -> pencari menu -> ONNX fallback -> LLM cloud (opsional)
 ```
 
 1. **PromptGuardrail**: menolak pesan kosong, tanpa kata, gibberish, dan injeksi prompt. Penolakan dicatat sebagai `TIER_0_GATEWAY` (`guardrail-pre-v1`).
@@ -14,6 +14,7 @@ pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing mode
 2. **Tier-0** (`Tier0IndonesianParser`): regex deterministik. Sebelum regex, `normalizeTypos` memperbaiki typo kata kunci.
 3. **Routing model** (`NluRoutingPolicy`, bagian 5): model ONNX boleh mengoreksi Tier-0 yang lemah.
 4. **Konteks sesi** (bagian 3 dan 4): revisi draft dan konfirmasi nama.
+4. **Slot transfer yang kurang** (bagian 15a): melanjutkan transfer yang baru saja ditanyakan nominal atau penerimanya.
 4. **Pencari menu**: pesan yang masih `UNKNOWN` dicocokkan ke katalog menu app (lihat paragraf di bawah). Bila cocok, LLM tidak dipanggil.
 5. **ONNX fallback**: bila Tier-0 `UNKNOWN`, model IndoBERT INT8 mengklasifikasi (6 label, gerbang ganda confidence 0.60 dan margin 0.20, hasil kalibrasi; lihat bagian 14).
 6. **LLM cloud (opsional)**: pesan diredaksi dulu (bagian 12). Output LLM tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
@@ -185,6 +186,23 @@ Hasil pada model `nlu-model-v3` (125 kalimat validasi, 178 holdout):
 - Konfigurasi lokal (`.env`) yang masih berisi `0.78/0.25` akan menimpa default baru. Saat start, backend mencatat di log bila nilai config berbeda dari `labels.json`.
 - Setiap kali melatih ulang, jalankan `--calibrate` lalu samakan `application.yml`/`.env.example` dengan hasilnya.
 - Bila model sangat yakin di validasi, banyak ambang memberi skor yang sama. Dulu yang seri diputus ke setelan paling ketat, sehingga percobaan v4 mendapat 0.95/0.60 dan akurasi in-domain holdout turun ke 87%. Sekarang `choose_thresholds` mempertahankan ambang produksi (`--conf-threshold`/`--margin-threshold`, default 0.60/0.20) bila ambang itu termasuk setelan terbaik. Bila tidak, misalnya karena satu kalimat OOS validasi lolos di 0.60, gerbang digeser ke setelan terbaik yang paling dekat dengan ambang produksi, bukan langsung ke setelan paling ketat.
+
+## 15a. Kosakata sehari-hari dan slot yang kurang
+
+**Kosakata yang dikenali Tier-0** (sama di parser mobile `assistantParser.ts`):
+- Satuan nominal: `rb`, `rbu`, `ribu`, `rebu`, `k`, `jt`, `jeti`, `juta` (huruf besar/kecil sama saja). Nominal gabungan bersebelahan seperti "1jt 500rb" atau "1 juta 500 ribu" dibaca Rp1.500.000. Dua nominal terpisah ("1jt ke andi, 500rb ke budi") tetap dianggap ambigu.
+- Angka tanpa satuan di bawah 4 digit ("200") **tidak** ditebak. NARA menanyakan satuannya: "\"200\" itu maksudnya berapa? Tulis pakai satuan ya, misalnya \"200rb\" atau \"200.000\"".
+- Kata kerja transfer: transfer(in/kan), kirim(in/kan), ngirim(in), tf(in/kan), trf(in), "pindahin duit/uang/dana/saldo". "transferan" sengaja tidak dihitung karena biasanya kata benda ("transferan dari andi udah masuk?").
+- Penerima tanpa "ke": "tf moci 200rb", "kirimin uang moci 50rb". Kata seperti "duit", "lagi", atau "pakai" tepat setelah kata kerja tidak dianggap nama.
+- "misi" dihitung sebagai Quest hanya bila ada pemilik atau konteks ("misi aku", "misiku", "misi hemat"), karena "misi" juga singkatan "permisi".
+- E-wallet berspasi: "go pay", "link aja". Bila parser tidak menemukan e-wallet, `AssistantEwalletTopupDraftService` mencocokkan `EWALLET_PROVIDERS.aliases_csv` (ditambah kode dan nama provider). Jadi alias baru dari admin langsung dikenali tanpa ubah kode. Pencocokan hanya dipakai bila hasilnya satu provider.
+
+**Slot yang kurang diingat 5 menit** (tanpa tabel baru):
+- Penerima ada, nominal kosong: "Nominal transfer ke moci berapa ya?". Dicatat `outcome_code = TRANSFER_AWAITING_AMOUNT` dengan `extracted_alias`. Balasan berikutnya "200rb" (atau "200rb ke budi" untuk ganti penerima) melanjutkan transfer ke moci. Balasan "200" mendapat pertanyaan satuan lagi.
+- Nominal ada, penerima kosong: "Mau transfer Rp200.000 ke siapa?". Dicatat `TRANSFER_AWAITING_RECIPIENT` dengan `extracted_amount`. Balasan pendek berupa nama (1-4 kata huruf, boleh diawali "ke") melanjutkan dengan nominal tadi. Jawaban ya/tidak dan pertanyaan menu tidak dianggap nama.
+- Keduanya tetap lewat draf, Konfirmasi, dan PIN. Tidak ada uang yang bergerak dari langkah ini.
+
+**Guardrail** sekarang meloloskan pesan yang isinya hanya nominal ("250000", "Rp 200.000", "200") supaya bisa menjawab pertanyaan nominal. Simbol saja, angka berulang ("11111"), dan angka berformat bukan nominal ("123-456") tetap ditolak.
 
 ## 15. Edge case percakapan
 
