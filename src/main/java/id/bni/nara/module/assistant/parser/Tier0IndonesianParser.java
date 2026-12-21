@@ -26,6 +26,7 @@ public class Tier0IndonesianParser {
         QUEST_PROGRESS,
         SPLIT_BILL,
         RECURRING,
+        NAVIGATE,
         UNKNOWN
     }
 

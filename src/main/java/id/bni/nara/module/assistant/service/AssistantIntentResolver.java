@@ -13,6 +13,7 @@ import id.bni.nara.module.assistant.ai.OnnxLocalNluProvider;
 import id.bni.nara.module.assistant.ai.PromptGuardrail;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantLlmActionEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantMenuShortcutEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
 import id.bni.nara.module.assistant.model.constants.ConfirmationReplyEnum;
@@ -26,6 +27,7 @@ import id.bni.nara.module.assistant.model.dto.internal.ResolvedChatIntent;
 import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
+import id.bni.nara.module.assistant.model.dto.response.AssistantNavigationPayload;
 import id.bni.nara.module.assistant.parser.RecipientSlotResolver;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.ParsedAction;
@@ -40,6 +42,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -77,6 +80,7 @@ public class AssistantIntentResolver {
         applyTier0AndOnnxRouting(context);
         resolvePendingSuggestionConfirmation(context);
         resolveActiveDraftFollowUp(context);
+        resolveMenuShortcut(context);
         resolveLlmFallback(context);
         return context.toResolvedIntent();
     }
@@ -317,6 +321,45 @@ public class AssistantIntentResolver {
                 .map(extractedIntent -> AssistantLlmActionEnum.toParsedAction(extractedIntent.action()))
                 .filter(llmAction -> llmAction != ParsedAction.TRANSFER && llmAction != ParsedAction.UNKNOWN)
                 .isPresent();
+    }
+
+    /** "Where is X?": point to an existing screen deterministically instead of asking the LLM. */
+    private void resolveMenuShortcut(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        List<AssistantMenuShortcutEnum> matches = AssistantMenuShortcutEnum.match(context.getMessage());
+        if (matches.isEmpty()) {
+            return;
+        }
+        List<AssistantNavigationPayload.Shortcut> buttons = matches.stream()
+                .filter(AssistantMenuShortcutEnum::isAvailable)
+                .limit(3)
+                .map(menu -> new AssistantNavigationPayload.Shortcut(menu.name(), menu.getLabel()))
+                .toList();
+        List<String> unavailable = matches.stream()
+                .filter(menu -> !menu.isAvailable())
+                .map(AssistantMenuShortcutEnum::getLabel)
+                .toList();
+
+        StringBuilder reply = new StringBuilder();
+        if (!buttons.isEmpty()) {
+            reply.append(AssistantReplyMessageEnum.MENU_SHORTCUT_FOUND.getTemplate());
+        }
+        if (!unavailable.isEmpty()) {
+            if (!reply.isEmpty()) {
+                reply.append(' ');
+            }
+            reply.append(AssistantReplyMessageEnum.MENU_SHORTCUT_UNAVAILABLE.format(String.join(", ", unavailable)));
+            if (buttons.isEmpty()) {
+                reply.append(' ').append(AssistantReplyMessageEnum.MENU_SHORTCUT_UNAVAILABLE_HINT.getTemplate());
+            }
+        }
+        AssistantNavigationPayload payload = buttons.isEmpty()
+                ? null
+                : new AssistantNavigationPayload(AssistantIntentTypeEnum.NAVIGATION.name(), buttons);
+        context.applyMenuShortcut(AssistantChatResponse.of(
+                null, AssistantIntentTypeEnum.NAVIGATION, reply.toString(), payload));
     }
 
     private void resolveLlmFallback(ChatResolutionContext context) {

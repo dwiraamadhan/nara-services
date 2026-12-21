@@ -64,6 +64,12 @@ public class ChatResolutionContext {
         this.confirmationResponse = edge.response();
     }
 
+    public void applyMenuShortcut(AssistantChatResponse response) {
+        this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
+        this.resolvedAction = ParsedAction.NAVIGATE;
+        this.confirmationResponse = response;
+    }
+
     public void applyTier0(Tier0Result tier0) {
         this.resolvedAction = tier0.action();
         this.resolvedAmount = tier0.amount();
@@ -194,6 +200,13 @@ public class ChatResolutionContext {
                 && !confirmationHandled
                 && (resolvedAction == ParsedAction.UNKNOWN || resolvedAction == ParsedAction.TRANSFER)
                 && !isFullTransferCommand();
+    }
+
+    public boolean canAttemptMenuShortcut() {
+        return !outOfScopeDetected
+                && !confirmationHandled
+                && resolvedAction == ParsedAction.UNKNOWN
+                && followUpDraft == null;
     }
 
     public boolean canAttemptLlmFallback() {

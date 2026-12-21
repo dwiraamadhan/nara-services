@@ -552,14 +552,14 @@ Query param:
 | POST | `/assistant/voice` | 10/menit. STT lalu chat → `{transcript, chatResponse}` |
 | POST | `/assistant/topup-bill/execute` | Header `Idempotency-Key`; `{intentId, inquiryToken, optionId, sourceAccountId, amount, pin}` |
 
-**`intentType`**: `TRANSFER_INTENT`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS`, `DISAMBIGUATION`, `NOT_FOUND`, `CLARIFICATION`, `INSUFFICIENT_BALANCE`, `OUT_OF_SCOPE`, `GENERAL_HELP`.
+**`intentType`**: `TRANSFER_INTENT`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS`, `DISAMBIGUATION`, `NOT_FOUND`, `CLARIFICATION`, `INSUFFICIENT_BALANCE`, `NAVIGATION`, `OUT_OF_SCOPE`, `GENERAL_HELP`.
 
 **Komponen**
 
 | Komponen | Fungsi |
 |---|---|
 | `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent **di luar transaksi DB**, lalu membuka transaksi pendek untuk draf dan log intent; `transcribeVoice` dan `processVoiceOneStep` (tanpa transaksi DB); `executeTopupBill` |
-| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → fallback LLM. Output LLM divalidasi dulu (lihat §6.6) |
+| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → pencari menu (`AssistantMenuShortcutEnum`) → fallback LLM. Output LLM divalidasi dulu (lihat §6.6) |
 | `AssistantTransferService` | Draf transfer via chat: 4 pengaman (disambiguasi, tidak ditemukan, saldo kurang, nominal ekstrem) dan revisi draf |
 | `AssistantEwalletTopupDraftService` / `AssistantEwalletTopupService` | Draf top-up e-wallet dan eksekusinya (Idempotency-Key, PIN, row lock) |
 | `AssistantAnalyticsService` | `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (deterministik via SQL) |
@@ -867,7 +867,9 @@ flowchart TD
     CTX -->|ya| PICK["classifyReply YA/TIDAK<br/>pickCandidate / selectedOptionId"]
     CTX -->|tidak| DRAFT{"Draft aktif di sesi?<br/>(v_transfer_draft_state)"}
     DRAFT -->|ya| REV["Revisi draft: amount / recipient / rekening sumber"]
-    DRAFT -->|tidak| LLM{"activeLlmProvider.extractIntent<br/>confidence >= 0.45?"}
+    DRAFT -->|tidak| MENU{"Kata kunci menu app?<br/>(AssistantMenuShortcutEnum)"}
+    MENU -->|ya| NAV["NAVIGATION → tombol buka layar<br/>(maks. 3, TIER_0_GATEWAY)"]
+    MENU -->|tidak| LLM{"activeLlmProvider.extractIntent<br/>confidence >= 0.45?"}
     LLM -->|ya| MAP["validasi output LLM (periode, kategori, nominal)<br/>mapLlmAction + isi slot, TIER_1_SLM / TIER_2_LLM"]
     LLM -->|tidak / provider off| HELP["GENERAL_HELP"]
     KEEP & OV & PICK & REV & MAP --> DISP{"Dispatch action"}
@@ -877,8 +879,10 @@ flowchart TD
     DISP --> SA["SPENDING_ANOMALY → baseline + quest"]
     DISP --> QP["QUEST_PROGRESS → rewards wallet"]
     DISP --> GH["SPLIT_BILL / RECURRING → GENERAL_HELP"]
-    TR & TU & MQ & SA & QP & GH & HELP & OOS & EGH --> LOG["logIntent → ASSISTANT_INTENT_LOGS<br/>(message redacted, tier, model, latency, candidates_json)"]
+    TR & TU & MQ & SA & QP & GH & HELP & OOS & EGH & NAV --> LOG["logIntent → ASSISTANT_INTENT_LOGS<br/>(message redacted, tier, model, latency, candidates_json)"]
 ```
+
+**Pencari menu (`NAVIGATION`).** Bila pesan bukan transfer/top-up/mutasi/anomali/quest dan bukan lanjutan draf, `AssistantMenuShortcutEnum` mencocokkan kata kunci (regex, tanpa LLM, akhiran -ku/-mu/-nya diterima) ke menu yang sudah ada di app: Kartu Kredit, Rekening Saya, Portofolio, Dana Pensiun, Riwayat Transaksi, Rekap Keuangan, Pengaturan Rekap, Scan QRIS, Tambah Penerima, Daftar Penerima, Rewards & Poin, wondr Wrapped, Profil Sahabat. Balasan berisi maks. 3 tombol (`payload.kind = NAVIGATION`, `shortcuts[{id,label}]`); app memetakan `id` ke layar dan tidak pernah pindah layar otomatis. Menu "Segera hadir" (TapCash, Bayar & Beli, Virtual Account, Transfer Luar Negeri, Lifestyle) dijawab jujur "belum tersedia" tanpa tombol. Read-only: saldo tidak ditampilkan di chat. Dicatat sebagai `detected_action = NAVIGATE`, `outcome_code = NAVIGATION`, `TIER_0_GATEWAY` (tanpa migrasi).
 
 **Routing tier** (`ASSISTANT_INTENT_LOGS.routing_tier`):
 
@@ -1625,13 +1629,13 @@ nara-services/
 | `SchemaMigrationIntegrationTest` | 27 tabel, 48 FK, 3 view, seed customer/admin/transaksi |
 
 **Unit test** (`unit/`, JUnit 5 + Mockito)
-- `AccountsServiceUnitTest`, `AssistantEwalletTopupServiceUnitTest`, `AssistantInputLimitsTest`, `AssistantServiceUnitTest`
+- `AccountsServiceUnitTest`, `AssistantEwalletTopupServiceUnitTest`, `AssistantInputLimitsTest`, `AssistantMenuShortcutEnumTest`, `AssistantServiceUnitTest`
 - `AssistantTransferAndAnalyticsUnitTest`, `AuthSecurityHardeningUnitTest`, `BackendAuditFixesUnitTest`, `EdgeCaseTest`
 - `IndonesianNumberParserTest`, `NluRoutingPolicyTest`, `OnnxLocalNluProviderTest`, `OnnxTemperatureTest`
 - `PiiRedactionLoggingFilterTest`, `PluggableAiProviderTest`, `RecipientSlotResolverTest`, `RoutingReplayTest`
 - `Tier0IndonesianParserTest`, `TransactionsServiceUnitTest`, `TransferFollowUpServiceTest`, `TransfersServiceUnitTest`, `UtilAndJwtTest`
 
-Total 273 test (259 unit, 14 integrasi), hijau per 21 Desember 2026 dengan Oracle lokal menyala.
+Total 302 test (288 unit, 14 integrasi), hijau per 21 Desember 2026 dengan Oracle lokal menyala.
 
 > `OnnxTemperatureTest`, `NluRoutingPolicyTest`, dan `RoutingReplayTest` otomatis **skip** (`assumeTrue`) jika model ONNX belum di-fetch. `RoutingReplayTest` juga skip jika split dataset belum dibuat (`uv run prepare_dataset.py`).
 

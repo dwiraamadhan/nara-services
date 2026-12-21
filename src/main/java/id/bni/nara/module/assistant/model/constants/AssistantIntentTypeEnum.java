@@ -10,6 +10,7 @@ public enum AssistantIntentTypeEnum {
     MUTATION_QUERY,
     SPENDING_ANOMALY,
     QUEST_PROGRESS,
+    NAVIGATION,
     CLARIFICATION,
     GENERAL_HELP,
     OUT_OF_SCOPE

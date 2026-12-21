@@ -162,7 +162,8 @@ public class AssistantService {
             case QUEST_PROGRESS -> assistantAnalyticsService.handleQuestProgress(resolved.userId(), intentId);
             case SPLIT_BILL -> staticHelpResponse(intentId, AssistantReplyMessageEnum.SPLIT_BILL_PROTOTYPE);
             case RECURRING -> staticHelpResponse(intentId, AssistantReplyMessageEnum.RECURRING_CONCEPT);
-            case UNKNOWN -> staticHelpResponse(intentId, AssistantReplyMessageEnum.GENERAL_HELP_DEFAULT);
+            // NAVIGATE always carries its response in the resolved intent; this is only a safe default.
+            case NAVIGATE, UNKNOWN -> staticHelpResponse(intentId, AssistantReplyMessageEnum.GENERAL_HELP_DEFAULT);
         };
     }
 

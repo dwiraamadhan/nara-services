@@ -9,6 +9,7 @@ public sealed interface AssistantPayload permits
         AssistantTopupBillMultiPayload,
         AssistantMutationQueryPayload,
         AssistantSpendingAnomalyPayload,
-        AssistantQuestProgressPayload {
+        AssistantQuestProgressPayload,
+        AssistantNavigationPayload {
     String kind();
 }

@@ -6,7 +6,7 @@ konteks multi-turn, konfirmasi nama penerima, parser nominal, routing model, dan
 ## 1. Alur pesan
 
 ```
-pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> ONNX fallback -> LLM cloud (opsional)
+pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> pencari menu -> ONNX fallback -> LLM cloud (opsional)
 ```
 
 1. **PromptGuardrail**: menolak pesan kosong, tanpa kata, gibberish, dan injeksi prompt. Penolakan dicatat sebagai `TIER_0_GATEWAY` (`guardrail-pre-v1`).
@@ -14,10 +14,13 @@ pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing mode
 2. **Tier-0** (`Tier0IndonesianParser`): regex deterministik. Sebelum regex, `normalizeTypos` memperbaiki typo kata kunci.
 3. **Routing model** (`NluRoutingPolicy`, bagian 5): model ONNX boleh mengoreksi Tier-0 yang lemah.
 4. **Konteks sesi** (bagian 3 dan 4): revisi draft dan konfirmasi nama.
+4. **Pencari menu**: pesan yang masih `UNKNOWN` dicocokkan ke katalog menu app (lihat paragraf di bawah). Bila cocok, LLM tidak dipanggil.
 5. **ONNX fallback**: bila Tier-0 `UNKNOWN`, model IndoBERT INT8 mengklasifikasi (6 label, gerbang ganda confidence 0.60 dan margin 0.20, hasil kalibrasi; lihat bagian 14).
 6. **LLM cloud (opsional)**: pesan diredaksi dulu (bagian 12). Output LLM tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
 
 Urutan ini diimplementasikan di `AssistantIntentResolver`; `AssistantService` hanya mengorkestrasi dan membuka transaksi DB pendek **setelah** intent selesai di-resolve (tidak ada panggilan model di dalam transaksi).
+
+**Pencari menu (`NAVIGATION`).** Bila pesan bukan transfer/top-up/mutasi/anomali/quest dan bukan lanjutan draf, `AssistantMenuShortcutEnum` mencocokkan kata kunci (regex, tanpa LLM, akhiran -ku/-mu/-nya diterima) ke menu yang sudah ada di app: Kartu Kredit, Rekening Saya, Portofolio, Dana Pensiun, Riwayat Transaksi, Rekap Keuangan, Pengaturan Rekap, Scan QRIS, Tambah Penerima, Daftar Penerima, Rewards & Poin, wondr Wrapped, Profil Sahabat. Balasan berisi maks. 3 tombol (`payload.kind = NAVIGATION`, `shortcuts[{id,label}]`); app memetakan `id` ke layar dan tidak pernah pindah layar otomatis. Menu "Segera hadir" (TapCash, Bayar & Beli, Virtual Account, Transfer Luar Negeri, Lifestyle) dijawab jujur "belum tersedia" tanpa tombol. Read-only: saldo tidak ditampilkan di chat. Dicatat sebagai `detected_action = NAVIGATE`, `outcome_code = NAVIGATION`, `TIER_0_GATEWAY` (tanpa migrasi).
 
 **Batas input.** `message` maks 500 karakter; `sessionId`, `preferredSourceAccountId`, `selectedOptionId` maks 64 karakter (lebih → 400). Rate limit per pengguna: chat 30/menit, voice 10/menit (lebih → 429).
 

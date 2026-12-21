@@ -743,7 +743,7 @@ stateDiagram-v2
 |---|---|
 | `AssistantController` | `POST /chat`, `POST /voice/transcribe`, `POST /voice` (multipart), `POST /topup-bill/execute`. |
 | `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent di luar transaksi DB lalu membuka transaksi pendek untuk draf dan log; `transcribeVoice`, `processVoiceOneStep` (tanpa transaksi DB), `executeTopupBill`. |
-| `AssistantIntentResolver` | Guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → fallback LLM; output LLM divalidasi (periode `YYYY-MM`, kategori dari katalog, nominal hanya bila pesan menyebut nominal). |
+| `AssistantIntentResolver` | Guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → pencari menu → fallback LLM; output LLM divalidasi (periode `YYYY-MM`, kategori dari katalog, nominal hanya bila pesan menyebut nominal). |
 | `AssistantTransferService`, `AssistantEwalletTopupDraftService`, `AssistantEwalletTopupService`, `AssistantAnalyticsService`, `AssistantIntentLogService` | Handler per domain: draf transfer + 4 pengaman, draf dan eksekusi top-up, mutasi/anomali/quest, dan log intent teredaksi. |
 | `support/AssistantEdgeCaseHandler`, `parser/TransferFollowUpParser` | Edge case percakapan; balasan ya/tidak, pilih kandidat, revisi relatif. |
 | `validator/EwalletTopupPolicyValidator`, `validator/TransferAmountRiskEvaluator` | Provider aktif + batas min/max top-up dan fee dari `EWALLET_PROVIDERS`; peringatan nominal > 5× median transfer. |
@@ -795,6 +795,7 @@ flowchart LR
 | `MUTATION_QUERY` | Total dan 5 transaksi terakhir per periode, kategori, atau kata kunci | `AssistantMutationQueryPayload` |
 | `SPENDING_ANOMALY` | Kategori naik ≥ 20% dibanding rata-rata 4 bulan sebelumnya dari `v_all_transactions` (fallback `CATEGORY_MONTHLY_BASELINES` untuk kategori tanpa riwayat), maks. 3 item | `AssistantSpendingAnomalyPayload` |
 | `QUEST_PROGRESS` | Level, XP, badge, voucher | `AssistantQuestProgressPayload` |
+| `NAVIGATION` | Pengguna mencari menu ("kartu kreditku di mana?"); dicocokkan deterministik oleh `AssistantMenuShortcutEnum`, maks. 3 tombol. Menu "Segera hadir" dijawab tanpa payload | `AssistantNavigationPayload` / tanpa payload |
 | `CLARIFICATION`, `GENERAL_HELP`, `OUT_OF_SCOPE` | Data kurang, fitur belum tersedia, atau di luar domain | tanpa payload |
 
 **Top-up e-wallet.** Chat membuat `EWALLET_TOPUP_DRAFTS` (TTL 5 menit, biaya `NARA_EWALLET_ADMIN_FEE`, default Rp1.500) dan mengembalikan `inquiryToken` berawalan `bill_inq_`. Eksekusi: idempotensi → `v_ewallet_draft_state` → PIN → kunci rekening → potong saldo, tambah `EWALLET_ACCOUNTS.cached_balance` → `EWALLET_TOPUPS` + ledger `EWALLET_TOPUP` dan `EWALLET_FEE` → sinkronisasi quest kategori `TOPUP`. Top-up tidak memiliki tabel riwayat status (berbeda dengan transfer).
@@ -1873,14 +1874,15 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 
 ### 12.1 Kondisi baseline
 
-273 test (259 unit, 14 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
+302 test (288 unit, 14 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
 
 | Kelas | Jenis | Jumlah | Yang diuji |
 |---|---|---|---|
 | `AccountsServiceUnitTest` | Unit | 4 | Rekening aktif via `AccountMapper`; e-wallet tertaut/tidak; promo per placement; Growth 5 produk |
 | `AssistantEwalletTopupServiceUnitTest` | Unit | 9 | Draf dan eksekusi top-up: kebijakan provider (aktif, min/max), fee, kecocokan draf, idempotensi |
 | `AssistantInputLimitsTest` | Unit | 2 | Pesan chat > 500 karakter dan `sessionId` > 64 ditolak; chat ke-31 dan voice ke-11 per menit → 429 |
-| `AssistantServiceUnitTest` | Unit | 12 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, fallback LLM, konfirmasi saran, revisi draf; output LLM rusak/karangan dibuang; resolusi di luar transaksi; error STT |
+| `AssistantMenuShortcutEnumTest` | Unit | 26 | Kata kunci menu → id shortcut (termasuk akhiran -ku), menu "Segera hadir", pesan acak tidak cocok, urutan menu spesifik sebelum umum |
+| `AssistantServiceUnitTest` | Unit | 15 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, fallback LLM, konfirmasi saran, revisi draf; output LLM rusak/karangan dibuang; pencari menu tanpa LLM dan tidak mencuri perintah transfer; resolusi di luar transaksi; error STT |
 | `AssistantTransferAndAnalyticsUnitTest` | Unit | 12 | 4 pengaman transfer chat, nominal ekstrem, mutasi, anomali (baseline 4 bulan), quest |
 | `AuthSecurityHardeningUnitTest` | Unit | 8 | Filter JWT dan status sesi/pengguna; refresh dengan row lock; biometrik; JSON audit aman |
 | `BackendAuditFixesUnitTest` | Unit | 5 | CORS `X-Request-Id`; pemetaan 404/405/format tanggal/type mismatch; nominal beda dari draf ditolak sebelum PIN |
@@ -1903,7 +1905,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `TransferAndEwalletIntegrationTest` | Integrasi | 7 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
 | `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track |
 
-**Status eksekusi (21 Desember 2026):** `./mvnw test` hijau, 273 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
+**Status eksekusi (21 Desember 2026):** `./mvnw test` hijau, 302 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
 
 **Gap:** tidak ada pengukuran cakupan (JaCoCo); tidak ada test negatif BOLA sistematis; skenario dua eksekusi paralel dengan **draf yang sama** (`TC-01`) belum diuji eksplisit (yang ada: draf berbeda); tidak ada contract test, uji beban, atau uji keamanan otomatis; integrasi butuh database yang dinyalakan manual.
 

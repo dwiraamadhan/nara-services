@@ -24,6 +24,7 @@ import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantDisambiguationPayload;
+import id.bni.nara.module.assistant.model.dto.response.AssistantNavigationPayload;
 import id.bni.nara.module.assistant.parser.ConversationEdgeCases;
 import id.bni.nara.module.assistant.parser.RecipientSlotResolver;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
@@ -533,5 +534,52 @@ class AssistantServiceUnitTest {
 
         assertThat(response.replyText()).isEqualTo("Mau kirim berapa?");
         verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("andi"), isNull(), any());
+    }
+
+    @Test
+    void chat_menuQuestion_returnsNavigationButtonWithoutCallingLlm() {
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_11", "kartu kreditku di mana?", null, null, null),
+                AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.NAVIGATION.name());
+        assertThat(response.replyText()).isEqualTo(AssistantReplyMessageEnum.MENU_SHORTCUT_FOUND.getTemplate());
+        assertThat(response.payload()).isInstanceOf(AssistantNavigationPayload.class);
+        assertThat(((AssistantNavigationPayload) response.payload()).shortcuts())
+                .extracting(AssistantNavigationPayload.Shortcut::id)
+                .containsExactly("CREDIT_CARD");
+        verify(assistantIntentLogService).recordIntentLog(
+                eq("usr_01"), eq(response.intentId()), isNull(), eq("ses_11"), eq("TEXT"),
+                eq("NAVIGATE"), eq("NAVIGATION"), isNull(), isNull(), eq("kartu kreditku di mana?"),
+                anyString(), eq(AssistantRoutingTierEnum.TIER_0_GATEWAY.name()), anyLong(), any()
+        );
+        verifyNoInteractions(aiProviderRouter, assistantTransferService, assistantAnalyticsService);
+    }
+
+    @Test
+    void chat_comingSoonMenu_answersHonestlyWithoutButtons() {
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_12", "virtual account ada di menu mana?", null, null, null),
+                AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.NAVIGATION.name());
+        assertThat(response.payload()).isNull();
+        assertThat(response.replyText()).contains("Fitur Virtual Account belum tersedia");
+        verifyNoInteractions(aiProviderRouter);
+    }
+
+    @Test
+    void chat_transferMentioningMenuWord_staysTransfer() {
+        when(assistantTransferService.handleTransferIntent(eq("usr_01"), anyString(), any(), any(), any(), any()))
+                .thenAnswer(inv -> new AssistantChatResponse(
+                        inv.getArgument(1), AssistantIntentTypeEnum.TRANSFER_INTENT.name(), "Draf siap", null
+                ));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_13", "transfer ke andi 50rb buat tiket bioskop", null, null, null),
+                AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.TRANSFER_INTENT.name());
+        verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), any(), eq(50_000L), any());
     }
 }

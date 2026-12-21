@@ -258,7 +258,9 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 | `POST` | `/api/v1/assistant/topup-bill/execute` | Bearer + `Idempotency-Key` | Eksekusi top-up e-wallet atomik (`intentId`, `inquiryToken`, `optionId`, `sourceAccountId`, `amount`, `pin`) (15 req/m) |
 
 **Daftar `payload.kind` pada `AssistantChatResponse`:**
-`TRANSFER_INTENT`, `DISAMBIGUATION`, `NOT_FOUND`, `INSUFFICIENT_BALANCE`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (atau `null` untuk jawaban chat informasional).
+`TRANSFER_INTENT`, `DISAMBIGUATION`, `NOT_FOUND`, `INSUFFICIENT_BALANCE`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS`, `NAVIGATION` (atau `null` untuk jawaban chat informasional).
+
+> `NAVIGATION` (`intentType` sama): `{ "kind": "NAVIGATION", "shortcuts": [{ "id": "CREDIT_CARD", "label": "Kartu Kredit" }] }`, maks. 3 item. `id` yang mungkin: `CREDIT_CARD`, `ACCOUNTS`, `PORTFOLIO`, `PENSION`, `TRANSACTION_HISTORY`, `RECAP_SETTINGS`, `FINANCIAL_RECAP`, `QRIS`, `NEW_RECIPIENT`, `RECIPIENTS`, `REWARDS`, `WRAPPED`, `PROFILE`. Untuk fitur yang belum tersedia, `intentType = NAVIGATION` dengan `payload = null` dan `replyText` menjelaskannya. Klien wajib mengabaikan `id` yang tidak dikenal.
 
 > `DISAMBIGUATION` juga dipakai untuk konfirmasi nama penerima yang mirip (typo); balas dengan teks "ya"/nama kandidat atau `selectedOptionId`. Revisi draft ("jadinya 500k aja") dan konfirmasi hanya bekerja dalam `sessionId` yang sama. Detail: [NLU_ASSISTANT.md](./NLU_ASSISTANT.md).
 
