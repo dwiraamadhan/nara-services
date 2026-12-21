@@ -105,6 +105,8 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 | `POST /api/v1/transfers/inquiry` | `40 req / menit` |
 | `POST /api/v1/transfers/execute` | `15 req / menit` |
 | `POST /api/v1/assistant/topup-bill/execute` | `15 req / menit` |
+| `POST /api/v1/assistant/chat` | `30 req / menit` |
+| `POST /api/v1/assistant/voice`, `POST /api/v1/assistant/voice/transcribe` | `10 req / menit` |
 
 ---
 
@@ -250,15 +252,31 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 ### F. Sahabat Wondr Assistant (4 Endpoint)
 | Method | Path | Auth | Ringkasan |
 |---|---|---|---|
-| `POST` | `/api/v1/assistant/chat` | Bearer | Chat NLU (`sessionId`, `message`, opsional `preferredSourceAccountId`, `selectedOptionId`, `intentHint`) |
-| `POST` | `/api/v1/assistant/voice/transcribe` | Bearer (`multipart/form-data`) | Transkripsi audio stateless di RAM (`audio`, `sessionId`, `durationSec`) |
-| `POST` | `/api/v1/assistant/voice` | Bearer (`multipart/form-data`) | One-step STT + NLU (`audio`, `sessionId`, `durationSec`, `preferredSourceAccountId`) |
+| `POST` | `/api/v1/assistant/chat` | Bearer | Chat NLU (`sessionId` ≤ 64, `message` ≤ 500 karakter, opsional `preferredSourceAccountId` ≤ 64, `selectedOptionId` ≤ 64, `intentHint`) (30 req/m) |
+| `POST` | `/api/v1/assistant/voice/transcribe` | Bearer (`multipart/form-data`) | Transkripsi audio stateless di RAM (`audio`, `sessionId`, `durationSec`) (10 req/m) |
+| `POST` | `/api/v1/assistant/voice` | Bearer (`multipart/form-data`) | One-step STT + NLU (`audio`, `sessionId`, `durationSec`, `preferredSourceAccountId`) (10 req/m) |
 | `POST` | `/api/v1/assistant/topup-bill/execute` | Bearer + `Idempotency-Key` | Eksekusi top-up e-wallet atomik (`intentId`, `inquiryToken`, `optionId`, `sourceAccountId`, `amount`, `pin`) (15 req/m) |
 
 **Daftar `payload.kind` pada `AssistantChatResponse`:**
 `TRANSFER_INTENT`, `DISAMBIGUATION`, `NOT_FOUND`, `INSUFFICIENT_BALANCE`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (atau `null` untuk jawaban chat informasional).
 
 > `DISAMBIGUATION` juga dipakai untuk konfirmasi nama penerima yang mirip (typo); balas dengan teks "ya"/nama kandidat atau `selectedOptionId`. Revisi draft ("jadinya 500k aja") dan konfirmasi hanya bekerja dalam `sessionId` yang sama. Detail: [NLU_ASSISTANT.md](./NLU_ASSISTANT.md).
+
+**Error khusus asisten** (`AssistantErrorEnum`; pesan apa adanya dari backend):
+
+| Kondisi | HTTP / Kode | Pesan | `details` |
+|---|---|---|---|
+| `message` > 500 karakter atau ID > 64 | `400` `NARA-4000` | validasi DTO | `validationErrors` |
+| File audio kosong | `400` `NARA-4000` | `Audio file cannot be empty.` | `reason: EMPTY_TRANSCRIPT` |
+| Transkrip kosong | `400` `NARA-4000` | `Voice input could not be understood. Please record again.` | `reason: EMPTY_TRANSCRIPT` |
+| STT gagal memproses rekaman | `400` `NARA-4000` | `Failed to process voice recording. Please record again or type in chat.` | — |
+| STT disabled / belum dikonfigurasi | `503` `NARA-5001` | `Speech-to-text service is currently disabled...` / `...is not configured...` | — |
+| Provider e-wallet nonaktif | `400` `NARA-4000` | `Top-up service for this e-wallet provider is currently inactive.` | `providerCode` |
+| Nominal top-up di bawah minimum provider | `400` `NARA-4000` | `Top-up amount is below the provider minimum limit.` | `minAmount`, `requestedAmount` |
+| Nominal top-up di atas maksimum provider | `400` `NARA-4000` | `Top-up amount exceeds the provider maximum limit.` | `maxAmount`, `requestedAmount` |
+| Rekening sumber/opsi/intent tidak cocok dengan draf top-up | `400` `NARA-4000` | `... does not match the e-wallet top-up draft.` | — |
+
+> Biaya top-up memakai `EWALLET_PROVIDERS.admin_fee` bila > 0, fallback `NARA_EWALLET_ADMIN_FEE`.
 
 > Jawaban `MUTATION_QUERY` mengenali periode "hari ini", "kemarin", "minggu ini/lalu", "7/30 hari terakhir", dan "3 bulan terakhir" (selain bulan). Total tidak menghitung transaksi berstatus `FAILED`.
 

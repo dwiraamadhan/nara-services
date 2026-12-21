@@ -53,7 +53,7 @@ public class ChatResolutionContext {
     }
 
     public void applyGuardrailRejection() {
-        this.routingTier = AssistantRoutingTierEnum.TIER_1_SLM.name();
+        this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
         this.modelVersion = AssistantModelVersionEnum.GUARDRAIL_PRE.getVersion();
         this.outOfScopeDetected = true;
     }

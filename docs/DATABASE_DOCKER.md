@@ -20,14 +20,7 @@ Pastikan `.env` ada di `.gitignore`. Hanya `.env.example` yang di-commit.
 ./mvnw spring-boot:run
 ```
 
-Spring Boot **tidak** membaca `.env` otomatis. Jika `ORACLE_PASSWORD` / `ORACLE_PORT` di `.env` diubah dari default, ekspor dulu:
-
-```bash
-# bash / zsh
-set -a; source .env; set +a
-# PowerShell
-Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $k,$v = $_ -split '=',2; Set-Item "env:$k" $v }
-```
+Spring Boot membaca `.env` otomatis (`spring.config.import: optional:file:.env[.properties]`) saat dijalankan dari root repo, baik lewat `./mvnw` maupun IDE. Format `KEY=VALUE` tanpa tanda kutip. File yang tidak ada diabaikan, dan variabel environment asli tetap menang (server/Docker). Tidak perlu lagi mengekspor `.env` ke shell.
 
 ## 3. Koneksi manual (DBeaver / SQL Developer / IntelliJ)
 

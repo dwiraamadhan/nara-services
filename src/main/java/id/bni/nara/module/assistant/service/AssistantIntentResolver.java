@@ -2,6 +2,7 @@ package id.bni.nara.module.assistant.service;
 
 import id.bni.nara.common.config.PiiRedactionLoggingFilter;
 import id.bni.nara.common.util.CategoryMetaCatalog;
+import id.bni.nara.common.util.IndonesianNumberParser;
 import id.bni.nara.common.util.WibTimeUtil;
 import id.bni.nara.module.assistant.ai.AiProviderRouter;
 import id.bni.nara.module.assistant.ai.ExtractedNluIntent;
@@ -37,6 +38,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -358,9 +362,35 @@ public class AssistantIntentResolver {
     private Optional<ExtractedNluIntent> getOrFetchLlmIntent(ChatResolutionContext context) {
         if (!context.hasCachedLlmIntent()) {
             LlmNluProvider activeProvider = aiProviderRouter.activeLlmProvider();
-            context.cacheLlmResult(activeProvider.providerId(), activeProvider.extractIntent(context.getMessage()));
+            context.cacheLlmResult(activeProvider.providerId(), activeProvider.extractIntent(context.getMessage())
+                    .map(intent -> sanitizeLlmIntent(intent, context.getMessage())));
         }
         return context.getCachedLlmIntent();
+    }
+
+    /**
+     * LLM output is untrusted: drop a period that is not YYYY-MM, a category outside the catalog, and an
+     * amount when the message itself contains no amount phrase (a hallucinated number must never reach a draft).
+     */
+    private ExtractedNluIntent sanitizeLlmIntent(ExtractedNluIntent intent, String message) {
+        String period = isValidPeriod(intent.period()) ? intent.period() : null;
+        String categoryCode = CategoryMetaCatalog.isKnown(intent.categoryCode())
+                ? intent.categoryCode().toUpperCase(Locale.ROOT) : null;
+        Long amount = IndonesianNumberParser.findAmountSpans(message).isEmpty() ? null : intent.amount();
+        return new ExtractedNluIntent(intent.action(), intent.recipientAlias(), amount, intent.ewalletProvider(),
+                intent.ewalletHint(), categoryCode, period, intent.keywordFilter(), intent.confidence());
+    }
+
+    private static boolean isValidPeriod(String period) {
+        if (period == null) {
+            return false;
+        }
+        try {
+            YearMonth.parse(period);
+            return true;
+        } catch (DateTimeParseException ex) {
+            return false;
+        }
     }
 
     private String resolveTransferAliasIfMissing(

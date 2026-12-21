@@ -9,12 +9,17 @@ konteks multi-turn, konfirmasi nama penerima, parser nominal, routing model, dan
 pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> ONNX fallback -> LLM cloud (opsional)
 ```
 
-1. **PromptGuardrail**: menolak injeksi prompt.
+1. **PromptGuardrail**: menolak pesan kosong, tanpa kata, gibberish, dan injeksi prompt. Penolakan dicatat sebagai `TIER_0_GATEWAY` (`guardrail-pre-v1`).
 1. **Edge case** (`ConversationEdgeCases`, bagian 15): batal, komplain, jadwal, beberapa nominal, dan basa-basi dijawab sebelum Tier-0 dan model.
 2. **Tier-0** (`Tier0IndonesianParser`): regex deterministik. Sebelum regex, `normalizeTypos` memperbaiki typo kata kunci.
 3. **Routing model** (`NluRoutingPolicy`, bagian 5): model ONNX boleh mengoreksi Tier-0 yang lemah.
 4. **Konteks sesi** (bagian 3 dan 4): revisi draft dan konfirmasi nama.
 5. **ONNX fallback**: bila Tier-0 `UNKNOWN`, model IndoBERT INT8 mengklasifikasi (6 label, gerbang ganda confidence 0.60 dan margin 0.20, hasil kalibrasi; lihat bagian 14).
+6. **LLM cloud (opsional)**: pesan diredaksi dulu (bagian 12). Output LLM tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
+
+Urutan ini diimplementasikan di `AssistantIntentResolver`; `AssistantService` hanya mengorkestrasi dan membuka transaksi DB pendek **setelah** intent selesai di-resolve (tidak ada panggilan model di dalam transaksi).
+
+**Batas input.** `message` maks 500 karakter; `sessionId`, `preferredSourceAccountId`, `selectedOptionId` maks 64 karakter (lebih → 400). Rate limit per pengguna: chat 30/menit, voice 10/menit (lebih → 429).
 
 ## 2. Toleransi typo
 
@@ -28,7 +33,7 @@ pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing mode
 
 Contoh: "Transfer ke andi 200k" lalu "jadinya 500k aja deh" mengubah draft aktif.
 
-- `TransferFollowUpService` mencari draft aktif di sesi yang sama (`TRANSFER_DRAFTS`, view `v_transfer_draft_state`, umur 5 menit).
+- `TransferFollowUpService` mencari draft aktif di sesi yang sama (`TRANSFER_DRAFTS`, view `v_transfer_draft_state`, umur 5 menit). `TransferFollowUpParser` membaca isi pesan lanjutan (ya/tidak, nama kandidat, revisi relatif).
 - Pesan lanjutan dapat mengganti nominal, penerima, atau sumber rekening. Pesan hanya-nominal ("300k aja") dianggap revisi dan tidak dibelokkan ke top-up.
 - Draft lama di sesi itu dibatalkan (`CANCELLED`); eksekusi draft yang dibatalkan ditolak dengan `DRAFT_EXPIRED`.
 - Konteks **terbatas pada `sessionId` yang sama**; klien harus memakai `sessionId` yang stabil per percakapan.
@@ -124,11 +129,12 @@ Selaras dengan modul transaksi (`TransactionsService`, preset `TODAY`, `LAST_7_D
 
 ## 12. Privasi log asisten
 
-`PiiRedactionLoggingFilter.redact()` dipakai sebelum pesan masuk ke log aplikasi (`NLU_ROUTING_DISAGREEMENT`) dan ke `ASSISTANT_INTENT_LOGS.message_redacted`:
+`PiiRedactionLoggingFilter.redact()` dipakai sebelum pesan masuk ke log aplikasi (`NLU_ROUTING_DISAGREEMENT`), ke `ASSISTANT_INTENT_LOGS.message_redacted`, dan **sebelum dikirim ke LLM cloud** (OpenAI-compatible dan Gemini):
 
 - PIN/password di teks bebas ("pin saya 123456", "Password: 654321") menjadi `******`.
 - Deret angka >= 10 digit (rekening, NIK, HP) menjadi `******` + 3 digit terakhir. Nominal biasa (`1500000`) tidak diubah.
 - Field JSON `pin`/`password` menjadi `******`; token (`refreshToken`, `biometricToken`, `authorization`) disisakan 4 karakter terakhir.
+- Alamat email menjadi `******`; nomor HP berformat spasi/strip (`+62 812-3456-7890`) menjadi `******` + 3 digit terakhir.
 
 Sebelum perbaikan ini, pesan chat tersimpan **tanpa sensor**. Baris log lama bisa masih berisi nomor asli; skrip impor (bagian 13) menyensornya lagi.
 

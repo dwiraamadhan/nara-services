@@ -22,6 +22,10 @@ public final class CategoryMetaCatalog {
     private CategoryMetaCatalog() {
     }
 
+    public static boolean isKnown(String code) {
+        return code != null && CATALOG.containsKey(code.toUpperCase());
+    }
+
     public static CategoryMeta get(String code) {
         if (code == null) {
             return new CategoryMeta("OUTGOING_TRANSFER", "Uang keluar", "#FF6B18", "transfer_out", "EXPENSE");

@@ -80,7 +80,7 @@ public class AssistantService {
         return response;
     }
 
-    @Transactional
+    // No @Transactional: STT and LLM calls must not hold a DB connection (FR-AST-05); chat() opens its own.
     public AssistantVoiceTranscribeResponse transcribeVoice(
             byte[] audioBytes,
             String filename,
@@ -99,7 +99,6 @@ public class AssistantService {
         return new AssistantVoiceTranscribeResponse(transcript.trim(), durationSec);
     }
 
-    @Transactional
     public AssistantVoiceResponse processVoiceOneStep(
             String userId,
             String sessionId,
