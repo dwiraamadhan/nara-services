@@ -6,6 +6,7 @@ import id.bni.nara.module.assistant.model.constants.AssistantChannelEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantErrorEnum;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
 import id.bni.nara.module.assistant.model.dto.request.AssistantTopupBillExecuteRequest;
+import id.bni.nara.module.assistant.model.dto.request.AssistantTopupBillInquiryRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantVoiceResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantVoiceTranscribeResponse;
@@ -80,6 +81,15 @@ public class AssistantController {
                 durationSeconds,
                 preferredSourceAccountId
         ));
+    }
+
+    @PostMapping("/topup-bill/inquiry")
+    @Operation(summary = "Draf top-up e-wallet dari form (tanpa chat); eksekusi tetap lewat /topup-bill/execute + PIN")
+    public ApiResponse<AssistantChatResponse> inquireTopupBill(
+            @AuthenticationPrincipal AuthPrincipal authenticatedUser,
+            @Valid @RequestBody AssistantTopupBillInquiryRequest inquiryRequest
+    ) {
+        return ApiResponse.success(assistantService.inquireTopupBill(authenticatedUser.userId(), inquiryRequest));
     }
 
     @PostMapping("/topup-bill/execute")

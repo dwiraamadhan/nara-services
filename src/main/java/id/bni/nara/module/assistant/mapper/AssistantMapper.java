@@ -499,7 +499,7 @@ public class AssistantMapper {
     }
 
     public AssistantNotFoundPayload toNotFoundPayload(String queryName) {
-        return new AssistantNotFoundPayload(AssistantIntentTypeEnum.NOT_FOUND.name(), queryName);
+        return new AssistantNotFoundPayload(AssistantIntentTypeEnum.NOT_FOUND.name(), queryName, null, null);
     }
 
     public ActiveDraft toActiveDraft(ActiveSessionDraftProjection row) {

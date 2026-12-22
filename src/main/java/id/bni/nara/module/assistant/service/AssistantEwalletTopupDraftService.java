@@ -17,6 +17,7 @@ import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
+import id.bni.nara.module.assistant.model.dto.request.AssistantTopupBillInquiryRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantNotFoundPayload;
 import id.bni.nara.module.assistant.model.dto.response.AssistantPayload;
@@ -49,6 +50,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AssistantEwalletTopupDraftService {
+
+    public static final String FORM_TOPUP_SESSION_ID = "form-topup";
+    private static final String FORM_TOPUP_MESSAGE = "top-up form";
 
     private final EwalletAccountRepository ewalletAccountRepository;
     private final EwalletProviderRepository ewalletProviderRepository;
@@ -108,18 +112,61 @@ public class AssistantEwalletTopupDraftService {
         return buildTopupDraftReadyResponse(intentId, targetWallet, sourceAccount, amount, adminFee, inquiryToken);
     }
 
+    /**
+     * Draft for the top-up form: same rules as the chat path (linked wallet, provider limits, fee,
+     * balance check, single-use 5-minute token), but the wallet is chosen explicitly on screen.
+     */
+    @Transactional
+    public AssistantChatResponse handleFormTopupInquiry(
+            String userId,
+            String intentId,
+            AssistantTopupBillInquiryRequest inquiryRequest,
+            BiConsumer<String, AssistantPayload> persistIntentNow
+    ) {
+        EwalletAccount wallet = ewalletAccountRepository
+                .findByIdAndUserId(inquiryRequest.ewalletAccountId().trim(), userId)
+                .orElseThrow(AssistantErrorEnum.EWALLET_ACCOUNT_NOT_FOUND::toException);
+        String sourceAccountId = inquiryRequest.sourceAccountId().trim();
+        // The form names its source explicitly: never swap it for the primary account like chat does.
+        if (loadActiveSourceAccounts(userId).stream().noneMatch(account -> account.getId().equals(sourceAccountId))) {
+            throw AssistantErrorEnum.SOURCE_ACCOUNT_INVALID.toException();
+        }
+        AssistantChatRequest formRequest = new AssistantChatRequest(
+                FORM_TOPUP_SESSION_ID,
+                FORM_TOPUP_MESSAGE,
+                sourceAccountId,
+                wallet.getId(),
+                null
+        );
+        return handleTopupEwalletIntent(
+                userId, intentId, formRequest, wallet.getProviderCode(), null, inquiryRequest.amount(), persistIntentNow
+        );
+    }
+
     private AssistantChatResponse buildWalletNotFoundResponse(String intentId, String providerCode) {
+        // A known, active provider lets the app offer "Sambungkan" instead of a dead end.
+        EwalletProvider linkableProvider = providerCode == null
+                ? null
+                : ewalletProviderRepository.findById(providerCode)
+                        .filter(EwalletProvider::isActiveProvider)
+                        .orElse(null);
         String targetLabel = providerCode != null
                 ? providerCode
                 : AssistantReplyMessageEnum.EWALLET_FALLBACK_LABEL.getTemplate();
         String replyMessage = providerCode != null
-                ? AssistantReplyMessageEnum.TOPUP_WALLET_NOT_FOUND_BY_PROVIDER.format(providerCode)
+                ? AssistantReplyMessageEnum.TOPUP_WALLET_NOT_FOUND_BY_PROVIDER.format(
+                        linkableProvider != null ? linkableProvider.getProviderName() : providerCode)
                 : AssistantReplyMessageEnum.TOPUP_WALLET_NOT_FOUND_GENERIC.getTemplate();
         return new AssistantChatResponse(
                 intentId,
                 AssistantIntentTypeEnum.NOT_FOUND.name(),
                 replyMessage,
-                new AssistantNotFoundPayload(AssistantIntentTypeEnum.NOT_FOUND.name(), targetLabel)
+                new AssistantNotFoundPayload(
+                        AssistantIntentTypeEnum.NOT_FOUND.name(),
+                        targetLabel,
+                        linkableProvider != null ? linkableProvider.getProviderCode() : null,
+                        linkableProvider != null ? linkableProvider.getProviderName() : null
+                )
         );
     }
 
@@ -286,14 +333,19 @@ public class AssistantEwalletTopupDraftService {
         if (selectedOptionId != null && !selectedOptionId.isBlank()) {
             Optional<List<EwalletAccount>> explicitlySelectedWallet = ewalletAccountRepository
                     .findByIdAndUserId(selectedOptionId.trim(), userId)
+                    .filter(EwalletAccount::isLinkedAccount)
                     .map(List::of);
             if (explicitlySelectedWallet.isPresent()) {
                 return explicitlySelectedWallet.get();
             }
         }
-        List<EwalletAccount> matchingWallets = providerCode != null
+        // Only linked wallets can be topped up; an unlinked one falls to the "not linked" reply.
+        List<EwalletAccount> matchingWallets = (providerCode != null
                 ? ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase(userId, providerCode)
-                : ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc(userId);
+                : ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc(userId))
+                .stream()
+                .filter(EwalletAccount::isLinkedAccount)
+                .toList();
 
         return filterWalletsByHint(matchingWallets, walletLabelHint);
     }

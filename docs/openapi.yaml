@@ -906,6 +906,33 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/v1/assistant/topup-bill/inquiry:
+    post:
+      tags: ["Assistant"]
+      summary: Draf top-up e-wallet dari form (tanpa chat)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ewalletAccountId, sourceAccountId, amount]
+              properties:
+                ewalletAccountId: { type: string, maxLength: 64, example: tb_gopay_01 }
+                sourceAccountId: { type: string, maxLength: 64, example: acc_01 }
+                amount: { type: integer, format: int64, minimum: 1, example: 100000 }
+      responses:
+        '200':
+          description: AssistantChatResponse (TOPUP_BILL_INTENT, INSUFFICIENT_BALANCE, atau NOT_FOUND)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/assistant/topup-bill/execute:
     post:
       tags: [Sahabat Wondr Assistant (MVP-01..04)]

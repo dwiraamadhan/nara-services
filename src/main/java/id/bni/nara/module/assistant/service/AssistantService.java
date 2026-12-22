@@ -1,5 +1,8 @@
 package id.bni.nara.module.assistant.service;
 
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
+import id.bni.nara.module.assistant.model.constants.AssistantRoutingTierEnum;
+import id.bni.nara.module.assistant.model.dto.request.AssistantTopupBillInquiryRequest;
 import id.bni.nara.common.util.CryptoHashUtil;
 import id.bni.nara.module.assistant.ai.AiProviderRouter;
 import id.bni.nara.module.assistant.model.constants.AssistantChannelEnum;
@@ -126,6 +129,32 @@ public class AssistantService {
             String ipAddress
     ) {
         return assistantEwalletTopupService.executeTopupBill(userId, idempotencyKey, req, sessionId, ipAddress);
+    }
+
+    /** Top-up form inquiry; logs an intent row because the draft table references it. */
+    @Transactional
+    public AssistantChatResponse inquireTopupBill(String userId, AssistantTopupBillInquiryRequest inquiryRequest) {
+        long startNs = System.nanoTime();
+        String intentId = generateIntentId();
+        // shortcut: logged as TEXT / TIER_0 because chk_intent_channel only allows TEXT|VOICE; add FORM via a migration if analytics needs to tell them apart (session id already does).
+        BiConsumer<String, AssistantPayload> persistIntentNow = (outcome, payload) ->
+                assistantIntentLogService.recordIntentLog(
+                        userId,
+                        intentId,
+                        null,
+                        AssistantEwalletTopupDraftService.FORM_TOPUP_SESSION_ID,
+                        AssistantChannelEnum.TEXT.name(),
+                        Tier0IndonesianParser.ParsedAction.TOPUP_EWALLET.name(),
+                        outcome,
+                        null,
+                        inquiryRequest.amount(),
+                        "top-up form",
+                        "FORM",
+                        AssistantRoutingTierEnum.TIER_0_GATEWAY.name(),
+                        Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L),
+                        payload
+                );
+        return assistantEwalletTopupDraftService.handleFormTopupInquiry(userId, intentId, inquiryRequest, persistIntentNow);
     }
 
     private AssistantChatResponse dispatchIntent(

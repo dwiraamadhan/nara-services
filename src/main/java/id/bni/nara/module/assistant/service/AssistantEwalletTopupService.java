@@ -186,7 +186,9 @@ public class AssistantEwalletTopupService {
     }
 
     private EwalletAccount loadTargetWallet(String userId, String ewalletAccountId) {
+        // A wallet unlinked after the draft was made must not receive the top-up.
         return ewalletAccountRepository.findByIdAndUserId(ewalletAccountId, userId)
+                .filter(EwalletAccount::isLinkedAccount)
                 .orElseThrow(AssistantErrorEnum.EWALLET_ACCOUNT_NOT_FOUND::toException);
     }
 
