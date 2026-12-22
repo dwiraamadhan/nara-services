@@ -186,13 +186,17 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 
 ---
 
-### B. Accounts, Promos & Growth (4 Endpoint)
+### B. Accounts, Promos & Growth (6 Endpoint)
 | Method | Path | Auth | Ringkasan |
 |---|---|---|---|
 | `GET` | `/api/v1/accounts` | Bearer | Daftar rekening nasabah (`id`, `maskedAccountNumber`, `effectiveBalance`, `cardTheme`) |
-| `GET` | `/api/v1/ewallets/summary` | Bearer | Ringkasan e-wallet tertaut (`providerCode`, `isLinked`, `balance`) |
+| `GET` | `/api/v1/ewallets/summary` | Bearer | Ringkasan e-wallet milik nasabah (`id`, `providerCode`, `isLinked`, `balance`, `maskedPhoneNumber`) |
+| `POST` | `/api/v1/ewallets/{providerCode}/link` | Bearer | Tautkan e-wallet milik nasabah (set `is_linked = 1`); balasan `EwalletSummaryItem`. Nomor HP (`^08\d{8,11}$`) wajib bila belum ada nomor e-wallet lain (`400`); provider tak dikenal/nonaktif `404`; dua request link bersamaan `409` |
+| `POST` | `/api/v1/ewallets/{providerCode}/unlink` | Bearer | Putuskan sambungan e-wallet (set `is_linked = 0`, idempoten); balasan `EwalletSummaryItem` dengan `balance = null` |
 | `GET` | `/api/v1/promos?placement=prelogin\|dashboard` | Publik | Daftar promo |
 | `GET` | `/api/v1/growth/overview` | Bearer | Portofolio & katalog produk tabungan/investasi Growth |
+
+> Tautkan e-wallet bekerja pada `userId` dari JWT. Provider harus aktif di `EWALLET_PROVIDERS`; jika tidak, `404 NARA-4005`. Jika baris `EWALLET_ACCOUNTS` untuk provider itu sudah ada, baris itu diberi `is_linked = 1` (idempoten). Jika belum ada, backend membuat baris baru yang langsung tertaut: nomor HP dari body opsional `{ "phoneNumber": "08…" }` (pola `^08\d{8,11}$`), atau nomor pada e-wallet lain milik nasabah (urutan sama dengan `/ewallets/summary`). Tanpa nomor sama sekali atau format salah → `400 NARA-4000`. Putuskan sambungan hanya mengubah `is_linked` menjadi `0` pada baris milik nasabah (saldo tersimpan tetap ada dan tampil lagi setelah disambungkan ulang); tidak ada baris → `404 NARA-4005`. Eksekusi top-up menolak e-wallet yang sudah tidak tersambung. Verifikasi di aplikasi provider masih di-mock di mobile. `maskedPhoneNumber` berbentuk `0812****1111`. Top-up e-wallet lewat asisten hanya memakai akun dengan `isLinked = true`.
 
 ---
 

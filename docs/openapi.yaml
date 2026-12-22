@@ -229,6 +229,82 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/v1/ewallets/{providerCode}/link:
+    post:
+      tags: ["Accounts, Promos & Growth"]
+      summary: Tautkan e-wallet milik nasabah
+      parameters:
+        - name: providerCode
+          in: path
+          required: true
+          schema:
+            type: string
+            example: LINKAJA
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phoneNumber:
+                  type: string
+                  pattern: '^08\d{8,11}$'
+                  description: Dipakai hanya bila belum ada baris e-wallet untuk provider ini dan nasabah belum punya nomor e-wallet lain.
+                  example: "081200001111"
+      responses:
+        '200':
+          description: E-wallet tertaut (idempoten bila sudah tertaut; membuat baris baru bila belum ada)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EwalletSummaryItemDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/ewallets/{providerCode}/unlink:
+    post:
+      tags: ["Accounts, Promos & Growth"]
+      summary: Putuskan sambungan e-wallet milik nasabah
+      parameters:
+        - name: providerCode
+          in: path
+          required: true
+          schema:
+            type: string
+            example: GOPAY
+      responses:
+        '200':
+          description: E-wallet tidak lagi tertaut (idempoten); balance null
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EwalletSummaryItemDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/promos:
     get:
       tags: ["Accounts, Promos & Growth"]
@@ -1611,6 +1687,9 @@ components:
     EwalletSummaryItemDto:
       type: object
       properties:
+        id:
+          type: string
+          example: tb_gopay_01
         providerCode:
           type: string
         providerName:
@@ -1620,6 +1699,10 @@ components:
         balance:
           type: number
           nullable: true
+        maskedPhoneNumber:
+          type: string
+          nullable: true
+          example: "0812****1111"
 
     PromoItemDto:
       type: object

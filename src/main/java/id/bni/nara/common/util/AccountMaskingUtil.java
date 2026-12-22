@@ -16,6 +16,18 @@ public final class AccountMaskingUtil {
         return "******" + trimmed.substring(trimmed.length() - 3);
     }
 
+    /** {@code 081200001111} becomes {@code 0812****1111}; short or blank input is fully masked. */
+    public static String maskPhoneNumber(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.isBlank()) {
+            return null;
+        }
+        String trimmed = phoneNumber.trim();
+        if (trimmed.length() <= 8) {
+            return "****" + trimmed.substring(Math.max(0, trimmed.length() - 2));
+        }
+        return trimmed.substring(0, 4) + "****" + trimmed.substring(trimmed.length() - 4);
+    }
+
     public static String last4Digits(String accountNumber) {
         if (accountNumber == null || accountNumber.isBlank()) {
             return "0000";

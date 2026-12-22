@@ -1,6 +1,8 @@
 package id.bni.nara.unit;
 
 import id.bni.nara.common.constants.CurrencyCodeEnum;
+import id.bni.nara.common.constants.ErrorCodeEnum;
+import id.bni.nara.common.exception.error.BusinessException;
 import id.bni.nara.module.accounts.mapper.AccountMapper;
 import id.bni.nara.module.accounts.model.constants.AccountStatusEnum;
 import id.bni.nara.module.accounts.model.constants.CardThemeEnum;
@@ -14,6 +16,9 @@ import id.bni.nara.module.accounts.model.entity.Account;
 import id.bni.nara.module.accounts.model.entity.EwalletAccount;
 import id.bni.nara.module.accounts.repository.AccountRepository;
 import id.bni.nara.module.accounts.repository.EwalletAccountRepository;
+import id.bni.nara.module.accounts.repository.EwalletProviderRepository;
+import id.bni.nara.module.accounts.model.entity.EwalletProvider;
+import java.util.Optional;
 import id.bni.nara.module.accounts.service.AccountsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +29,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,13 +48,16 @@ class AccountsServiceUnitTest {
     @Mock
     private EwalletAccountRepository ewalletAccountRepository;
 
+    @Mock
+    private EwalletProviderRepository ewalletProviderRepository;
+
     private AccountMapper accountMapper;
     private AccountsService accountsService;
 
     @BeforeEach
     void setUp() {
         accountMapper = new AccountMapper();
-        accountsService = new AccountsService(accountRepository, ewalletAccountRepository, accountMapper);
+        accountsService = new AccountsService(accountRepository, ewalletAccountRepository, ewalletProviderRepository, accountMapper);
     }
 
     @Test
@@ -99,8 +113,161 @@ class AccountsServiceUnitTest {
         List<EwalletSummaryItemDto> result = accountsService.getEwalletSummaries("usr-001");
 
         assertThat(result).hasSize(2);
-        assertThat(result.get(0)).isEqualTo(new EwalletSummaryItemDto("GOPAY", "GoPay", true, new BigDecimal("250000.00")));
-        assertThat(result.get(1)).isEqualTo(new EwalletSummaryItemDto("OVO", "OVO", false, null));
+        assertThat(result.get(0)).isEqualTo(new EwalletSummaryItemDto(null, "GOPAY", "GoPay", true, new BigDecimal("250000.00"), null));
+        assertThat(result.get(1)).isEqualTo(new EwalletSummaryItemDto(null, "OVO", "OVO", false, null, null));
+    }
+
+    private void givenActiveProvider(String code, String name) {
+        EwalletProvider provider = new EwalletProvider();
+        provider.setProviderCode(code);
+        provider.setProviderName(name);
+        provider.setIsActive(1);
+        when(ewalletProviderRepository.findById(code)).thenReturn(Optional.of(provider));
+    }
+
+    private static EwalletAccount wallet(String code, String phone, int linked) {
+        EwalletAccount wallet = new EwalletAccount();
+        wallet.setProviderCode(code);
+        wallet.setProviderName(code);
+        wallet.setPhoneNumber(phone);
+        wallet.setIsLinked(linked);
+        wallet.setCachedBalance(BigDecimal.ZERO);
+        return wallet;
+    }
+
+    @Test
+    void linkEwallet_setsLinkedOnCallersRowAndMasksPhone() {
+        givenActiveProvider("LINKAJA", "LinkAja!");
+        EwalletAccount linkAja = wallet("LINKAJA", "081200001111", 0);
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "LINKAJA"))
+                .thenReturn(List.of(linkAja));
+
+        EwalletSummaryItemDto result = accountsService.linkEwallet("usr-001", " linkaja ", null);
+
+        assertThat(linkAja.isLinkedAccount()).isTrue();
+        verify(ewalletAccountRepository).save(linkAja);
+        assertThat(result).isEqualTo(new EwalletSummaryItemDto(null, "LINKAJA", "LINKAJA", true, BigDecimal.ZERO, "0812****1111"));
+    }
+
+    @Test
+    void linkEwallet_isIdempotentWhenAlreadyLinked() {
+        givenActiveProvider("GOPAY", "GoPay");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "GOPAY"))
+                .thenReturn(List.of(wallet("GOPAY", "081200001111", 1)));
+
+        accountsService.linkEwallet("usr-001", "GOPAY", null);
+
+        verify(ewalletAccountRepository, never()).save(any());
+    }
+
+    @Test
+    void linkEwallet_createsLinkedRowWithNumberFromOtherWallet() {
+        givenActiveProvider("OVO", "OVO");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "OVO")).thenReturn(List.of());
+        when(ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc("usr-001"))
+                .thenReturn(List.of(wallet("GOPAY", "081200001111", 1)));
+
+        EwalletSummaryItemDto result = accountsService.linkEwallet("usr-001", "OVO", null);
+
+        ArgumentCaptor<EwalletAccount> saved = ArgumentCaptor.forClass(EwalletAccount.class);
+        verify(ewalletAccountRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getUserId()).isEqualTo("usr-001");
+        assertThat(saved.getValue().getPhoneNumber()).isEqualTo("081200001111");
+        assertThat(saved.getValue().getId()).startsWith("ew_").hasSizeLessThanOrEqualTo(36);
+        assertThat(result).isEqualTo(new EwalletSummaryItemDto(
+                saved.getValue().getId(), "OVO", "OVO", true, BigDecimal.ZERO, "0812****1111"));
+    }
+
+    @Test
+    void linkEwallet_usesPhoneNumberFromRequestWhenGiven() {
+        givenActiveProvider("OVO", "OVO");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "OVO")).thenReturn(List.of());
+
+        accountsService.linkEwallet("usr-001", "OVO", "085799998888");
+
+        ArgumentCaptor<EwalletAccount> saved = ArgumentCaptor.forClass(EwalletAccount.class);
+        verify(ewalletAccountRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getPhoneNumber()).isEqualTo("085799998888");
+    }
+
+    @Test
+    void linkEwallet_rejectsWhenNoPhoneNumberAnywhere() {
+        givenActiveProvider("OVO", "OVO");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "OVO")).thenReturn(List.of());
+        when(ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc("usr-001")).thenReturn(List.of());
+
+        assertThatThrownBy(() -> accountsService.linkEwallet("usr-001", "OVO", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCodeEnum.VALIDATION_ERROR);
+        verify(ewalletAccountRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void linkEwallet_concurrentInsertBecomesConflictInsteadOf500() {
+        givenActiveProvider("OVO", "OVO");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "OVO")).thenReturn(List.of());
+        when(ewalletAccountRepository.saveAndFlush(any()))
+                .thenThrow(new DataIntegrityViolationException("uq_ewallet_accounts"));
+
+        assertThatThrownBy(() -> accountsService.linkEwallet("usr-001", "OVO", "085799998888"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCodeEnum.DUPLICATE_CODE);
+    }
+
+    @Test
+    void linkEwallet_rejectsMalformedPhoneNumber() {
+        givenActiveProvider("OVO", "OVO");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "OVO")).thenReturn(List.of());
+
+        assertThatThrownBy(() -> accountsService.linkEwallet("usr-001", "OVO", "12345"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCodeEnum.VALIDATION_ERROR);
+    }
+
+    @Test
+    void unlinkEwallet_clearsLinkAndHidesBalance() {
+        EwalletAccount gopay = wallet("GOPAY", "081200001111", 1);
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "GOPAY")).thenReturn(List.of(gopay));
+
+        EwalletSummaryItemDto result = accountsService.unlinkEwallet("usr-001", "GOPAY");
+
+        assertThat(gopay.isLinkedAccount()).isFalse();
+        verify(ewalletAccountRepository).save(gopay);
+        assertThat(result.isLinked()).isFalse();
+        assertThat(result.balance()).isNull();
+    }
+
+    @Test
+    void unlinkEwallet_isIdempotentWhenAlreadyUnlinked() {
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "LINKAJA"))
+                .thenReturn(List.of(wallet("LINKAJA", "081200001111", 0)));
+
+        accountsService.unlinkEwallet("usr-001", "LINKAJA");
+
+        verify(ewalletAccountRepository, never()).save(any());
+    }
+
+    @Test
+    void unlinkEwallet_throwsNotFoundWhenNoRow() {
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr-001", "OVO")).thenReturn(List.of());
+
+        assertThatThrownBy(() -> accountsService.unlinkEwallet("usr-001", "OVO"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCodeEnum.RECIPIENT_NOT_FOUND);
+    }
+
+    @Test
+    void linkEwallet_throwsNotFoundForUnknownOrInactiveProvider() {
+        when(ewalletProviderRepository.findById("SHOPEEPAY")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> accountsService.linkEwallet("usr-001", "SHOPEEPAY", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCodeEnum.RECIPIENT_NOT_FOUND);
     }
 
     @Test

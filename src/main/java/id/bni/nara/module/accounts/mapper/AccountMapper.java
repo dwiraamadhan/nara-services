@@ -39,10 +39,12 @@ public class AccountMapper {
             return null;
         }
         return new EwalletSummaryItemDto(
+                entity.getId(),
                 entity.getProviderCode(),
                 entity.getProviderName(),
                 entity.isLinkedAccount(),
-                entity.isLinkedAccount() ? entity.getCachedBalance() : null
+                entity.isLinkedAccount() ? entity.getCachedBalance() : null,
+                AccountMaskingUtil.maskPhoneNumber(entity.getPhoneNumber())
         );
     }
 

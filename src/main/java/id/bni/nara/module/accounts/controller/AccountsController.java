@@ -3,6 +3,7 @@ package id.bni.nara.module.accounts.controller;
 import id.bni.nara.common.api.ApiResponse;
 import id.bni.nara.common.security.AuthPrincipal;
 import id.bni.nara.module.accounts.model.constants.PromoPlacementEnum;
+import id.bni.nara.module.accounts.model.dto.request.LinkEwalletRequest;
 import id.bni.nara.module.accounts.model.dto.response.AccountItemDto;
 import id.bni.nara.module.accounts.model.dto.response.EwalletSummaryItemDto;
 import id.bni.nara.module.accounts.model.dto.response.GrowthOverviewDataDto;
@@ -13,6 +14,9 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +44,26 @@ public class AccountsController {
     @Operation(summary = "Ringkasan e-wallet tertaut milik nasabah")
     public ApiResponse<List<EwalletSummaryItemDto>> getEwalletSummaries(@AuthenticationPrincipal AuthPrincipal principal) {
         return ApiResponse.success(accountsService.getEwalletSummaries(principal.userId()));
+    }
+
+    @PostMapping("/ewallets/{providerCode}/link")
+    @Operation(summary = "Tautkan e-wallet nasabah; buat baris baru bila belum ada (idempoten)")
+    public ApiResponse<EwalletSummaryItemDto> linkEwallet(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable String providerCode,
+            @RequestBody(required = false) LinkEwalletRequest request
+    ) {
+        String phoneNumber = request != null ? request.phoneNumber() : null;
+        return ApiResponse.success(accountsService.linkEwallet(principal.userId(), providerCode, phoneNumber));
+    }
+
+    @PostMapping("/ewallets/{providerCode}/unlink")
+    @Operation(summary = "Putuskan sambungan e-wallet nasabah (idempoten)")
+    public ApiResponse<EwalletSummaryItemDto> unlinkEwallet(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable String providerCode
+    ) {
+        return ApiResponse.success(accountsService.unlinkEwallet(principal.userId(), providerCode));
     }
 
     @GetMapping("/promos")

@@ -445,4 +445,41 @@ class TransferAndEwalletIntegrationTest {
         assertThat(rejected.path("intentType").asString()).isEqualTo("CLARIFICATION");
         assertThat(rejected.path("payload").isMissingNode() || rejected.path("payload").isNull()).isTrue();
     }
+
+    @Test
+    void linkEwallet_newProviderWithoutRow_createsLinkedRowThatFitsIdColumn() throws Exception {
+        // A provider added from the admin web has no EWALLET_ACCOUNTS row yet: link must INSERT one.
+        jdbcTemplate.update("""
+                INSERT INTO EWALLET_PROVIDERS (provider_code, provider_name, aliases_csv)
+                VALUES ('ITESTPAY', 'ITest Pay', 'itestpay')""");
+        try {
+            mockMvc.perform(post("/api/v1/ewallets/ITESTPAY/link")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"phoneNumber":"081234567890"}
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.providerCode").value("ITESTPAY"))
+                    .andExpect(jsonPath("$.data.isLinked").value(true));
+
+            String walletId = jdbcTemplate.queryForObject(
+                    "SELECT id FROM EWALLET_ACCOUNTS WHERE user_id = 'usr_01' AND provider_code = 'ITESTPAY'", String.class);
+            assertThat(walletId).startsWith("ew_").hasSizeLessThanOrEqualTo(36);
+
+            // Linking again is idempotent: same row, still 200.
+            mockMvc.perform(post("/api/v1/ewallets/ITESTPAY/link")
+                            .header("Authorization", "Bearer " + accessToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.id").value(walletId));
+
+            mockMvc.perform(post("/api/v1/ewallets/ITESTPAY/unlink")
+                            .header("Authorization", "Bearer " + accessToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.isLinked").value(false));
+        } finally {
+            jdbcTemplate.update("DELETE FROM EWALLET_ACCOUNTS WHERE provider_code = 'ITESTPAY'");
+            jdbcTemplate.update("DELETE FROM EWALLET_PROVIDERS WHERE provider_code = 'ITESTPAY'");
+        }
+    }
 }
