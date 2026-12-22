@@ -264,7 +264,7 @@ flowchart LR
 | Top-up e-wallet | `MVP-03` | assistant | `PARTIAL` simulasi (R-03) |
 | Rekap keuangan dan anomali | `MVP-04` | insights, assistant | `IMPLEMENTED` (gap: N-14, R-22) |
 | wondr Wrapped | `MVP-05` | wrapped | `IMPLEMENTED` (gap: R-25) |
-| Quest, badge, voucher, RPG | `MVP-06` | gamification | `PARTIAL` aturan klaim (R-05) |
+| Quest, badge, voucher, RPG | `MVP-06` | gamification | `IMPLEMENTED` (aturan periode klaim R-05 ditutup 22 Des 2026) |
 | AI Privacy Vault | `PDP-01` | privacy | `PARTIAL` (R-16) |
 | Admin analytics dan RBAC | `ADM-01` | admin | `IMPLEMENTED` (gap: R-17) |
 | Jadwal rutin, split bill, OCR struk, QRIS | — | compat | `STUB` (503) |
@@ -841,10 +841,10 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
   [*] --> OFFERED
-  OFFERED --> ACTIVE: POST accept
-  ACTIVE --> ACTIVE: transaksi sukses, QuestSyncService
+  OFFERED --> ACTIVE: POST accept, sebelum expires_at
+  ACTIVE --> ACTIVE: transaksi sukses sebelum expires_at, QuestSyncService
   ACTIVE --> COMPLETED: ACTION_COUNT mencapai target
-  ACTIVE --> CLAIMED: SPEND_CAP, spend ≤ limit, saat klaim
+  ACTIVE --> CLAIMED: SPEND_CAP setelah expires_at, spend periode ≤ limit
   COMPLETED --> CLAIMED: POST claim, +150 XP, badge, voucher
   CLAIMED --> [*]
 ```
@@ -853,8 +853,8 @@ stateDiagram-v2
 |---|---|---|
 | `FR-GAM-01` | Accept hanya untuk quest `OFFERED` → `ACTIVE`. | `IMPLEMENTED` |
 | `FR-GAM-02` | Klaim mengunci baris quest, menolak klaim ganda (409 `NARA-4006`), memberi 150 XP, membuka badge (+25 XP), dan menerbitkan voucher unik (`UNIQUE source_quest_id`) berlaku 30 hari. | `IMPLEMENTED` |
-| `FR-GAM-03` | Quest `SPEND_CAP` **WAJIB** hanya bisa diklaim setelah periodenya berakhir dengan pengeluaran ≤ batas. Saat ini dapat diklaim segera setelah diterima (0 ≤ batas). | `GAP` (R-05) |
-| `FR-GAM-04` | `expires_at` quest **WAJIB** dicek saat accept dan klaim; `expires_at` voucher **WAJIB** dicek saat redeem. | `GAP` (R-05) |
+| `FR-GAM-03` | Quest `SPEND_CAP` **WAJIB** hanya bisa diklaim setelah periodenya berakhir dengan pengeluaran ≤ batas. Pengeluaran periode dihitung dari `v_all_transactions` sejak quest diterbitkan (saat accept dan saat klaim), tidak pernah diturunkan. | `IMPLEMENTED` |
+| `FR-GAM-04` | `expires_at` quest **WAJIB** dicek saat accept, sinkronisasi progres, dan klaim; `expires_at` voucher **WAJIB** dicek saat redeem. Respons memuat `claimable` dan status turunan `EXPIRED` (tidak disimpan). | `IMPLEMENTED` |
 | `FR-GAM-05` | Naik level berulang: selama `xp ≥ next_level_xp`, kurangi XP, naikkan level, `next_level_xp += 150`. | `IMPLEMENTED` |
 | `FR-GAM-06` | Badge yang dipasang maksimal 3 dan harus sudah terbuka; pelanggaran → 400 `NARA-4000`. | `IMPLEMENTED` |
 | `FR-GAM-07` | XP tidak boleh dihitung dari besar nominal transaksi (anti-konsumtif). `QuestSyncService` menambah `current_spend` (SPEND_CAP) atau `current_count` (ACTION_COUNT) untuk kategori yang sama atau `ALL`. | `IMPLEMENTED` |
@@ -1555,7 +1555,7 @@ Tabel ini memetakan regulasi ke implikasi teknis untuk NARA. Ini bukan opini huk
 | API3 Broken Object Property Level Authorization | DTO respons eksplisit (bukan entity) | `PARTIAL` | Nomor rekening lengkap (R-26) |
 | API4 Unrestricted Resource Consumption | Rate limit 5 endpoint, batas upload, timeout AI | `PARTIAL` | R-10, R-20, R-13 |
 | API5 Broken Function Level Authorization | `/admin/**` → `ROLE_ADMIN` + `@PreAuthorize` | `IMPLEMENTED` | N-12 |
-| API6 Unrestricted Access to Sensitive Business Flows | PIN, draf sekali pakai, idempotensi | `PARTIAL` | Limit transaksi (R-04), farming quest (R-05), enumerasi proxy (R-18) |
+| API6 Unrestricted Access to Sensitive Business Flows | PIN, draf sekali pakai, idempotensi | `PARTIAL` | Limit transaksi (R-04), enumerasi proxy (R-18); farming quest (R-05) sudah ditutup |
 | API7 Server Side Request Forgery | URL AI dari konfigurasi, bukan input pengguna | `IMPLEMENTED` | — |
 | API8 Security Misconfiguration | CSRF off yang tepat, header default | `GAP` | R-14, N-02, CORS fallback `*`, Swagger publik |
 | API9 Improper Inventory Management | OpenAPI tersedia, 5 endpoint stub terdokumentasi | `PARTIAL` | Dokumen kontrak tidak sinkron (N-17) |
@@ -1874,7 +1874,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 
 ### 12.1 Kondisi baseline
 
-318 test (304 unit, 14 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
+347 test (332 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
 
 | Kelas | Jenis | Jumlah | Yang diuji |
 |---|---|---|---|
@@ -1896,6 +1896,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `RecipientSlotResolverTest` | Unit | 5 | Nama tanpa kata "ke", disambiguasi, typo ringan, tidak ada kandidat |
 | `RoutingReplayTest` | Unit | 1 | Replay kalimat berlabel lewat Tier-0 + ONNX (skip bila `val.jsonl` atau model tidak ada) |
 | `Tier0IndonesianParserTest` | Unit | 13 | Nominal informal, deteksi intent dan slot, nama bulan; kosakata sehari-hari (rebu/jeti, "1jt 500rb", "tf moci", ngirim, misi) |
+| `GamificationServiceUnitTest` | Unit | 10 | Periode quest: `SPEND_CAP` tidak bisa diklaim sebelum periode selesai, dihitung ulang dari ledger (terima terlambat tidak membantu), quest kedaluwarsa tidak bisa diterima, `ACTION_COUNT` selesai tetap bisa diklaim, `claimable`/`EXPIRED`, voucher kedaluwarsa |
 | `TransactionsServiceUnitTest` | Unit | 8 | Riwayat transaksi, filter, dan periode |
 | `TransferFollowUpServiceTest` | Unit | 12 | Draf aktif per sesi, saran penerima tertunda, ekstraksi slot revisi |
 | `TransfersServiceUnitTest` | Unit | 12 | Inquiry/execute transfer, fee metode, idempotensi, validasi draf |
@@ -1903,9 +1904,9 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `AuthAndRbacIntegrationTest` | Integrasi | 2 | Login, rotasi refresh, logout, RBAC, Swagger; kunci PIN 3× salah, buka kunci admin, enroll biometrik |
 | `SchemaMigrationIntegrationTest` | Integrasi | 3 | 27 tabel, 48 FK, 3 view; seed sintetis; trigger append-only menolak `UPDATE`/`DELETE` |
 | `TransferAndEwalletIntegrationTest` | Integrasi | 7 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
-| `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track |
+| `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track (klaim `SPEND_CAP` sebelum periode → 422, sesudah periode → naik level) |
 
-**Status eksekusi (21 Desember 2026):** `./mvnw test` hijau, 318 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
+**Status eksekusi (22 Desember 2026):** `./mvnw test` hijau, 347 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
 
 **Gap:** tidak ada pengukuran cakupan (JaCoCo); tidak ada test negatif BOLA sistematis; skenario dua eksekusi paralel dengan **draf yang sama** (`TC-01`) belum diuji eksplisit (yang ada: draf berbeda); tidak ada contract test, uji beban, atau uji keamanan otomatis; integrasi butuh database yang dinyalakan manual.
 
@@ -2012,7 +2013,7 @@ Temuan `R-01`..`R-26` berasal dari review 3 Desember 2026 dan diverifikasi ulang
 | R-02 | T | auth | Refresh tidak mengecek status pengguna | **Selesai** | `validateActiveUser` di refresh |
 | R-03 | T | assistant | Execute top-up tidak mencocokkan request dengan draf | **Sebagian** | Nominal dicocokkan; rekening sumber dari request; `optionId`/`intentId` tidak divalidasi |
 | R-04 | T | transfers | Execute transfer tidak mencocokkan nominal/rekening dengan draf; limit dan status rekening tidak ditegakkan | **Sebagian** | Nominal dicocokkan bila draf menyimpan nominal; rekening sumber, `min/max`, limit harian, `FROZEN`/`CLOSED` belum |
-| R-05 | S | gamification | `SPEND_CAP` bisa diklaim segera; kedaluwarsa quest/voucher tidak dicek | Terbuka | |
+| R-05 | S | gamification | `SPEND_CAP` bisa diklaim segera; kedaluwarsa quest/voucher tidak dicek | Selesai (22 Des 2026) | `FR-GAM-03`, `FR-GAM-04`, `GamificationServiceUnitTest` |
 | R-06 | S | auth | Dua refresh paralel bisa lolos | **Selesai** | `findByRefreshTokenHashForUpdate` |
 | R-07 | S | common | Endpoint publik dengan Bearer kedaluwarsa ditolak filter (`NARA-4002`) | Terbuka | Klien tidak boleh mengirim `Authorization` ke `/auth/refresh`; atau filter melewati path publik |
 | R-08 | S | auth | Biometrik memuat semua kredensial; tidak menghormati lockout | **Selesai** | Lookup by hash + index V5; cek `pin_locked_until` |
@@ -2109,7 +2110,7 @@ Skala kemungkinan (K) dan dampak (D): 1 (sangat rendah) sampai 5 (sangat tinggi)
 
 - Observability: log JSON, `traceId`/`X-Request-Id`, metrik Prometheus, probe readiness (N-11, 10).
 - Paginasi riwayat dan audit (R-20); persistensi feedback highlight (R-22).
-- Aturan klaim quest dan kedaluwarsa voucher (R-05); hormati izin personalisasi quest (R-16).
+- ~~Aturan klaim quest dan kedaluwarsa voucher (R-05)~~ selesai; hormati izin personalisasi quest (R-16).
 - Step-up PIN untuk enroll biometrik (N-03); anti-enumerasi login dan inquiry PROXY (R-18); *maker-checker* admin (R-17).
 - Validasi input execute dan header (N-08); struk replay identik (N-18); `ref_id` berbasis sequence (R-21) dan ID entitas 128 bit (N-21).
 - Kode error 404 spesifik (R-23); sinkronisasi README, OpenAPI, Postman (N-17); perbaiki R-07 di klien atau filter.

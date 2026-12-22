@@ -307,6 +307,25 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 | `POST` | `/api/v1/assistant/vouchers/{voucherId}/redeem` | Bearer | Tandai voucher sebagai `USED` |
 | `PUT` | `/api/v1/assistant/profile/badges` | Bearer | Update maksimal 3 `pinnedBadgeIds` |
 
+**Aturan periode quest** (semua dihitung backend, aplikasi cukup membaca `claimable` dan `status`):
+
+| Kasus | Hasil |
+|---|---|
+| `accept` quest yang `expiresAt`-nya sudah lewat | `422` `NARA-4000` "Quest ini sudah berakhir dan tidak bisa diterima lagi." |
+| `accept` quest `SPEND_CAP` | `currentSpend` diisi dari transaksi sukses kategori itu sejak quest diterbitkan (`created_at`), tidak pernah diturunkan. Menerima di hari terakhir tidak menghapus pengeluaran sebelumnya. |
+| Progres dari transaksi setelah `expiresAt` | Tidak dihitung (`SPEND_CAP` maupun `ACTION_COUNT`) |
+| `claim` `SPEND_CAP` sebelum `expiresAt` | `422` "Quest hemat baru bisa diklaim setelah periodenya berakhir (dd MMM yyyy)." |
+| `claim` `SPEND_CAP` setelah `expiresAt` | Pengeluaran periode dihitung ulang dari `v_all_transactions`; `≤ targetLimit` → sukses, `>` → `422` "Pengeluaran sudah melebihi batas hemat quest ini." |
+| `claim` `ACTION_COUNT` | Sukses bila `currentCount ≥ targetCount`, termasuk setelah `expiresAt` |
+| `claim` kedua kali | `409` `NARA-4006` |
+| `redeem` voucher yang `expiresAt`-nya lewat | `422` "Voucher ini sudah kedaluwarsa." |
+
+**Field quest di `GET /rewards`** (juga di payload chat `QUEST_PROGRESS` / `SPENDING_ANOMALY`): `id, categoryCode, title, description, targetLimit, currentSpend, remainingDays, rewardBadgeTitle, rewardVoucherTitle, rewardDiscountAmount, status, questType, targetCount, currentCount, claimable`.
+
+- `claimable` (boolean): `true` bila tombol Klaim akan berhasil sekarang.
+- `status` bisa bernilai `EXPIRED` (hanya di response, tidak disimpan di DB): periode sudah lewat dan quest tidak bisa diklaim (belum diterima, melebihi batas, atau target tidak tercapai).
+- Voucher: `status` bisa bernilai `EXPIRED` untuk voucher `AVAILABLE` yang sudah lewat masa berlaku; `expiryLabel` menjadi "Kedaluwarsa dd MMM yyyy".
+
 ---
 
 ### I. AI Privacy Vault — UU PDP (3 Endpoint)

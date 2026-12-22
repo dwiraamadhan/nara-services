@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,7 @@ public interface UserQuestRepository extends JpaRepository<UserQuest, String> {
     /**
      * Bulk progress update for active SPEND_CAP quests. Intentionally no clearAutomatically:
      * callers (transfers / assistant top-up) hold other managed entities in the same transaction.
+     * Quests past {@code expiresAt} no longer collect progress.
      */
     @Modifying
     @Query("""
@@ -32,11 +34,13 @@ public interface UserQuestRepository extends JpaRepository<UserQuest, String> {
               AND q.status = 'ACTIVE'
               AND q.questType = 'SPEND_CAP'
               AND (q.categoryCode = :categoryCode OR q.categoryCode = 'ALL')
+              AND q.expiresAt > :now
             """)
     int addSpendToActiveSpendCapQuests(
             @Param("userId") String userId,
             @Param("categoryCode") String categoryCode,
-            @Param("amount") BigDecimal amount
+            @Param("amount") BigDecimal amount,
+            @Param("now") OffsetDateTime now
     );
 
     @Modifying
@@ -51,10 +55,34 @@ public interface UserQuestRepository extends JpaRepository<UserQuest, String> {
               AND q.status = 'ACTIVE'
               AND q.questType = 'ACTION_COUNT'
               AND (q.categoryCode = :categoryCode OR q.categoryCode = 'ALL')
+              AND q.expiresAt > :now
             """)
     int incrementActiveActionCountQuests(
             @Param("userId") String userId,
-            @Param("categoryCode") String categoryCode
+            @Param("categoryCode") String categoryCode,
+            @Param("now") OffsetDateTime now
+    );
+
+    /**
+     * Successful spending in the quest's category ({@code ALL} = every category except admin fees) within
+     * [since, until). Used so a SPEND_CAP quest counts spending from the moment it was published, not only
+     * from the moment the user accepted it.
+     */
+    @Query(value = """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM v_all_transactions
+            WHERE user_id = :userId
+              AND entry_type = 'DEBIT'
+              AND category_code <> 'FEE'
+              AND (:categoryCode = 'ALL' OR category_code = :categoryCode)
+              AND created_at >= :since
+              AND created_at < :until
+            """, nativeQuery = true)
+    BigDecimal sumSpendInWindow(
+            @Param("userId") String userId,
+            @Param("categoryCode") String categoryCode,
+            @Param("since") OffsetDateTime since,
+            @Param("until") OffsetDateTime until
     );
 
     // ==================== Web Admin: quest templates ====================

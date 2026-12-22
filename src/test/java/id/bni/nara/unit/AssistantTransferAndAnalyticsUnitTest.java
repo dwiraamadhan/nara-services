@@ -550,7 +550,7 @@ class AssistantTransferAndAnalyticsUnitTest {
         List<QuestItemDto> quests = List.of(
                 new QuestItemDto("q1", "FOOD_BEVERAGE", "Hemat Kopi", "Limit kopi",
                         300_000L, 120_000L, 10, "Coffee Saver", "Voucher 15rb", 15_000L,
-                        "ACTIVE", "SPEND_CAP", null, 0)
+                        "ACTIVE", "SPEND_CAP", null, 0, false)
         );
         List<BadgeItemDto> badges = List.of(
                 new BadgeItemDto("b1", "Badge 1", "Desc", "icon", "BRONZE", "SPEND", 1, 1, true, "10 Des"),

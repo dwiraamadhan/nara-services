@@ -598,7 +598,7 @@ Detail pipeline: §6.6 dan §8.
 | Service | Fungsi |
 |---|---|
 | `GamificationService` | `getRewardsWallet`, `loadQuests`, `acceptQuest`, `claimQuestReward`, `redeemVoucher`, `updatePinnedBadges`, `awardHealthyXp` |
-| `QuestSyncService.syncQuestProgress(userId, categoryCode, amount)` | Dipanggil setelah transfer (`OUTGOING_TRANSFER`) dan top-up (`TOPUP`). Menambah `current_spend` (SPEND_CAP) dan `current_count` (ACTION_COUNT), match pada kategori = X atau `ALL` |
+| `QuestSyncService.syncQuestProgress(userId, categoryCode, amount)` | Dipanggil setelah transfer (`OUTGOING_TRANSFER`) dan top-up (`TOPUP`). Menambah `current_spend` (SPEND_CAP) dan `current_count` (ACTION_COUNT), match pada kategori = X atau `ALL`, hanya untuk quest yang `expires_at`-nya belum lewat |
 
 **Aturan XP**
 - Klaim quest: **+150 XP**.
@@ -606,6 +606,13 @@ Detail pipeline: §6.6 dan §8.
 - Naik level berulang (loop); setiap level `next_level_xp` bertambah 150.
 - Transfer **tidak** memberi XP (hanya update progress quest).
 - Voucher hasil klaim: scope "Tenant Partner BNI & QRIS", berlaku 30 hari.
+
+**Aturan periode quest** (`GamificationService.claimRejection`, satu sumber untuk klaim dan field `claimable`)
+- Quest yang `expires_at`-nya lewat tidak bisa diterima (422) dan tidak menerima progres baru.
+- `SPEND_CAP` baru bisa diklaim **setelah** periodenya berakhir. Saat diterima dan saat diklaim, `current_spend` dihitung ulang dari `v_all_transactions` (DEBIT sukses, kategori quest atau semua kecuali `FEE`) sejak quest diterbitkan, dan nilainya tidak pernah diturunkan. Jadi "terima lalu langsung klaim di Rp0" dan "terima di hari terakhir" tidak lagi memberi hadiah.
+- `ACTION_COUNT` bisa diklaim begitu target tercapai, termasuk setelah periode lewat (progres berhenti dihitung saat periode lewat).
+- `status = EXPIRED` dan `claimable` dihitung saat dibaca (tidak disimpan; CHECK DB tetap 4 status, tanpa migrasi).
+- Voucher yang lewat `expires_at` tidak bisa di-redeem (422) dan tampil `EXPIRED`.
 
 ### 5.8 `privacy`: Consent UU-PDP
 
@@ -986,14 +993,17 @@ stateDiagram-v2
     [*] --> TEMPLATE: Admin POST /admin/quests (QUEST_TEMPLATES)
     TEMPLATE --> OFFERED: POST /admin/quests/{id}/publish<br/>(CUSTOMER ACTIVE & opt-in)
     OFFERED --> ACTIVE: POST /assistant/quests/{id}/accept
-    ACTIVE --> ACTIVE: QuestSync (transfer/top-up)<br/>current_spend += amount / current_count++
+    OFFERED --> EXPIRED_VIEW: expires_at lewat (accept ditolak 422)
+    ACTIVE --> ACTIVE: QuestSync (transfer/top-up, sebelum expires_at)<br/>current_spend += amount / current_count++
     ACTIVE --> COMPLETED: ACTION_COUNT target tercapai
-    ACTIVE --> CLAIMED: claim SPEND_CAP (current_spend <= target_limit)
+    ACTIVE --> CLAIMED: claim SPEND_CAP setelah expires_at<br/>(spend periode dihitung ulang <= target_limit)
+    ACTIVE --> EXPIRED_VIEW: lewat expires_at & tidak memenuhi syarat
     COMPLETED --> CLAIMED: POST /assistant/quests/{id}/claim
+    EXPIRED_VIEW --> [*]: status EXPIRED di response saja
     CLAIMED --> [*]: +150 XP, unlock badge (+25 XP), voucher vch_… AVAILABLE
 ```
 
-Voucher: `AVAILABLE → USED` lewat `POST /assistant/vouchers/{id}/redeem`. Klaim ganda dicegah oleh lock dan unique `USER_VOUCHERS.source_quest_id`.
+Voucher: `AVAILABLE → USED` lewat `POST /assistant/vouchers/{id}/redeem` (ditolak bila sudah lewat `expires_at`). Klaim ganda dicegah oleh lock dan unique `USER_VOUCHERS.source_quest_id`.
 
 ### 6.12 Wrapped
 
@@ -1616,7 +1626,7 @@ nara-services/
 | Recipient | ANDI WIJAYA (CIMB), SITI RAHMAWATI (BNI), RAMA PRATAMA, DEWI LESTARI, FAJAR NUGROHO, ANDI PRATAMA (BNI, saved). Dua "Andi" dipakai untuk test disambiguation |
 | E-wallet | GoPay 081200001111 (150rb), OVO (75rb), LinkAja (unlinked) |
 | Ledger | ~28 entri Jun–Des 2026 (termasuk 1 PENDING dan 1 FAILED). FOOD_BEVERAGE Desember 980rb vs baseline 750rb (+30,7%), sehingga anomali langsung terpicu |
-| Gamification | Level 3 (320/500 XP), streak 6, 7 badge (3 unlocked), quest `q_food_01` & `q_shop_01` (OFFERED), `q_daily_s5` (ACTIVE 3/3), voucher `vch_starter` 10rb, template `QST_HEMAT_TRANSPORT` (belum publish) |
+| Gamification | Level 3 (320/500 XP), streak 6, 7 badge (3 unlocked), quest `q_food_01` & `q_shop_01` (OFFERED, periode relatif +7/+30 hari), `q_daily_s5` (ACTIVE 3/3, siap klaim), voucher `vch_starter` 10rb (+30 hari), template `QST_HEMAT_TRANSPORT` (belum publish) |
 
 ### 9.5 Testing
 
@@ -1662,7 +1672,7 @@ Temuan berdasarkan kode saat ini. Berguna sebagai backlog atau catatan saat inte
 | 6 | Rate limit | Bucket in-memory per instance. Untuk horizontal scaling perlu backend terdistribusi |
 | 7 | Assistant | Field `intentHint` di request chat diterima tetapi belum dipakai |
 | 8 | Assistant | Sudah ditangani di docs: `NLU_ASSISTANT.md` §1 dan §6.6 di sini menjelaskan LLM cloud nonaktif (`onnx-local` + `cloud-fallback-enabled=false`), fallback aktif = ONNX. STT tetap lewat Whisper cloud (Groq) |
-| 9 | Gamification | Redeem voucher tidak mengecek `expires_at`. Status/tipe quest masih berupa string literal (belum enum) |
+| 9 | Gamification | Sudah ditangani: redeem voucher dan klaim/terima quest kini mengecek `expires_at`. Sisa: status/tipe quest masih berupa string literal (belum enum); streak dan kelas finansial belum diperbarui otomatis |
 | 10 | Kode | `TransactionMethodLabelEnum` terduplikasi di `insights` dan `transactions` |
 | 11 | Auth | Belum ada endpoint register, ganti PIN, dan lupa PIN. User hanya berasal dari seed |
 | 12 | Compat | Recurring, split-bill, dan QRIS masih stub (503) |

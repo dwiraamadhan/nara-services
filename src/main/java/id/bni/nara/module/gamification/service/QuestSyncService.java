@@ -1,10 +1,12 @@
 package id.bni.nara.module.gamification.service;
 
+import id.bni.nara.common.util.WibTimeUtil;
 import id.bni.nara.module.gamification.repository.UserQuestRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 
 @Service
 public class QuestSyncService {
@@ -24,7 +26,8 @@ public class QuestSyncService {
         if (amount <= 0) {
             return;
         }
-        userQuestRepository.addSpendToActiveSpendCapQuests(userId, categoryCode, BigDecimal.valueOf(amount));
-        userQuestRepository.incrementActiveActionCountQuests(userId, categoryCode);
+        OffsetDateTime now = WibTimeUtil.nowWib();
+        userQuestRepository.addSpendToActiveSpendCapQuests(userId, categoryCode, BigDecimal.valueOf(amount), now);
+        userQuestRepository.incrementActiveActionCountQuests(userId, categoryCode, now);
     }
 }

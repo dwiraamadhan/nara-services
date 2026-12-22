@@ -275,7 +275,8 @@ public class AssistantAnalyticsService {
     private List<QuestItemDto> loadSuggestedQuests(String userId) {
         int maxQuests = AssistantPolicyEnum.MAX_SUGGESTED_QUESTS.asInt();
         return gamificationService.loadQuests(userId).stream()
-                .filter(quest -> !AssistantGamificationStatusEnum.QUEST_CLAIMED.matches(quest.status()))
+                .filter(quest -> !AssistantGamificationStatusEnum.QUEST_CLAIMED.matches(quest.status())
+                        && !AssistantGamificationStatusEnum.QUEST_EXPIRED.matches(quest.status()))
                 .limit(maxQuests)
                 .toList();
     }

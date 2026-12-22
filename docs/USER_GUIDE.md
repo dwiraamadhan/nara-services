@@ -903,9 +903,13 @@ Audio diubah menjadi teks oleh layanan speech-to-text (Whisper) lalu dibuang, ti
 
 **Cara menggunakan.**
 1. Buka dari tombol Misi di kartu NARA, notifikasi, ikon trofi di chat, Profil Sahabat, atau Transfer Berhasil.
-2. Tab **Quest**: ketuk **Terima Quest** untuk mengaktifkan quest yang ditawarkan, atau **Klaim Reward** untuk mengambil hadiah quest yang targetnya sudah tercapai.
+2. Tab **Quest**: ketuk **Terima Quest** untuk mengaktifkan quest yang ditawarkan, atau **Klaim Reward** untuk mengambil hadiah quest yang sudah memenuhi syarat.
+   - **Quest hemat** (batas pengeluaran, misalnya "makan maks. Rp300rb minggu ini"): hadiahnya baru bisa diklaim **setelah periodenya selesai** dan pengeluaranmu tetap di bawah batas. Selama periode berjalan tombolnya bertuliskan **Klaim setelah periode selesai**. Pengeluaran dihitung sejak quest ditawarkan, jadi menerima quest belakangan tidak menghapus belanja sebelumnya.
+   - **Quest aktivitas** (misalnya "3 transaksi rutin"): hadiah bisa langsung diklaim begitu target tercapai, termasuk sesudah periodenya lewat. Transaksi setelah periode berakhir tidak dihitung.
+   - Quest yang periodenya lewat tanpa memenuhi syarat (atau tidak pernah diterima) ditandai **Sudah berakhir** tanpa tombol.
+   - XP yang didapat selalu tetap (150 XP per quest, +25 XP bila badge terbuka), tidak dipengaruhi besar nominal belanja.
 3. Tab **Badge**: lihat badge yang terbuka dan progres badge yang masih terkunci. **Atur & Pajang 3 Badge di Profil** membuka Profil Sahabat.
-4. Tab **Voucher**: ketuk **Pakai Saat Bayar QRIS** untuk membuka Pembayaran QRIS dengan voucher tersebut sudah terpilih.
+4. Tab **Voucher**: ketuk **Pakai Saat Bayar QRIS** untuk membuka Pembayaran QRIS dengan voucher tersebut sudah terpilih. Voucher yang lewat masa berlakunya bertuliskan **Kedaluwarsa** dan tidak bisa dipakai.
 
 **API yang digunakan.**
 
@@ -914,6 +918,8 @@ Audio diubah menjadi teks oleh layanan speech-to-text (Whisper) lalu dibuang, ti
 | GET | `/assistant/rewards` | Saat halaman dibuka, dan setelah setiap aksi quest | [#21][katalog] |
 | POST | `/assistant/quests/{questId}/accept` | Tombol **Terima Quest** | [#22][katalog] |
 | POST | `/assistant/quests/{questId}/claim` | Tombol **Klaim Reward** | [#23][katalog] |
+
+Aplikasi menampilkan tombol klaim berdasarkan field `claimable` dari backend, dan label **Sudah berakhir** dari `status = EXPIRED`. Aturan lengkapnya ada di [API_CONTRACT.md](./API_CONTRACT.md) bagian Gamification.
 
 **Catatan.** Tombol **Pakai Saat Bayar QRIS** hanya memilih voucher di aplikasi. Endpoint `POST /assistant/vouchers/{voucherId}/redeem` ([#24][katalog]) tidak dipanggil dari halaman mana pun.
 

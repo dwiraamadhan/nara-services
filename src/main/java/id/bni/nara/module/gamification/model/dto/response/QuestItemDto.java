@@ -14,6 +14,8 @@ public record QuestItemDto(
         String status,
         String questType,
         Integer targetCount,
-        Integer currentCount
+        Integer currentCount,
+        /** True when "Klaim" would succeed now; the app shows the claim button from this, not its own rules. */
+        boolean claimable
 ) {
 }

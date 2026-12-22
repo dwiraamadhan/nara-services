@@ -2457,7 +2457,8 @@ components:
           format: int64
         status:
           type: string
-          enum: [OFFERED, ACTIVE, COMPLETED, CLAIMED]
+          description: EXPIRED is derived on read (period over, nothing to claim) and never stored.
+          enum: [OFFERED, ACTIVE, COMPLETED, CLAIMED, EXPIRED]
         questType:
           type: string
           enum: [SPEND_CAP, ACTION_COUNT]
@@ -2467,6 +2468,9 @@ components:
         currentCount:
           type: integer
           nullable: true
+        claimable:
+          type: boolean
+          description: True when POST /assistant/quests/{questId}/claim would succeed now. SPEND_CAP only after expiresAt with period spend <= targetLimit; ACTION_COUNT once currentCount >= targetCount.
 
     BadgeItemDto:
       type: object
@@ -2510,7 +2514,8 @@ components:
           type: string
         status:
           type: string
-          enum: [AVAILABLE, USED]
+          description: EXPIRED is derived on read for AVAILABLE vouchers past their expiry.
+          enum: [AVAILABLE, USED, EXPIRED]
 
     RewardsWalletDataDto:
       type: object

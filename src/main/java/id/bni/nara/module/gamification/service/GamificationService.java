@@ -38,6 +38,9 @@ public class GamificationService {
     private static final int QUEST_CLAIM_XP = 150;
     private static final int BADGE_UNLOCK_XP = 25;
     private static final String DEFAULT_BADGE_TITLE = "Lencana Spesial";
+    private static final String SPEND_CAP = "SPEND_CAP";
+    /** Shown to the app only; the DB status CHECK has no EXPIRED, so it is derived from expires_at on read. */
+    private static final String EXPIRED = "EXPIRED";
 
     private final UserQuestRepository userQuestRepository;
     private final UserBadgeRepository userBadgeRepository;
@@ -72,7 +75,15 @@ public class GamificationService {
     public QuestItemDto acceptQuest(String userId, String questId) {
         UserQuest quest = findQuestForUpdate(userId, questId);
         if ("OFFERED".equals(quest.getStatus())) {
+            OffsetDateTime now = WibTimeUtil.nowWib();
+            if (isExpired(quest, now)) {
+                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCodeEnum.VALIDATION_ERROR,
+                        "Quest ini sudah berakhir dan tidak bisa diterima lagi.");
+            }
             quest.setStatus("ACTIVE");
+            if (SPEND_CAP.equals(quest.getQuestType())) {
+                refreshSpendFromLedger(userId, quest, now);
+            }
         }
         return loadQuests(userId).stream()
                 .filter(q -> q.id().equals(questId))
@@ -93,23 +104,16 @@ public class GamificationService {
                     "Terima quest terlebih dahulu sebelum mengklaim hadiah.");
         }
 
-        if ("SPEND_CAP".equals(quest.getQuestType())) {
-            long limit = toLong(quest.getTargetLimit());
-            long spend = toLong(quest.getCurrentSpend());
-            if (spend > limit) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCodeEnum.VALIDATION_ERROR,
-                        "Pengeluaran sudah melebihi batas hemat quest ini.");
-            }
-        } else {
-            int targetCount = toInt(quest.getTargetCount());
-            int currentCount = toInt(quest.getCurrentCount());
-            if (currentCount < targetCount) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCodeEnum.VALIDATION_ERROR,
-                        "Progres aktivitas belum mencapai target (" + currentCount + "/" + targetCount + ").");
-            }
+        OffsetDateTime now = WibTimeUtil.nowWib();
+        if (SPEND_CAP.equals(quest.getQuestType()) && isExpired(quest, now)) {
+            // The cap is judged on the whole period, so recount it from the ledger before paying out.
+            refreshSpendFromLedger(userId, quest, quest.getExpiresAt());
+        }
+        String rejection = claimRejection(quest, now);
+        if (rejection != null) {
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCodeEnum.VALIDATION_ERROR, rejection);
         }
 
-        OffsetDateTime now = WibTimeUtil.nowWib();
         quest.setStatus("CLAIMED");
         quest.setClaimedAt(now);
 
@@ -156,8 +160,13 @@ public class GamificationService {
         if ("USED".equals(voucher.getStatus())) {
             throw new BusinessException(ErrorCodeEnum.DUPLICATE_TRANSACTION, "Voucher ini sudah pernah digunakan.");
         }
+        OffsetDateTime now = WibTimeUtil.nowWib();
+        if (voucher.getExpiresAt() != null && !now.isBefore(voucher.getExpiresAt())) {
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCodeEnum.VALIDATION_ERROR,
+                    "Voucher ini sudah kedaluwarsa.");
+        }
         voucher.setStatus("USED");
-        voucher.setUsedAt(WibTimeUtil.nowWib());
+        voucher.setUsedAt(now);
         return toVoucherDto(voucher);
     }
 
@@ -195,6 +204,11 @@ public class GamificationService {
                     String badgeTitle = q.getRewardBadgeCode() != null
                             ? badgeTitleByCode.getOrDefault(q.getRewardBadgeCode(), DEFAULT_BADGE_TITLE)
                             : DEFAULT_BADGE_TITLE;
+                    boolean claimable = ("ACTIVE".equals(q.getStatus()) || "COMPLETED".equals(q.getStatus()))
+                            && claimRejection(q, now) == null;
+                    String status = !claimable && !"CLAIMED".equals(q.getStatus()) && isExpired(q, now)
+                            ? EXPIRED
+                            : q.getStatus();
                     return new QuestItemDto(
                             q.getId(),
                             q.getCategoryCode(),
@@ -206,13 +220,57 @@ public class GamificationService {
                             badgeTitle,
                             q.getRewardVoucherTitle(),
                             toLong(q.getRewardDiscountAmount()),
-                            q.getStatus(),
+                            status,
                             q.getQuestType(),
                             q.getTargetCount(),
-                            q.getCurrentCount() != null ? q.getCurrentCount() : 0
+                            q.getCurrentCount() != null ? q.getCurrentCount() : 0,
+                            claimable
                     );
                 })
                 .toList();
+    }
+
+    /**
+     * Why an accepted quest cannot be claimed yet, or null when it can. SPEND_CAP pays out only once its period
+     * is over (otherwise "accept, then claim at Rp0" would win every time); ACTION_COUNT pays out once the
+     * target is reached, even after expiry, because progress stops counting at expiry.
+     */
+    private static String claimRejection(UserQuest quest, OffsetDateTime now) {
+        if (SPEND_CAP.equals(quest.getQuestType())) {
+            if (!isExpired(quest, now)) {
+                return "Quest hemat baru bisa diklaim setelah periodenya berakhir ("
+                        + WibTimeUtil.formatShortDate(quest.getExpiresAt()) + ").";
+            }
+            if (toLong(quest.getCurrentSpend()) > toLong(quest.getTargetLimit())) {
+                return "Pengeluaran sudah melebihi batas hemat quest ini.";
+            }
+            return null;
+        }
+        int targetCount = toInt(quest.getTargetCount());
+        int currentCount = toInt(quest.getCurrentCount());
+        return currentCount < targetCount
+                ? "Progres aktivitas belum mencapai target (" + currentCount + "/" + targetCount + ")."
+                : null;
+    }
+
+    private static boolean isExpired(UserQuest quest, OffsetDateTime now) {
+        return quest.getExpiresAt() != null && !now.isBefore(quest.getExpiresAt());
+    }
+
+    /**
+     * Counts spending since the quest was published, so accepting late (with Rp0 tracked) cannot dodge the cap.
+     * Never lowers the stored value: progress already collected by {@link QuestSyncService} stays.
+     */
+    private void refreshSpendFromLedger(String userId, UserQuest quest, OffsetDateTime until) {
+        if (quest.getCreatedAt() == null || until == null) {
+            return;
+        }
+        BigDecimal ledgerSpend = userQuestRepository.sumSpendInWindow(
+                userId, quest.getCategoryCode(), quest.getCreatedAt(), until);
+        BigDecimal stored = quest.getCurrentSpend() == null ? BigDecimal.ZERO : quest.getCurrentSpend();
+        if (ledgerSpend != null && ledgerSpend.compareTo(stored) > 0) {
+            quest.setCurrentSpend(ledgerSpend);
+        }
     }
 
     private UserQuest findQuestForUpdate(String userId, String questId) {
@@ -292,13 +350,14 @@ public class GamificationService {
 
     private VoucherItemDto toVoucherDto(UserVoucher v) {
         OffsetDateTime exp = v.getExpiresAt();
+        boolean expired = "AVAILABLE".equals(v.getStatus()) && exp != null && !WibTimeUtil.nowWib().isBefore(exp);
         return new VoucherItemDto(
                 v.getId(),
                 v.getTitle(),
                 v.getMerchantScope(),
                 toLong(v.getDiscountAmount()),
-                exp != null ? "Berlaku s.d. " + WibTimeUtil.formatShortDate(exp) : "Berlaku",
-                v.getStatus()
+                exp != null ? (expired ? "Kedaluwarsa " : "Berlaku s.d. ") + WibTimeUtil.formatShortDate(exp) : "Berlaku",
+                expired ? EXPIRED : v.getStatus()
         );
     }
 

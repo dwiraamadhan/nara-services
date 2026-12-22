@@ -11,7 +11,8 @@ import lombok.RequiredArgsConstructor;
 public enum AssistantGamificationStatusEnum {
 
     VOUCHER_AVAILABLE("AVAILABLE"),
-    QUEST_CLAIMED("CLAIMED");
+    QUEST_CLAIMED("CLAIMED"),
+    QUEST_EXPIRED("EXPIRED");
 
     private final String value;
 

@@ -230,7 +230,7 @@ USING (
            300000 AS target_limit, 185000 AS current_spend, NULL AS target_count, 0 AS current_count,
            'OFFERED' AS status, 'bdg_food' AS reward_badge_code,
            'Voucher Diskon QRIS Rp25.000' AS reward_voucher_title, 25000 AS reward_discount_amount,
-           TIMESTAMP '2026-12-31 23:59:59 +07:00' AS expires_at FROM DUAL
+           SYSTIMESTAMP + INTERVAL '7' DAY AS expires_at FROM DUAL
     UNION ALL
     SELECT 'q_shop_01', 'usr_01', 'SPEND_CAP', 'SHOPPING',
            'Batasi belanja bulan ini maksimal Rp250rb',
@@ -238,7 +238,7 @@ USING (
            250000, 120000, NULL, 0,
            'OFFERED', 'bdg_shop',
            'Voucher Cashback Belanja Rp15.000', 15000,
-           TIMESTAMP '2026-12-31 23:59:59 +07:00' FROM DUAL
+           SYSTIMESTAMP + INTERVAL '30' DAY FROM DUAL
     UNION ALL
     SELECT 'q_daily_s5', 'usr_01', 'ACTION_COUNT', 'ALL',
            'Selesaikan 3 aktivitas transaksi rutin sehat di wondr/NARA minggu ini',
@@ -246,9 +246,12 @@ USING (
            NULL, 0, 3, 3,
            'ACTIVE', 'bdg_voucher',
            'Voucher Tenant Partner BNI Rp20.000', 20000,
-           TIMESTAMP '2026-12-31 23:59:59 +07:00' FROM DUAL
+           SYSTIMESTAMP + INTERVAL '7' DAY FROM DUAL
 ) s
 ON (t.id = s.id)
+-- Demo periods are relative so the quests stay playable; re-running the seed renews unclaimed ones.
+WHEN MATCHED THEN
+    UPDATE SET t.expires_at = s.expires_at WHERE t.status <> 'CLAIMED'
 WHEN NOT MATCHED THEN
     INSERT (id, user_id, quest_type, category_code, title, description, target_limit, current_spend, target_count, current_count, status, reward_badge_code, reward_voucher_title, reward_discount_amount, expires_at)
     VALUES (s.id, s.user_id, s.quest_type, s.category_code, s.title, s.description, s.target_limit, s.current_spend, s.target_count, s.current_count, s.status, s.reward_badge_code, s.reward_voucher_title, s.reward_discount_amount, s.expires_at);
@@ -331,9 +334,11 @@ MERGE INTO USER_VOUCHERS t
 USING (
     SELECT 'vch_starter' AS id, 'usr_01' AS user_id, NULL AS source_quest_id,
            'Voucher Cashback Kopi Rp10.000' AS title, 'Merchant QRIS Kopi Pilihan' AS merchant_scope,
-           10000 AS discount_amount, 'AVAILABLE' AS status, TIMESTAMP '2026-12-31 23:59:59 +07:00' AS expires_at FROM DUAL
+           10000 AS discount_amount, 'AVAILABLE' AS status, SYSTIMESTAMP + INTERVAL '30' DAY AS expires_at FROM DUAL
 ) s
 ON (t.id = s.id)
+WHEN MATCHED THEN
+    UPDATE SET t.expires_at = s.expires_at WHERE t.status = 'AVAILABLE'
 WHEN NOT MATCHED THEN
     INSERT (id, user_id, source_quest_id, title, merchant_scope, discount_amount, status, expires_at)
     VALUES (s.id, s.user_id, s.source_quest_id, s.title, s.merchant_scope, s.discount_amount, s.status, s.expires_at);
