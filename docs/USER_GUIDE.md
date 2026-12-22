@@ -5,7 +5,7 @@
 | Aplikasi | NARA (*Sahabat Wondr*) mobile, React Native + Expo, versi `1.6.2` |
 | Backend | `nara-services` (Spring Boot), base URL `/api/v1` |
 | Pembaca | Pengguna demo, QA, penguji, dan tim produk |
-| Tanggal | 14 Desember 2026 |
+| Tanggal | 22 Desember 2026 |
 | Sumber pemetaan API | Kode FE `nara/src` (screen, hook, `services/api/endpoints.ts`) dan controller backend `nara-services/src/main/java/id/bni/nara/module/*/controller` |
 | Detail kontrak API | [TECHNICAL_SPECIFICATION.md §5 Spesifikasi API][tsd-api] dan [API_CONTRACT.md](./API_CONTRACT.md) |
 
@@ -760,7 +760,7 @@ Eksekusi pembayaran terjadi di layar PIN melalui `POST /qris/pay` ([§8.5](#85-m
 
 <img src="./images/sahabat-wondr-chat.png" alt="Chat Sahabat Wondr" width="280">
 
-*Sumber gambar: desain Figma (Hi-Fi). Gambar memakai contoh nominal besar sehingga muncul peringatan nominal tidak wajar. Di aplikasi, percakapan baru juga diawali sapaan NARA dan daftar contoh perintah.*
+*Sumber gambar: desain Figma (Hi-Fi). Gambar memakai contoh nominal besar sehingga muncul peringatan nominal tidak wajar. Di aplikasi, percakapan baru juga diawali sapaan NARA dan daftar contoh perintah. Kartu tombol menu (lihat di bawah) belum ada di desain Figma.*
 
 **Fungsi.** Asisten keuangan berbasis bahasa Indonesia santai. Di mode Live, NARA bisa:
 
@@ -768,7 +768,10 @@ Eksekusi pembayaran terjadi di layar PIN melalui `POST /qris/pay` ([§8.5](#85-m
 - menyiapkan draf **isi e-wallet** ("isi GoPay 100rb"),
 - menjawab **pertanyaan mutasi** ("bulan ini aku habis berapa buat makan?"),
 - menganalisis **pengeluaran yang membengkak** ("kenapa pengeluaran bulan ini bengkak?"),
-- menampilkan **progres quest** ("cek progres quest aku").
+- menampilkan **progres quest** ("cek progres quest aku"),
+- **mencarikan menu** yang letaknya tidak kamu tahu ("kartu kreditku di mana?", "mau lihat portofolio"). NARA membalas dengan maksimal 3 tombol **Buka …** dan tidak pindah layar sendiri. Ketik "menu" atau ketuk chip **Lihat semua menu** untuk melihat semua 13 menu yang bisa dibuka.
+
+Menu yang masih "Segera hadir" di aplikasi (TapCash, Bayar & Beli, Virtual Account, Transfer Luar Negeri, Lifestyle) dijawab jujur "belum tersedia", tanpa tombol.
 
 Di mode Mock, NARA juga bisa bayar tagihan, split bill, scan struk, dan jadwal transfer rutin. Uang hanya berpindah setelah pengguna memeriksa draf di layar Konfirmasi dan memasukkan PIN.
 
@@ -790,21 +793,29 @@ Di mode Mock, NARA juga bisa bayar tagihan, split bill, scan struk, dan jadwal t
    | Hasil mutasi | Ketuk transaksi untuk membuka Transaksi per Kategori |
    | Anomali pengeluaran | Ketuk kategori untuk membuka Transaksi per Kategori |
    | Progres quest | Ketuk **Terima Quest** atau **Klaim Reward**, atau tombol **Lihat n badge dan m voucher** untuk membuka Quest & Reward |
+   | Menu (tombol **Buka …**) | Ketuk tombol untuk membuka layar yang dicari, misalnya Kartu Kredit atau Riwayat Transaksi |
 
-3. Chip saran di bawah jawaban terakhir mengirim pertanyaan lanjutan, atau membuka Quest & Reward dan wondr Wrapped.
-4. Jika terjadi timeout atau jaringan putus, NARA menampilkan pesan dan tombol coba lagi.
-5. Ketuk ikon mulai percakapan baru untuk menghapus percakapan dan memulai sesi baru.
+3. **Kalau perintahnya belum lengkap**, cukup jawab bagian yang kurang:
+   - "tf ke moci" → NARA menanyakan nominal → balas "200rb" saja.
+   - "transfer 200rb" → NARA menanyakan penerima → balas "ke moci" atau "moci".
+   - NARA mengingat bagian yang sudah disebut selama 5 menit di percakapan yang sama.
+   - Angka tanpa satuan ("200") tidak ditebak. NARA akan meminta ditulis "200rb" atau "200.000".
+   - Gaya bahasa sehari-hari juga dikenali, misalnya "kirimin andi 50rb" (tanpa "ke"), "1jt 500rb", "50 rebu", dan "isi go pay 100rb".
+4. Chip saran di bawah jawaban terakhir mengirim pertanyaan lanjutan, atau membuka Quest & Reward dan wondr Wrapped.
+5. Jika terjadi timeout atau jaringan putus, NARA menampilkan pesan dan tombol coba lagi.
+6. Ketuk ikon mulai percakapan baru untuk menghapus percakapan dan memulai sesi baru.
 
 **Catatan.**
 - Percakapan tetap ada saat pengguna pindah ke layar Konfirmasi dan kembali, tetapi dihapus saat logout.
 - Hanya satu pesan diproses pada satu waktu.
 - Contoh perintah di awal chat memakai nama penerima dan e-wallet milik pengguna sendiri.
+- NARA memahami perintah dengan aturan bahasa dan model kecil yang berjalan di server NARA sendiri. Pesan tidak dikirim ke layanan AI cloud. Uang tetap hanya berpindah setelah pengguna memeriksa layar Konfirmasi dan memasukkan PIN.
 
 **API yang digunakan.**
 
 | Method | Endpoint | Kapan dipanggil | TSD |
 |---|---|---|---|
-| POST | `/assistant/chat` | Setiap pesan terkirim: ketik manual, contoh perintah, chip saran, memilih kandidat penerima, mengganti sumber dana, memilih e-wallet. Timeout 20 detik. | [#17][katalog] · [§5.5][kontrak] |
+| POST | `/assistant/chat` | Setiap pesan terkirim: ketik manual, contoh perintah, chip saran, memilih kandidat penerima, mengganti sumber dana, memilih e-wallet, mencari menu, dan menjawab pertanyaan nominal/penerima. Timeout 20 detik. Pengecualian: "menu" dan chip **Lihat semua menu** dijawab langsung oleh aplikasi tanpa API. | [#17][katalog] · [§5.5][kontrak] |
 | GET | `/transfers/recipients?tab=recent&q=` dan `?tab=saved&q=` | Saat chat dibuka, untuk menyusun contoh perintah | [#11][katalog] |
 | GET | `/ewallets/summary` | Saat chat dibuka, untuk menyusun contoh perintah | [#7][katalog] |
 | GET | `/assistant/recurring` | Saat chat dibuka, untuk banner jadwal rutin | [#40][katalog] |
@@ -849,7 +860,7 @@ Eksekusi transfer dan top-up dari chat terjadi di layar PIN (`POST /transfers/ex
 | POST | `/assistant/chat` | Langkah 2: transkrip dikirim sebagai pesan chat | [#17][katalog] · [§5.5][kontrak] |
 | POST | `/assistant/voice` | Cadangan: hanya jika langkah 1 mengembalikan 404 atau 501 | [#19][katalog] |
 
-> **Perhatian (mode Live).** Kedua endpoint suara sedang dinonaktifkan di backend terbaru (dikomentari dengan catatan "STT temporarily disabled" di `AssistantController`). Input suara akan gagal di mode Live. Lihat [§13](#13-ketidaksesuaian-fe-dan-backend).
+Audio diubah menjadi teks oleh layanan speech-to-text (Whisper) lalu dibuang, tidak disimpan di server. Pemahaman perintahnya tetap dilakukan NARA di server sendiri.
 
 ---
 
@@ -1010,7 +1021,7 @@ Temuan dari pencocokan kode FE (`nara/src/services/api/endpoints.ts` dan pemangg
 
 | No | Temuan | Dampak ke pengguna | Saran |
 |---|---|---|---|
-| 1 | **Endpoint suara dinonaktifkan di backend.** `POST /assistant/voice/transcribe` dan `POST /assistant/voice` dikomentari di `AssistantController` ("STT temporarily disabled"). FE masih memanggil keduanya, dan TSD §5.4 (#18, #19) serta `API_CONTRACT.md` masih mencantumkannya sebagai endpoint aktif. | Input suara selalu gagal di mode Live. Tombol suara tetap tampil di dock, kartu NARA, dan chat. | Aktifkan kembali endpoint, atau sembunyikan input suara di mode Live (misalnya flag baru di `assistantCapabilities.ts`). Perbarui TSD dan API_CONTRACT agar sesuai kode. |
+| 1 | **Sudah ditangani: endpoint suara aktif kembali.** `POST /assistant/voice/transcribe` dan `POST /assistant/voice` sudah aktif lagi di `AssistantController`, sesuai yang dipanggil FE dan tercantum di TSD §5.4 (#18, #19). | Input suara berfungsi di mode Live bila STT dikonfigurasi (`NARA_AI_STT_*`). Tanpa konfigurasi, backend menjawab 503 dan NARA meminta pengguna mengetik. | — |
 | 2 | **Pembayaran QRIS masih `STUB`.** `POST /qris/pay` selalu 503 `FEATURE_MAINTENANCE`, tetapi FE tidak menyembunyikan alur QRIS di mode Live. | Pengguna bisa memilih merchant, mengisi nominal, dan memasukkan PIN, lalu transaksi gagal di langkah terakhir. | Sembunyikan tombol QRIS dan tombol voucher QRIS di mode Live, atau tampilkan Coming Soon sebelum pengguna mengisi PIN. |
 | 3 | **Bukti Transaksi sudah dipaginasi di backend, FE belum.** `GET /transactions/history` kini menerima `page` dan `size` (default 50, maks 200) dan mengembalikan `pagination`. FE tidak mengirim parameter tersebut dan tidak memuat halaman berikutnya. TSD §5.7 masih menyebut endpoint ini belum dipaginasi. | Bila satu filter berisi lebih dari 50 transaksi, hanya 50 pertama yang tampil. | Tambahkan infinite scroll di FE yang membaca `pagination`. Perbarui TSD §5.7. |
 | 4 | **Endpoint jadwal rutin yang tidak ada di backend.** FE punya `DELETE /assistant/recurring/{id}` dan `POST /assistant/recurring/{id}/prepare`. Backend tidak punya keduanya. | Tidak terasa di mode Live, karena `GET /assistant/recurring` selalu mengembalikan list kosong sehingga banner jadwal tidak muncul. | Tandai di kontrak sebagai fitur Mock saja, atau hapus dari `realApiService` sampai backend siap. |

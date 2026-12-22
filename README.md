@@ -559,7 +559,7 @@ Query param:
 | Komponen | Fungsi |
 |---|---|
 | `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent **di luar transaksi DB**, lalu membuka transaksi pendek untuk draf dan log intent; `transcribeVoice` dan `processVoiceOneStep` (tanpa transaksi DB); `executeTopupBill` |
-| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang (`TRANSFER_AWAITING_*`) → pencari menu (`AssistantMenuShortcutEnum`) → fallback LLM. Output LLM divalidasi dulu (lihat §6.6) |
+| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang (`TRANSFER_AWAITING_*`) → pencari menu (`AssistantMenuShortcutEnum`) → model fallback (aktif: ONNX lokal; LLM cloud nonaktif). Output model divalidasi dulu (lihat §6.6) |
 | `AssistantTransferService` | Draf transfer via chat: 4 pengaman (disambiguasi, tidak ditemukan, saldo kurang, nominal ekstrem) dan revisi draf |
 | `AssistantEwalletTopupDraftService` / `AssistantEwalletTopupService` | Draf top-up e-wallet dan eksekusinya (Idempotency-Key, PIN, row lock) |
 | `AssistantAnalyticsService` | `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (deterministik via SQL) |
