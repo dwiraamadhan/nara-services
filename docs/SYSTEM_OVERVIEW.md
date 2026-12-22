@@ -406,7 +406,7 @@ Karena session dicek ke DB pada **setiap request**, logout dan revoke (oleh admi
 - Alamat email.
 - Nomor HP berformat spasi/strip, misalnya `+62 812-3456-7890` (hanya 3 digit terakhir yang disisakan).
 
-Fungsi yang sama dipakai untuk menyimpan `ASSISTANT_INTENT_LOGS.message_redacted` (maksimal 480 karakter) dan untuk menyensor pesan **sebelum dikirim ke LLM cloud** (OpenAI-compatible dan Gemini). Audio voice hanya diproses in-memory dan **tidak disimpan**.
+Fungsi yang sama dipakai untuk menyimpan `ASSISTANT_INTENT_LOGS.message_redacted` (maksimal 480 karakter) dan untuk menyensor pesan **sebelum dikirim ke LLM cloud** bila provider cloud dinyalakan (OpenAI-compatible dan Gemini; nonaktif di konfigurasi default). Audio voice hanya diproses in-memory dan **tidak disimpan**.
 
 ### 4.7 Kebijakan PIN (`PinVerificationService`)
 
@@ -867,12 +867,15 @@ flowchart TD
     CTX -->|ya| PICK["classifyReply YA/TIDAK<br/>pickCandidate / selectedOptionId"]
     CTX -->|tidak| DRAFT{"Draft aktif di sesi?<br/>(v_transfer_draft_state)"}
     DRAFT -->|ya| REV["Revisi draft: amount / recipient / rekening sumber"]
-    DRAFT -->|tidak| MENU{"Kata kunci menu app?<br/>(AssistantMenuShortcutEnum)"}
+    DRAFT -->|tidak| SLOT{"Slot transfer yang kurang?<br/>(TRANSFER_AWAITING_* < 5 menit)"}
+    SLOT -->|ya| SLOTR["lanjutkan transfer dengan<br/>penerima / nominal yang diingat"]
+    SLOT -->|tidak| MENU{"Kata kunci menu app?<br/>(AssistantMenuShortcutEnum)"}
     MENU -->|ya| NAV["NAVIGATION → tombol buka layar<br/>(maks. 3, TIER_0_GATEWAY)"]
-    MENU -->|tidak| LLM{"activeLlmProvider.extractIntent<br/>confidence >= 0.45?"}
-    LLM -->|ya| MAP["validasi output LLM (periode, kategori, nominal)<br/>mapLlmAction + isi slot, TIER_1_SLM / TIER_2_LLM"]
-    LLM -->|tidak / provider off| HELP["GENERAL_HELP"]
-    KEEP & OV & PICK & REV & MAP --> DISP{"Dispatch action"}
+    MENU -->|tidak| FB{"Model fallback: activeLlmProvider<br/>(aktif: ONNX lokal, LLM cloud nonaktif)"}
+    FB -->|"lolos gerbang p1 ≥ 0.60, margin ≥ 0.20"| MAP["validasi output model (periode, kategori, nominal)<br/>mapLlmAction + isi slot, TIER_1_SLM onnx-bert-v1"]
+    FB -->|"kelas OOS / ragu"| OOS
+    FB -->|"1 kata / model tidak termuat"| HELP["GENERAL_HELP"]
+    KEEP & OV & PICK & REV & SLOTR & MAP --> DISP{"Dispatch action"}
     DISP --> TR["TRANSFER → draft transfer"]
     DISP --> TU["TOPUP_EWALLET → draft top-up"]
     DISP --> MQ["MUTATION_QUERY → v_all_transactions"]
@@ -886,13 +889,15 @@ flowchart TD
 
 **Routing tier** (`ASSISTANT_INTENT_LOGS.routing_tier`):
 
-| Tier | Arti | Model version |
-|---|---|---|
-| `TIER_0_GATEWAY` | Guardrail dan parser rule-based (default, tanpa biaya AI) | `guardrail-pre-v1`, `tier0-regex-v1`, `tier0-context-v1` |
-| `TIER_1_SLM` | ONNX IndoBERT lokal | `onnx-bert-v1` |
-| `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat |
+| Tier | Arti | Model version | Status konfigurasi aktif |
+|---|---|---|---|
+| `TIER_0_GATEWAY` | Guardrail, edge case, parser rule-based, konteks sesi, pencari menu (tanpa biaya AI) | `guardrail-pre-v1`, `tier0-regex-v1`, `tier0-edge-v1`, `tier0-context-v1` | Aktif, dijalankan pertama |
+| `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; koreksi Tier-0 hanya di mode `enforce`) | `onnx-bert-v1` | Aktif; routing mode `shadow` |
+| `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat | **Nonaktif** (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`) |
 
-**Validasi output LLM** (`AssistantIntentResolver`): output LLM dianggap tidak tepercaya. `period` yang bukan `YYYY-MM` dibuang (dipakai bulan berjalan), `categoryCode` di luar `CategoryMetaCatalog` dibuang, dan `amount` dibuang bila pesan pengguna tidak mengandung nominal, sehingga angka karangan LLM tidak masuk draf. Balasan ke pengguna selalu dari template, bukan teks LLM.
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `shadow`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
+
+**Validasi output model fallback** (`AssistantIntentResolver`): output model (ONNX, atau LLM bila dinyalakan) dianggap tidak tepercaya. `period` yang bukan `YYYY-MM` dibuang (dipakai bulan berjalan), `categoryCode` di luar `CategoryMetaCatalog` dibuang, dan `amount` dibuang bila pesan pengguna tidak mengandung nominal, sehingga angka karangan model tidak masuk draf. Balasan ke pengguna selalu dari template, bukan teks model.
 
 ### 6.7 Transfer via Chat
 
@@ -957,7 +962,7 @@ sequenceDiagram
 2. Transkripsi audio (bahasa `id`).
 3. Jika transkrip kosong: NARA-4000 `EMPTY_TRANSCRIPT`.
 4. Transkrip diteruskan ke `chat(..., "VOICE")`.
-5. STT dan LLM dipanggil **tanpa** transaksi DB terbuka; `chat()` membuka transaksi pendek sendiri untuk draf dan log.
+5. STT dan model NLU dipanggil **tanpa** transaksi DB terbuka; `chat()` membuka transaksi pendek sendiri untuk draf dan log.
 
 Batas 10 request/menit per pengguna. Jika STT disabled atau belum dikonfigurasi, response-nya 503 NARA-5001 ("ketik perintah di chat"). Rekaman tidak terbaca atau transkrip kosong → 400 NARA-4000.
 
@@ -1449,8 +1454,8 @@ erDiagram
 | `GeminiNativeAiProvider` | `generateContent` (STT `gemini-2.5-flash`) | Alternatif NLU/STT |
 | `DisabledAiProvider` | none | NLU kosong; STT menghasilkan 503 |
 
-**`AiProviderRouter.activeLlmProvider()`**
-- `onnx-local`: ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled.
+**`AiProviderRouter.activeLlmProvider()`** (nama historis; dengan konfigurasi aktif mengembalikan ONNX, bukan LLM)
+- `onnx-local` (**aktif**): ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled. Karena `cloud-fallback-enabled=false`, model yang gagal dimuat berarti Disabled (`GENERAL_HELP`), bukan LLM cloud.
 - `openai-compatible` / `gemini`: provider tersebut (jika dikonfigurasi).
 
 **`NluRoutingPolicy`** (hanya untuk hit Tier-0; berlaku efektif hanya di mode **ENFORCE**; default **SHADOW** = log saja)
@@ -1465,7 +1470,7 @@ erDiagram
 
 | Konstanta | Nilai |
 |---|---|
-| Confidence LLM diterima | 0.45 |
+| Confidence output model fallback diterima (setelah gerbang ONNX 0.60/0.20) | 0.45 |
 | OOS trust | 0.90 |
 | Fuzzy recipient | 0.72 |
 | Threshold anomali | 20% |
@@ -1656,7 +1661,7 @@ Temuan berdasarkan kode saat ini. Berguna sebagai backlog atau catatan saat inte
 | 5 | Insights | Feedback highlight disimpan in-memory (`ConcurrentHashMap`), sehingga hilang saat restart dan tidak tersinkron antar instance |
 | 6 | Rate limit | Bucket in-memory per instance. Untuk horizontal scaling perlu backend terdistribusi |
 | 7 | Assistant | Field `intentHint` di request chat diterima tetapi belum dipakai |
-| 8 | Assistant | `docs/NLU_ASSISTANT.md` §1 belum menjelaskan bahwa LLM cloud hanya aktif sebagai provider utama atau sebagai fallback ketika ONNX tidak ter-load + `cloud-fallback-enabled=true`. Sebaliknya, STT default **selalu** lewat Whisper (Groq, OpenAI-compatible) |
+| 8 | Assistant | Sudah ditangani di docs: `NLU_ASSISTANT.md` §1 dan §6.6 di sini menjelaskan LLM cloud nonaktif (`onnx-local` + `cloud-fallback-enabled=false`), fallback aktif = ONNX. STT tetap lewat Whisper cloud (Groq) |
 | 9 | Gamification | Redeem voucher tidak mengecek `expires_at`. Status/tipe quest masih berupa string literal (belum enum) |
 | 10 | Kode | `TransactionMethodLabelEnum` terduplikasi di `insights` dan `transactions` |
 | 11 | Auth | Belum ada endpoint register, ganti PIN, dan lupa PIN. User hanya berasal dari seed |

@@ -6,7 +6,7 @@ konteks multi-turn, konfirmasi nama penerima, parser nominal, routing model, dan
 ## 1. Alur pesan
 
 ```
-pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> slot transfer yang kurang -> pencari menu -> ONNX fallback -> LLM cloud (opsional)
+pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing model] -> sesi/konteks -> slot transfer yang kurang -> pencari menu -> model fallback (ONNX lokal; LLM cloud nonaktif)
 ```
 
 1. **PromptGuardrail**: menolak pesan kosong, tanpa kata, gibberish, dan injeksi prompt. Penolakan dicatat sebagai `TIER_0_GATEWAY` (`guardrail-pre-v1`).
@@ -15,9 +15,13 @@ pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing mode
 3. **Routing model** (`NluRoutingPolicy`, bagian 5): model ONNX boleh mengoreksi Tier-0 yang lemah.
 4. **Konteks sesi** (bagian 3 dan 4): revisi draft dan konfirmasi nama.
 4. **Slot transfer yang kurang** (bagian 15a): melanjutkan transfer yang baru saja ditanyakan nominal atau penerimanya.
-4. **Pencari menu**: pesan yang masih `UNKNOWN` dicocokkan ke katalog menu app (lihat paragraf di bawah). Bila cocok, LLM tidak dipanggil.
-5. **ONNX fallback**: bila Tier-0 `UNKNOWN`, model IndoBERT INT8 mengklasifikasi (6 label, gerbang ganda confidence 0.60 dan margin 0.20, hasil kalibrasi; lihat bagian 14).
-6. **LLM cloud (opsional)**: pesan diredaksi dulu (bagian 12). Output LLM tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
+4. **Pencari menu**: pesan yang masih `UNKNOWN` dicocokkan ke katalog menu app (lihat paragraf di bawah). Bila cocok, model fallback tidak dipanggil.
+5. **Model fallback = ONNX** (`AiProviderRouter.activeLlmProvider()`, dengan konfigurasi aktif mengembalikan `OnnxLocalNluProvider`): bila pesan masih `UNKNOWN` dan lebih dari satu kata, model IndoBERT INT8 mengklasifikasi 6 label dengan gerbang ganda confidence 0.60 dan margin 0.20 (hasil kalibrasi; lihat bagian 14). Kalau model ragu atau memilih kelas OOS, jawabannya `OUT_OF_SCOPE` (tidak menebak). Pesan satu kata atau model yang tidak termuat → `GENERAL_HELP`. Dicatat `TIER_1_SLM`, `onnx-bert-v1`.
+6. **LLM cloud (nonaktif)**: hanya dipakai bila `NARA_AI_PROVIDER` diganti ke `openai-compatible`/`gemini`, atau bila ONNX gagal dimuat **dan** `NARA_AI_CLOUD_FALLBACK_ENABLED=true`. Kalau dinyalakan, pesan diredaksi dulu (bagian 12).
+
+Apa pun modelnya (ONNX atau LLM), outputnya tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
+
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `shadow`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
 
 Urutan ini diimplementasikan di `AssistantIntentResolver`; `AssistantService` hanya mengorkestrasi dan membuka transaksi DB pendek **setelah** intent selesai di-resolve (tidak ada panggilan model di dalam transaksi).
 
@@ -133,7 +137,7 @@ Selaras dengan modul transaksi (`TransactionsService`, preset `TODAY`, `LAST_7_D
 
 ## 12. Privasi log asisten
 
-`PiiRedactionLoggingFilter.redact()` dipakai sebelum pesan masuk ke log aplikasi (`NLU_ROUTING_DISAGREEMENT`), ke `ASSISTANT_INTENT_LOGS.message_redacted`, dan **sebelum dikirim ke LLM cloud** (OpenAI-compatible dan Gemini):
+`PiiRedactionLoggingFilter.redact()` dipakai sebelum pesan masuk ke log aplikasi (`NLU_ROUTING_DISAGREEMENT`), ke `ASSISTANT_INTENT_LOGS.message_redacted`, dan **sebelum dikirim ke LLM cloud** bila provider cloud dinyalakan (OpenAI-compatible dan Gemini; nonaktif di konfigurasi default):
 
 - PIN/password di teks bebas ("pin saya 123456", "Password: 654321") menjadi `******`.
 - Deret angka >= 10 digit (rekening, NIK, HP) menjadi `******` + 3 digit terakhir. Nominal biasa (`1500000`) tidak diubah.

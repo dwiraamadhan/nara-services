@@ -147,7 +147,7 @@ Dokumen ini menjadi acuan teknis tunggal untuk:
 | **Ledger** | `ACCOUNT_LEDGER_ENTRIES`, buku besar *append-only* per rekening. |
 | **On-us / INTERNAL** | Transfer antar rekening BNI. |
 | **BI-FAST** | Layanan transfer dana ritel real-time Bank Indonesia. |
-| **Tier-0 / Tier-1 / Tier-2** | Tingkat routing NLU: parser regex lokal, model IndoBERT ONNX lokal, LLM cloud. |
+| **Tier-0 / Tier-1 / Tier-2** | Tingkat routing NLU: parser regex lokal, model IndoBERT ONNX lokal, LLM cloud. Konfigurasi aktif hanya memakai Tier-0 dan Tier-1; Tier-2 nonaktif (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`). |
 | **NLU** | *Natural Language Understanding*: mengubah kalimat menjadi intent dan slot. |
 | **STT** | *Speech-to-Text*: transkripsi audio perintah suara. |
 | **OOS** | *Out-of-Scope*: kalimat di luar domain perbankan NARA; ditolak. |
@@ -214,7 +214,7 @@ flowchart LR
     ONNX["NLU Tier-1 lokal<br/>IndoBERT ONNX INT8, in-process"]
     DB[("Oracle Database 23ai<br/>skema NARA_APP")]
   end
-  LLM["LLM cloud, opsional<br/>OpenAI-compatible atau Gemini"]
+  LLM["LLM cloud, NONAKTIF di konfigurasi default<br/>OpenAI-compatible atau Gemini"]
   STT["Speech-to-Text, opsional<br/>Whisper-compatible"]
   CBS["Core banking · BI-FAST · biller<br/>belum terintegrasi"]
   C -->|"HTTPS · JSON · JWT"| BE
@@ -234,7 +234,7 @@ flowchart LR
 | Admin BNI | Manusia, via admin web | Analitik, metrik routing AI, audit keamanan, ubah status pengguna / buka kunci PIN | `ROLE_ADMIN` untuk `/api/v1/admin/**` |
 | Pengunjung anonim | Manusia | `GET /api/v1/promos?placement=prelogin`, login | Publik |
 | Oracle Database 23ai | Sistem | System of record seluruh data | Akun skema `NARA_APP` |
-| LLM cloud | Sistem eksternal | Ekstraksi intent bila provider cloud dipilih atau fallback aktif | API key |
+| LLM cloud | Sistem eksternal | Ekstraksi intent bila provider cloud dipilih atau fallback aktif. **Tidak dipakai** dengan konfigurasi aktif (`onnx-local`, fallback cloud `false`) | API key |
 | STT | Sistem eksternal | Transkripsi audio | API key |
 | Orkestrator / load balancer | Sistem | Health check `/actuator/health` | Publik (sebaiknya dibatasi jaringan) |
 
@@ -743,7 +743,7 @@ stateDiagram-v2
 |---|---|
 | `AssistantController` | `POST /chat`, `POST /voice/transcribe`, `POST /voice` (multipart), `POST /topup-bill/execute`. |
 | `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent di luar transaksi DB lalu membuka transaksi pendek untuk draf dan log; `transcribeVoice`, `processVoiceOneStep` (tanpa transaksi DB), `executeTopupBill`. |
-| `AssistantIntentResolver` | Guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang → pencari menu → fallback LLM; output LLM divalidasi (periode `YYYY-MM`, kategori dari katalog, nominal hanya bila pesan menyebut nominal). |
+| `AssistantIntentResolver` | Guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang → pencari menu → model fallback (aktif: ONNX lokal; LLM cloud nonaktif); output model divalidasi (periode `YYYY-MM`, kategori dari katalog, nominal hanya bila pesan menyebut nominal). |
 | `AssistantTransferService`, `AssistantEwalletTopupDraftService`, `AssistantEwalletTopupService`, `AssistantAnalyticsService`, `AssistantIntentLogService` | Handler per domain: draf transfer + 4 pengaman, draf dan eksekusi top-up, mutasi/anomali/quest, dan log intent teredaksi. |
 | `support/AssistantEdgeCaseHandler`, `parser/TransferFollowUpParser` | Edge case percakapan; balasan ya/tidak, pilih kandidat, revisi relatif. |
 | `validator/EwalletTopupPolicyValidator`, `validator/TransferAmountRiskEvaluator` | Provider aktif + batas min/max top-up dan fee dari `EWALLET_PROVIDERS`; peringatan nominal > 5× median transfer. |
@@ -766,10 +766,10 @@ flowchart LR
   T0 -->|"intent dikenali"| H["handler intent"]
   T0 -->|"UNKNOWN"| RT["AiProviderRouter"]
   RT --> O["Tier-1 onnx-local<br/>IndoBERT INT8"]
-  RT --> C["Tier-2 openai-compatible atau gemini"]
+  RT -.-> C["Tier-2 openai-compatible atau gemini<br/>(nonaktif di konfigurasi default)"]
   RT --> D["disabled"]
-  O -->|"p1 ≥ 0,78 dan margin ≥ 0,25"| H
-  O -->|"di bawah ambang atau error"| OOS
+  O -->|"p1 ≥ 0,60 dan margin ≥ 0,20"| H
+  O -->|"kelas OOS, di bawah ambang, atau error"| OOS
   O -.->|"model tidak ada dan fallback aktif"| C
   C -->|"output divalidasi, confidence ≥ 0,45"| H
   C -->|"di bawah ambang"| HELP["GENERAL_HELP"]
@@ -2018,7 +2018,7 @@ Temuan `R-01`..`R-26` berasal dari review 3 Desember 2026 dan diverifikasi ulang
 | R-08 | S | auth | Biometrik memuat semua kredensial; tidak menghormati lockout | **Selesai** | Lookup by hash + index V5; cek `pin_locked_until` |
 | R-09 | S | auth/admin | `detail_json` dirakit dengan string concat | **Selesai** | Serialisasi dari `Map` |
 | R-10 | S | common | Rate limiter in-memory tanpa eviction, XFF dapat dipalsukan, endpoint AI/refresh tidak dibatasi | Terbuka | 7.6 |
-| R-11 | S | assistant | Pesan mentah ke LLM cloud, audio ke STT cloud | Terbuka | 7.9, `CMP-01` |
+| R-11 | S | assistant | Audio ke STT cloud (Groq) tanpa masking; LLM cloud nonaktif di konfigurasi default dan pesan diredaksi bila dinyalakan | Terbuka (sebagian) | 7.9, `CMP-01` |
 | R-12 | S | assistant | `message_redacted` praktis berisi teks asli | Terbuka | 7.8 |
 | R-13 | S | assistant | Panggilan AI/STT di dalam `@Transactional` | Terbuka | 3.6 |
 | R-14 | S | common | Default JWT secret dan password DB di `application.yml` | Terbuka | 7.11 |
