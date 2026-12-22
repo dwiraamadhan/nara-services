@@ -1163,7 +1163,7 @@ Header `Idempotency-Key` wajib; respons berbentuk struk yang sama dengan transfe
 | `DM-01` | Satu skema aplikasi (`NARA_APP`) di Oracle 23ai, dikelola penuh oleh Flyway | `ddl-auto: validate`; tidak ada DDL dari aplikasi |
 | `DM-02` | Primary key string 36 karakter untuk entitas bisnis (ID ber-prefix atau UUID); identity `NUMBER(19)` untuk tabel append-only bervolume tinggi | `SECURITY_EVENTS`, `ACCOUNT_LEDGER_ENTRIES`, `TRANSFER_STATUS_HISTORY` memakai `GENERATED ALWAYS AS IDENTITY`. Nilai ID ber-prefix saat ini hanya memakai 8–12 heksadesimal dari UUID (`rcp_`, `vch_`, `wrp_`, `drf_`, `txf_`, `ewd_`, `ewt_`, `intent_`); **WAJIB** diganti ID 128 bit atau ULID/UUIDv7 (N-21) |
 | `DM-03` | Uang `NUMBER(18,2)`; API memakai bilangan bulat Rupiah | `CHECK` non-negatif pada saldo, biaya, poin |
-| `DM-04` | Semua waktu `TIMESTAMP WITH TIME ZONE`, default `SYSTIMESTAMP` | Interpretasi bisnis WIB |
+| `DM-04` | Semua waktu `TIMESTAMP WITH TIME ZONE`, default `SYSTIMESTAMP` | Interpretasi bisnis WIB. Query **native** yang mengembalikan kolom waktu ke projection wajib `SYS_EXTRACT_UTC(kolom)` (dibaca sebagai `LocalDateTime` UTC lalu diubah ke WIB), karena `TIMESTAMPTZ` mentah tidak bisa diproyeksikan Spring ke `OffsetDateTime` (N-22). Query JPQL tidak terdampak |
 | `DM-05` | Boolean sebagai `NUMBER(1)` dengan `CHECK IN (0,1)` | |
 | `DM-06` | Kolom JSON berupa `CLOB` dengan `CHECK (… IS JSON)` | `candidates_json`, `detail_json`, `payload_json`, `pinned_badge_ids_json` |
 | `DM-07` | Invariant bisnis dijaga database | `CHECK` status/enum, `UNIQUE` idempotensi, *filtered unique index*, trigger append-only, kolom virtual `total_amount` |
@@ -1877,7 +1877,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 
 ### 12.1 Kondisi baseline
 
-347 test (332 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
+350 test (335 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
 
 | Kelas | Jenis | Jumlah | Yang diuji |
 |---|---|---|---|
@@ -1907,9 +1907,9 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `AuthAndRbacIntegrationTest` | Integrasi | 2 | Login, rotasi refresh, logout, RBAC, Swagger; kunci PIN 3× salah, buka kunci admin, enroll biometrik |
 | `SchemaMigrationIntegrationTest` | Integrasi | 3 | 27 tabel, 48 FK, 3 view; seed sintetis; trigger append-only menolak `UPDATE`/`DELETE` |
 | `TransferAndEwalletIntegrationTest` | Integrasi | 7 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
-| `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track (klaim `SPEND_CAP` sebelum periode → 422, sesudah periode → naik level) |
+| `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi (kosong dan dengan data; tanggal dicocokkan dengan Oracle), anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track (klaim `SPEND_CAP` sebelum periode → 422, sesudah periode → naik level) |
 
-**Status eksekusi (22 Desember 2026):** `./mvnw test` hijau, 347 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
+**Status eksekusi (22 Desember 2026):** `./mvnw test` hijau, 350 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
 
 **Gap:** tidak ada pengukuran cakupan (JaCoCo); tidak ada test negatif BOLA sistematis; skenario dua eksekusi paralel dengan **draf yang sama** (`TC-01`) belum diuji eksplisit (yang ada: draf berbeda); tidak ada contract test, uji beban, atau uji keamanan otomatis; integrasi butuh database yang dinyalakan manual.
 
@@ -2066,6 +2066,7 @@ Ringkasan: **6 selesai**, **3 sebagian**, **17 terbuka**.
 | N-19 | R | assistant | Rejeksi guardrail dicatat sebagai `TIER_1_SLM` sehingga metrik routing terdistorsi | `AssistantService` | Tier tersendiri |
 | N-20 | R | assistant | `intentHint` diterima tetapi tidak dipakai | `AssistantChatRequest` | Pakai sebagai hint tervalidasi atau hapus |
 | N-21 | S | transfers/assistant/gamification/wrapped | ID entitas dibentuk dari potongan UUID: 8 heksadesimal (32 bit) untuk penerima tersimpan, voucher, dan snapshot Wrapped; 12 heksadesimal (48 bit) untuk draf, transfer, top-up, intent, dan penerima dari tab terakhir. Peluang tabrakan sekitar 50% pada ±77 ribu ID 32 bit dan sekitar 16% pada 10 juta ID 48 bit. Tabrakan PK pada transfer/top-up/voucher dilaporkan sebagai 409 `NARA-4006` (pesan "duplikat" yang menyesatkan), pada penerima tersimpan menjadi 500 | `TransfersService`, `AssistantService`, `GamificationService`, `WrappedService` | ID 128 bit penuh atau ULID/UUIDv7; bedakan pelanggaran PK dari pelanggaran constraint idempotensi sebelum memetakan ke `NARA-4006` |
+| N-22 | T | assistant/transactions | Pertanyaan mutasi di chat yang **menemukan transaksi** selalu 500 (`NARA-5000`): query native `findTop5MutationTransactions` atas `v_all_transactions` mengembalikan `oracle.sql.TIMESTAMPTZ` mentah yang tidak bisa diproyeksikan Spring ke `OffsetDateTime`. Test hanya menguji hasil kosong | `AccountLedgerEntryRepository`, `MutationTransactionProjection`, `AssistantMapper` | **Selesai (22 Des 2026)**: query memakai `SYS_EXTRACT_UTC(created_at) AS createdAtUtc` (`LocalDateTime`), mapper mengubah ke WIB; integration test mutasi dengan data, tanggal dicocokkan dengan Oracle |
 
 ### 13.3 Register risiko
 

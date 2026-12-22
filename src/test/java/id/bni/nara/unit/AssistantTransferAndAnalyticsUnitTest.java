@@ -632,7 +632,7 @@ class AssistantTransferAndAnalyticsUnitTest {
         when(projection.getLedgerEntryId()).thenReturn(ledgerEntryId);
         when(projection.getAccountId()).thenReturn(accountId);
         when(projection.getPeriodYm()).thenReturn(periodYm);
-        when(projection.getCreatedAt()).thenReturn(createdAt);
+        when(projection.getCreatedAtUtc()).thenReturn(createdAt.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
         when(projection.getEntryType()).thenReturn(entryType);
         when(projection.getCategoryCode()).thenReturn(categoryCode);
         when(projection.getMerchantName()).thenReturn(merchantName);

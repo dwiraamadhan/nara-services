@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Comparator;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
@@ -213,6 +214,25 @@ class AssistantGamificationWrappedIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.intentType").value("MUTATION_QUERY"))
                 .andExpect(jsonPath("$.data.payload.totalAmount").value(0));
+
+        // 6b. Mutation query that finds rows: the native view query must map created_at (TIMESTAMP WITH TIME ZONE).
+        MvcResult mutationRes = mockMvc.perform(post("/api/v1/assistant/chat")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sessionId":"ses_it_01","message":"mutasi bulan ini"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.intentType").value("MUTATION_QUERY"))
+                .andReturn();
+        JsonNode topTransactions = objectMapper.readTree(mutationRes.getResponse().getContentAsString())
+                .path("data").path("payload").path("topTransactions");
+        assertThat(topTransactions.size()).isPositive();
+        JsonNode newestTx = topTransactions.get(0);
+        OffsetDateTime newestCreatedAt = jdbcTemplate.queryForObject(
+                "SELECT created_at FROM v_all_transactions WHERE ledger_entry_id = ?",
+                OffsetDateTime.class, Long.parseLong(newestTx.path("id").asString().substring("tx_".length())));
+        assertThat(newestTx.path("date").asString()).isEqualTo(WibTimeUtil.toIsoWib(newestCreatedAt));
 
         // 7. Spending Anomaly >= 20%: top 3 qualifying categories by increase, matching the SQL oracle
         MvcResult anomalyRes = mockMvc.perform(post("/api/v1/assistant/chat")

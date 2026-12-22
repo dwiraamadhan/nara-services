@@ -1678,3 +1678,4 @@ Temuan berdasarkan kode saat ini. Berguna sebagai backlog atau catatan saat inte
 | 12 | Compat | Recurring, split-bill, dan QRIS masih stub (503) |
 | 13 | Deployment | Image Docker tidak membawa model ONNX. `docker-compose.yml` belum memuat service backend |
 | 14 | Dokumentasi | ERD `.drawio` usang (lihat §7.8). Acuan resmi adalah migrasi Flyway |
+| 15 | Assistant | Sudah ditangani (22 Des 2026): pertanyaan mutasi di chat yang menemukan transaksi sempat selalu 500 karena query native mengembalikan `TIMESTAMPTZ` mentah. Query native yang membaca kolom waktu kini memakai `SYS_EXTRACT_UTC` (TSD `DM-04`, N-22) |

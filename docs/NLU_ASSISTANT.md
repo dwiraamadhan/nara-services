@@ -133,6 +133,7 @@ Selaras dengan modul transaksi (`TransactionsService`, preset `TODAY`, `LAST_7_D
 | "bulan ini", "bulan lalu"/"bulan kemarin", nama bulan | sebulan penuh (perilaku lama) |
 
 - Rentang pendek dipakai juga saat intent datang dari model ONNX (intent model hanya membawa bulan).
+- Tanggal tiap transaksi dibaca dari query native lewat `SYS_EXTRACT_UTC(created_at)` lalu ditampilkan dalam WIB. Sebelum 22 Des 2026 query ini error 500 setiap kali ada transaksi yang ditemukan (TSD N-22).
 - **Total dan jumlah transaksi tidak menghitung status `FAILED`** (uangnya tidak berpindah). `PENDING` tetap dihitung. Daftar 5 transaksi terakhir tetap menampilkan semua status.
 
 ## 12. Privasi log asisten

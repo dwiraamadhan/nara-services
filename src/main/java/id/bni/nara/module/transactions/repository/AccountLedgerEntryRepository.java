@@ -164,7 +164,7 @@ public interface AccountLedgerEntryRepository extends JpaRepository<AccountLedge
             SELECT ledger_entry_id AS ledgerEntryId,
                    account_id AS accountId,
                    period_ym AS periodYm,
-                   created_at AS createdAt,
+                   SYS_EXTRACT_UTC(created_at) AS createdAtUtc,
                    entry_type AS entryType,
                    category_code AS categoryCode,
                    merchant_name AS merchantName,

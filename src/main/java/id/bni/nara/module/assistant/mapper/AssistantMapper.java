@@ -57,6 +57,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 
@@ -388,8 +389,8 @@ public class AssistantMapper {
     }
 
     public CategoryTransactionItemDto toCategoryTransactionItemDto(MutationTransactionProjection transaction) {
-        OffsetDateTime createdAt = transaction.getCreatedAt() != null
-                ? transaction.getCreatedAt()
+        OffsetDateTime createdAt = transaction.getCreatedAtUtc() != null
+                ? transaction.getCreatedAtUtc().atOffset(ZoneOffset.UTC)
                 : WibTimeUtil.nowWib();
         CategoryMetaCatalog.CategoryMeta categoryMetadata = CategoryMetaCatalog.get(transaction.getCategoryCode());
         String description = transaction.getDescription();
