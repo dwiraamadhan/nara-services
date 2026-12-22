@@ -8,6 +8,7 @@
 | Tanggal | 22 Desember 2026 |
 | Sumber pemetaan API | Kode FE `nara/src` (screen, hook, `services/api/endpoints.ts`) dan controller backend `nara-services/src/main/java/id/bni/nara/module/*/controller` |
 | Detail kontrak API | [TECHNICAL_SPECIFICATION.md §5 Spesifikasi API][tsd-api] dan [API_CONTRACT.md](./API_CONTRACT.md) |
+| Panduan terkait | Portal web Admin: [USER_GUIDE_WEB.md](./USER_GUIDE_WEB.md) |
 
 ---
 
@@ -32,7 +33,7 @@
 
 ## 1. Tentang Dokumen Ini
 
-Dokumen ini menjelaskan setiap halaman aplikasi mobile NARA: fungsi halaman, langkah penggunaan, dan daftar API backend yang dipanggil halaman tersebut. Detail request, response, dan kode error **tidak** ditulis ulang di sini. Setiap endpoint ditautkan ke nomor baris di [Katalog Endpoint TSD §5.4][katalog], dan endpoint kritis juga ke [Kontrak Endpoint Kritis §5.5][kontrak].
+Dokumen ini menjelaskan setiap halaman aplikasi mobile NARA: fungsi halaman, langkah penggunaan, dan daftar API backend yang dipanggil halaman tersebut. Panduan untuk portal web Admin ada di [USER_GUIDE_WEB.md](./USER_GUIDE_WEB.md). Detail request, response, dan kode error **tidak** ditulis ulang di sini. Setiap endpoint ditautkan ke nomor baris di [Katalog Endpoint TSD §5.4][katalog], dan endpoint kritis juga ke [Kontrak Endpoint Kritis §5.5][kontrak].
 
 **Cara membaca tabel API.** Setiap halaman punya tabel dengan kolom berikut.
 
@@ -971,7 +972,7 @@ Audio diubah menjadi teks oleh layanan speech-to-text (Whisper) lalu dibuang, ti
 
 ## 12. Matriks Endpoint per Halaman
 
-Daftar ini memuat semua endpoint yang dipanggil aplikasi mobile di mode Live. Endpoint admin (`/admin/**`) dipakai portal web admin dan tidak dipanggil dari aplikasi mobile.
+Daftar ini memuat semua endpoint yang dipanggil aplikasi mobile di mode Live. Endpoint admin (`/admin/**`) dipakai portal web admin dan tidak dipanggil dari aplikasi mobile. Pemetaannya ada di [USER_GUIDE_WEB.md §12](./USER_GUIDE_WEB.md#12-matriks-endpoint-per-halaman).
 
 | TSD | Method | Endpoint | Halaman yang memanggil |
 |---|---|---|---|

@@ -14,16 +14,11 @@ RUN ./mvnw package -DskipTests -B
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd -r nara && useradd -r -g nara nara
+RUN groupadd -r nara && useradd -r -g nara nara
 COPY --from=builder /workspace/target/*.jar app.jar
 RUN chown -R nara:nara /app
 USER nara
 
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
-  CMD curl -fsS http://localhost:8080/actuator/health || exit 1
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Xmx350m", "-Xss256k", "-XX:+UseContainerSupport", "-jar", "/app/app.jar"]
