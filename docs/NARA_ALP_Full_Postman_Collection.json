@@ -1036,7 +1036,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"providerCode\": \"GOPAY\",\n      \"providerName\": \"GoPay\",\n      \"isLinked\": true,\n      \"balance\": 250000\n    },\n    {\n      \"providerCode\": \"LINKAJA\",\n      \"providerName\": \"LinkAja!\",\n      \"isLinked\": false,\n      \"balance\": null\n    },\n    {\n      \"providerCode\": \"OVO\",\n      \"providerName\": \"OVO\",\n      \"isLinked\": true,\n      \"balance\": 75000\n    }\n  ],\n  \"timestamp\": \"2026-12-09T13:08:23.744400700Z\"\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"tb_gopay_01\",\n      \"providerCode\": \"GOPAY\",\n      \"providerName\": \"GoPay\",\n      \"isLinked\": true,\n      \"balance\": 250000,\n      \"maskedPhoneNumber\": \"0812****1111\"\n    },\n    {\n      \"id\": \"tb_linkaja_01\",\n      \"providerCode\": \"LINKAJA\",\n      \"providerName\": \"LinkAja!\",\n      \"isLinked\": false,\n      \"balance\": null,\n      \"maskedPhoneNumber\": \"0812****1111\"\n    },\n    {\n      \"id\": \"tb_ovo_01\",\n      \"providerCode\": \"OVO\",\n      \"providerName\": \"OVO\",\n      \"isLinked\": true,\n      \"balance\": 75000,\n      \"maskedPhoneNumber\": \"0812****1111\"\n    }\n  ],\n  \"timestamp\": \"2026-12-09T13:08:23.744400700Z\"\n}"
             }
           ],
           "event": [
@@ -1048,12 +1048,131 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
                   "pm.test('success = true', () => pm.expect(json.success).to.eql(true));",
-                  "pm.test('data berupa array', () => pm.expect(json.data).to.be.an('array'));"
+                  "pm.test('data berupa array', () => pm.expect(json.data).to.be.an('array'));",
+                  "pm.test('tiap e-wallet punya id dan maskedPhoneNumber', () => json.data.forEach((w) => {",
+                  "  pm.expect(w.id).to.be.a('string');",
+                  "  pm.expect(w).to.have.property('maskedPhoneNumber');",
+                  "}));"
                 ]
               }
             }
           ],
           "id": "8cbc5547-a100-4a39-b85f-851109833391"
+        },
+        {
+          "name": "Sambungkan e-wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ewallets/:providerCode/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ewallets",
+                ":providerCode",
+                "link"
+              ],
+              "variable": [
+                {
+                  "key": "providerCode",
+                  "value": "LINKAJA",
+                  "description": "Kode provider aktif di EWALLET_PROVIDERS: GOPAY | OVO | LINKAJA"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"081200001111\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Idempoten: baris yang sudah ada cukup ditandai tersambung. Bila belum ada baris untuk provider ini, backend membuat baris baru memakai `phoneNumber` (pola `^08\\d{8,11}$`) atau nomor dari e-wallet lain milik nasabah. Body boleh dikosongkan. Provider tidak dikenal/nonaktif → 404 `NARA-4005`; dua request bersamaan → 409 `NARA-4024`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('success = true', () => pm.expect(json.success).to.eql(true));",
+                  "pm.test('isLinked = true', () => pm.expect(json.data.isLinked).to.eql(true));",
+                  "pm.test('id muat di kolom VARCHAR2(36)', () => pm.expect(json.data.id.length).to.be.at.most(36));",
+                  "pm.test('nomor HP tersamar', () => pm.expect(json.data.maskedPhoneNumber).to.include('****'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Putuskan sambungan e-wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ewallets/:providerCode/unlink",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ewallets",
+                ":providerCode",
+                "unlink"
+              ],
+              "variable": [
+                {
+                  "key": "providerCode",
+                  "value": "LINKAJA",
+                  "description": "Kode provider aktif di EWALLET_PROVIDERS: GOPAY | OVO | LINKAJA"
+                }
+              ]
+            },
+            "description": "Idempoten. Saldo cache tidak dihapus, hanya tidak ditampilkan. Top-up ke e-wallet yang diputus ditolak (chat menjawab `NOT_FOUND` dengan tombol Sambungkan). Jalankan **Sambungkan e-wallet** lagi untuk mengembalikan."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('success = true', () => pm.expect(json.success).to.eql(true));",
+                  "pm.test('isLinked = false', () => pm.expect(json.data.isLinked).to.eql(false));",
+                  "pm.test('saldo disembunyikan', () => pm.expect(json.data.balance).to.eql(null));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Promo pre-login (publik)",
@@ -3786,6 +3905,71 @@
           "id": "e0038778-376c-462c-9164-5db7493915d8"
         },
         {
+          "name": "Top-up form · Inquiry (tanpa chat)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assistant/topup-bill/inquiry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assistant",
+                "topup-bill",
+                "inquiry"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ewalletAccountId\": \"{{topupOptionId}}\",\n  \"sourceAccountId\": \"{{sourceAccountId}}\",\n  \"amount\": {{topupAmount}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Draf top-up dari layar form (tanpa NLU). Aturan sama dengan chat: e-wallet harus tersambung, batas min/maks provider, biaya admin, cek saldo, `inquiryToken` sekali pakai 5 menit. Hasilnya dipakai **Execute top-up e-wallet** (alternatif dari **Chat · Top-up GoPay 50rb**). `sourceAccountId` bukan milik/tidak aktif → 403 `NARA-4004`. Rate limit 40/menit."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const env = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('success = true', () => pm.expect(json.success).to.eql(true));",
+                  "pm.test('intentType = TOPUP_BILL_INTENT', () => pm.expect(json.data.intentType).to.eql('TOPUP_BILL_INTENT'));",
+                  "pm.test('sumber dana sesuai pilihan', () => pm.expect(json.data.payload.sourceAccount.id).to.eql(pm.variables.get('sourceAccountId')));",
+                  "if (json.success && json.data.intentType === 'TOPUP_BILL_INTENT') {",
+                  "  env.set('topupIntentId', json.data.intentId);",
+                  "  env.set('topupInquiryToken', json.data.payload.inquiryToken);",
+                  "  env.set('topupOptionId', json.data.payload.option.id);",
+                  "  env.set('topupAmount', String(json.data.payload.amount));",
+                  "  console.log('Draft top-up (form) disimpan: ' + json.data.payload.inquiryToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Execute top-up e-wallet",
           "request": {
             "method": "POST",
@@ -3828,7 +4012,7 @@
                 }
               }
             },
-            "description": "Butuh **Chat · Top-up GoPay 50rb** dulu. `Idempotency-Key` dibuat otomatis. Biaya admin e-wallet Rp1.500 (`NARA_EWALLET_ADMIN_FEE`)."
+            "description": "Butuh **Chat · Top-up GoPay 50rb** atau **Top-up form · Inquiry (tanpa chat)** dulu. `Idempotency-Key` dibuat otomatis. Biaya admin e-wallet Rp1.500 (`NARA_EWALLET_ADMIN_FEE`)."
           },
           "response": [
             {
@@ -4380,7 +4564,8 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
                   "pm.test('success = true', () => pm.expect(json.success).to.eql(true));",
-                  "pm.test('profile, quests, badges, vouchers ada', () => pm.expect(json.data).to.include.keys('profile', 'quests', 'badges', 'vouchers'));"
+                  "pm.test('profile, quests, badges, vouchers ada', () => pm.expect(json.data).to.include.keys('profile', 'quests', 'badges', 'vouchers'));",
+                  "pm.test('tiap quest punya claimable (boolean)', () => json.data.quests.forEach((q) => pm.expect(q.claimable).to.be.a('boolean')));"
                 ]
               }
             }
@@ -4484,6 +4669,58 @@
           "id": "f33c92d8-e7f7-4215-a71b-ec4132870236"
         },
         {
+          "name": "Claim quest hemat sebelum periode selesai (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assistant/quests/:questId/claim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assistant",
+                "quests",
+                ":questId",
+                "claim"
+              ],
+              "variable": [
+                {
+                  "key": "questId",
+                  "value": "q_food_01",
+                  "description": "Quest SPEND_CAP yang baru diterima di **Accept quest**"
+                }
+              ]
+            },
+            "description": "Quest hemat (`SPEND_CAP`) baru bisa diklaim **setelah** `expiresAt`, dengan pengeluaran periode dihitung ulang dari `v_all_transactions` (≤ `targetLimit`). Sebelum itu → 422. Quest aktivitas (`ACTION_COUNT`) bisa diklaim begitu target tercapai."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "const json = pm.response.json();",
+                  "pm.test('ditolak karena periode belum berakhir', () => {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.message).to.include('setelah periodenya berakhir');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Claim quest",
           "request": {
             "method": "POST",
@@ -4515,7 +4752,7 @@
                 }
               ]
             },
-            "description": "Klaim kedua kali → 409 `NARA-4006` (anti double-claim)."
+            "description": "Quest aktivitas `q_daily_s5` (`ACTION_COUNT`) yang targetnya sudah tercapai. Cek field `claimable` di **Rewards wallet** sebelum klaim. Klaim kedua kali → 409 `NARA-4006` (anti double-claim)."
           },
           "response": [
             {
@@ -11225,6 +11462,64 @@
             }
           ],
           "id": "83f90dfb-7b59-4097-bf25-4f5c7a800e8b"
+        },
+        {
+          "name": "403 · Top-up form dengan rekening bukan milik",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assistant/topup-bill/inquiry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assistant",
+                "topup-bill",
+                "inquiry"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ewalletAccountId\": \"tb_gopay_01\",\n  \"sourceAccountId\": \"acc_bukan_milik\",\n  \"amount\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Form top-up tidak pernah mengganti rekening sumber diam-diam ke rekening utama: rekening asing/tidak aktif ditolak."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "const json = pm.response.json();",
+                  "pm.test('error.errorCode = NARA-4004', () => {",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.errorCode).to.eql('NARA-4004');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ],
       "id": "62d23123-ff9e-4351-92ac-3cb890c2ed99"

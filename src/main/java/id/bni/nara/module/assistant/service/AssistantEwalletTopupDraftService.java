@@ -13,6 +13,7 @@ import id.bni.nara.module.accounts.repository.EwalletProviderRepository;
 import id.bni.nara.module.assistant.mapper.AssistantMapper;
 import id.bni.nara.module.assistant.model.constants.AssistantErrorEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIdPrefixEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
@@ -86,6 +87,8 @@ public class AssistantEwalletTopupDraftService {
 
         EwalletAccount targetWallet = matchingWallets.getFirst();
         if (amount == null || amount <= 0) {
+            // Remembered for 5 minutes, so a reply of just "200rb" completes this top-up.
+            persistIntentNow.accept(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT.name(), null);
             return buildAmountClarificationResponse(intentId, targetWallet);
         }
 
@@ -288,7 +291,8 @@ public class AssistantEwalletTopupDraftService {
      * Chat aliases managed by admins (EWALLET_PROVIDERS.aliases_csv, plus code and name), so a new
      * provider or nickname works without a code change. Only an unambiguous match counts.
      */
-    private Optional<String> resolveProviderFromAliases(String message) {
+    /** Provider named by an admin-managed alias ("dompet hijau"); empty when none or several match. */
+    public Optional<String> resolveProviderFromAliases(String message) {
         if (message == null || message.isBlank()) {
             return Optional.empty();
         }

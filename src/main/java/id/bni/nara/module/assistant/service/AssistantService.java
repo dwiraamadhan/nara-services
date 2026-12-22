@@ -236,7 +236,7 @@ public class AssistantService {
                 inputChannel,
                 resolved.resolvedAction().name(),
                 outcome,
-                resolved.recipientAlias(),
+                extractedAliasFor(resolved),
                 resolved.resolvedAmount(),
                 resolved.message(),
                 resolved.modelVersion(),
@@ -244,6 +244,18 @@ public class AssistantService {
                 latencyMs,
                 payload
         );
+    }
+
+    /** Recipient for transfers; provider code for top-ups, so a follow-up "200rb" knows which e-wallet. */
+    private String extractedAliasFor(ResolvedChatIntent resolved) {
+        if (resolved.recipientAlias() != null || resolved.resolvedAction() != Tier0IndonesianParser.ParsedAction.TOPUP_EWALLET) {
+            return resolved.recipientAlias();
+        }
+        if (resolved.ewalletProvider() != null) {
+            return resolved.ewalletProvider();
+        }
+        // Same DB alias match the top-up handler used when Tier-0 found no provider name.
+        return assistantEwalletTopupDraftService.resolveProviderFromAliases(resolved.rawRequest().message()).orElse(null);
     }
 
     private String generateIntentId() {

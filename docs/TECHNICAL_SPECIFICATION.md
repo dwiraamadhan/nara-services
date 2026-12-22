@@ -118,7 +118,7 @@ Dokumen ini menjadi acuan teknis tunggal untuk:
 **Termasuk (in-scope):**
 
 - Seluruh kode di repositori `nara-services`: lapisan bersama `common/` dan 11 modul fitur di `module/` (auth, accounts, transfers, transactions, assistant, insights, gamification, wrapped, privacy, admin, compat).
-- 44 endpoint REST di bawah `/api/v1`, endpoint operasional (`/actuator/health`, `/actuator/info`), dan dokumentasi OpenAPI (`/v3/api-docs`, `/swagger-ui.html`).
+- 47 endpoint REST di bawah `/api/v1`, endpoint operasional (`/actuator/health`, `/actuator/info`), dan dokumentasi OpenAPI (`/v3/api-docs`, `/swagger-ui.html`).
 - Skema Oracle Database 23ai yang dikelola Flyway (`V1`–`V5`) dan seed demo `R__demo_seed.sql`.
 - Subsistem AI: pre-filter guardrail, parser Tier-0, NLU lokal Tier-1 (IndoBERT ONNX), provider cloud Tier-2 opsional, dan Speech-to-Text.
 - Konfigurasi runtime, container image, dan lingkungan Docker Compose untuk development.
@@ -1031,6 +1031,9 @@ Legenda akses: **P** publik, **C** pengguna terautentikasi (CUSTOMER atau ADMIN)
 | 42 | POST | `/assistant/split-bill` | C | | | `STUB` 503 |
 | 43 | POST | `/assistant/split-bill/scan-receipt` | C | | | `STUB` 503 |
 | 44 | POST | `/qris/pay` | C | | | `STUB` 503 |
+| 45 | POST | `/ewallets/{providerCode}/link` | C | | | Sambungkan e-wallet (idempoten; buat baris baru bila belum ada; 409 bila bersamaan) |
+| 46 | POST | `/ewallets/{providerCode}/unlink` | C | | | Putus sambungan e-wallet (idempoten) |
+| 47 | POST | `/assistant/topup-bill/inquiry` | C | 40 | | Draf top-up dari form, aturan sama dengan chat (token 5 menit) |
 
 Endpoint operasional di luar `/api/v1`: `GET /actuator/health` (P), `GET /actuator/info` (terautentikasi), `GET /v3/api-docs` dan `/swagger-ui.html` (P; **WAJIB** dimatikan atau dilindungi di produksi, 7.10).
 
@@ -1917,7 +1920,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | Unit | JUnit 5, AssertJ, Mockito | Service, parser, guardrail, util, mapper | Setiap commit |
 | Integrasi | `@SpringBootTest` + Testcontainers `gvenzl/oracle-free:23.26.4-slim` | Repository, SQL, migrasi, transaksi, locking, trigger | Setiap PR |
 | Slice web | `@WebMvcTest` + Spring Security Test | Validasi DTO, kode error, otorisasi per endpoint | Setiap PR |
-| Kontrak | Validasi respons terhadap OpenAPI (mis. Schemathesis/Prism) atau Newman dengan koleksi yang diperbarui | Seluruh 44 endpoint | Setiap PR |
+| Kontrak | Validasi respons terhadap OpenAPI (mis. Schemathesis/Prism) atau Newman dengan koleksi yang diperbarui | Seluruh 47 endpoint | Setiap PR |
 | End-to-end API | Newman (koleksi Postman `docs/`) | Alur utama dan skenario error | Nightly di SIT |
 | Keamanan | SAST (SonarQube/Semgrep), SCA (OWASP Dependency-Check/Snyk), pemindaian image (Trivy), DAST (OWASP ZAP), pentest manual | 7.13 | SAST/SCA tiap PR; DAST nightly; pentest pra-go-live dan tahunan |
 | Kinerja | k6 atau Gatling | `NFR-PERF`, `NFR-CAP` | Sebelum UAT dan sebelum go-live |

@@ -638,4 +638,50 @@ class AssistantServiceUnitTest {
         assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.NAVIGATION.name());
         verifyNoInteractions(assistantTransferService);
     }
+
+    @Test
+    void chat_amountReplyAfterAskingTopupAmount_continuesWithRememberedWallet() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_24")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT, "GOPAY", null)));
+        when(assistantEwalletTopupDraftService.handleTopupEwalletIntent(
+                eq("usr_01"), anyString(), any(), any(), any(), any(), any()))
+                .thenAnswer(inv -> new AssistantChatResponse(
+                        inv.getArgument(1), AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name(), "Draf siap", null));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_24", "200rb", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name());
+        verify(assistantEwalletTopupDraftService).handleTopupEwalletIntent(
+                eq("usr_01"), anyString(), any(), eq("GOPAY"), isNull(), eq(200_000L), any());
+    }
+
+    @Test
+    void chat_menuQuestionWhileWaitingForTopupAmount_isNotTakenAsATopup() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_25")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT, "GOPAY", null)));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_25", "kartu kreditku di mana", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.NAVIGATION.name());
+        verifyNoInteractions(assistantEwalletTopupDraftService);
+    }
+
+    @Test
+    void chat_topupAmountQuestionForAliasProvider_remembersTheProviderCode() {
+        when(assistantEwalletTopupDraftService.handleTopupEwalletIntent(
+                eq("usr_01"), anyString(), any(), isNull(), any(), isNull(), any()))
+                .thenAnswer(inv -> new AssistantChatResponse(
+                        inv.getArgument(1), AssistantIntentTypeEnum.CLARIFICATION.name(), "Berapa?", null));
+        when(assistantEwalletTopupDraftService.resolveProviderFromAliases("isi dompet hijau")).thenReturn(Optional.of("GOPAY"));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_26", "isi dompet hijau", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        verify(assistantIntentLogService).recordIntentLog(
+                eq("usr_01"), eq(response.intentId()), isNull(), eq("ses_26"), eq("TEXT"),
+                eq("TOPUP_EWALLET"), eq("CLARIFICATION"), eq("GOPAY"), isNull(),
+                any(), any(), any(), anyLong(), isNull());
+    }
 }

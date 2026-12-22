@@ -349,6 +349,12 @@ public class AssistantIntentResolver {
             return;
         }
         String message = context.getMessage();
+        if (pending.get().awaiting() == AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT) {
+            if (context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches()) {
+                context.applyPendingTopupSlot(pending.get().recipientAlias(), context.getResolvedAmount());
+            }
+            return;
+        }
         String namedRecipient = tier0Parser.extractRecipientQuery(message);
         if (pending.get().awaiting() == AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT) {
             boolean answersAmount = context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches();

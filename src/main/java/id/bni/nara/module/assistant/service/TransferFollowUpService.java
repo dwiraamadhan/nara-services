@@ -79,6 +79,12 @@ public class TransferFollowUpService {
                         return Optional.of(new PendingTransferSlot(
                                 AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT, row.getExtractedAlias(), null));
                     }
+                    if (AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT.name().equals(row.getOutcomeCode())
+                            && row.getExtractedAlias() != null) {
+                        // For a top-up the alias slot carries the e-wallet provider code.
+                        return Optional.of(new PendingTransferSlot(
+                                AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT, row.getExtractedAlias(), null));
+                    }
                     if (AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name().equals(row.getOutcomeCode())
                             && row.getExtractedAmount() != null) {
                         return Optional.of(new PendingTransferSlot(

@@ -8,5 +8,7 @@ public enum AssistantIntentOutcomeEnum {
     /** Recipient known, NARA asked for the amount. */
     TRANSFER_AWAITING_AMOUNT,
     /** Amount known, NARA asked for the recipient. */
-    TRANSFER_AWAITING_RECIPIENT
+    TRANSFER_AWAITING_RECIPIENT,
+    /** E-wallet known (provider code in extracted_alias), NARA asked for the top-up amount. */
+    TOPUP_AWAITING_AMOUNT
 }

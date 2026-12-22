@@ -71,6 +71,13 @@ public class ChatResolutionContext {
         this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
     }
 
+    public void applyPendingTopupSlot(String providerCode, Long amount) {
+        this.resolvedAction = ParsedAction.TOPUP_EWALLET;
+        this.ewalletProvider = providerCode;
+        this.resolvedAmount = amount;
+        this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
+    }
+
     public void applyMenuShortcut(AssistantChatResponse response) {
         this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
         this.resolvedAction = ParsedAction.NAVIGATE;

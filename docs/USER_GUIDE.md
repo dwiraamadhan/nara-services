@@ -81,6 +81,8 @@ flowchart TD
   HOME -->|"Tab Transaksi"| PORT["Portfolio Kamu"]
   HOME -->|"Tab Transaksi"| ALL["Semua Rekening"]
   PORT --> ALL
+  HOME -->|"Kartu rekening"| AINFO["Info Rekening"]
+  ALL --> AINFO
   PORT --> PEN["Dana Pensiun"]
   HOME -->|"Tab Growth"| PEN
 
@@ -94,8 +96,16 @@ flowchart TD
   SCAN --> QPAY["Pembayaran QRIS"]
   QPAY --> CONF
 
+  HOME -->|"Top-up kamu, belum tersambung"| ELINK["Sambungkan E-wallet"]
+  ELINK --> EVER["Verifikasi E-wallet"]
+  HOME -->|"Top-up kamu, tersambung"| ETOP["Top-up E-wallet"]
+  ETOP --> TCONF["Konfirmasi Top-up"]
+  TCONF --> PIN
+
   HOME -->|"Tombol NARA"| CHAT["Sahabat Wondr (Chat & Suara)"]
-  CHAT -->|"draf transfer / top-up"| CONF
+  CHAT -->|"draf transfer"| CONF
+  CHAT -->|"draf top-up"| TCONF
+  CHAT -->|"Sambungin e-wallet"| ELINK
   CONF --> PIN["Masukkan PIN"]
   PIN --> OK["Transfer Berhasil"]
 
@@ -232,11 +242,14 @@ Beranda terdiri dari header, tiga tab (**Insight**, **Transaksi**, **Growth**), 
 | Gelembung saran NARA | Membuka chat, rekam suara, atau Quest & Reward sesuai saran. Ikon X menutup saran. |
 
 **Cara menggunakan Tab Transaksi.**
-1. **Rekening transaksi kamu**: geser kartu rekening. Ketuk ikon mata untuk menampilkan saldo, atau ketuk tombol salin untuk menyalin nomor rekening. **Lihat Portfolio** membuka Portfolio Kamu, **Lihat Semua** membuka Semua Rekening.
+1. **Rekening transaksi kamu**: geser kartu rekening. Ketuk ikon mata untuk menampilkan saldo, atau ketuk tombol salin untuk menyalin nomor rekening. Ketuk kartu rekening untuk membuka [Info Rekening](#74-info-rekening). **Lihat Portfolio** membuka Portfolio Kamu, **Lihat Semua** membuka Semua Rekening.
 2. **Fitur pilihan kamu**: ketuk **Transfer** untuk membuka halaman Transfer. Fitur lain (TapCash, Bayar & Beli, E-Wallet, Virtual Account, Transfer Luar Negeri, Lifestyle, Lihat Semua) dan tautan **Atur** menampilkan Coming Soon.
 3. **Kartu NARA**: **Tanya NARA** membuka chat, ikon mikrofon membuka chat dengan input suara, tombol **Misi** membuka Quest & Reward.
 4. **Promo buat kamu**: kartu **wondr Wrapped** membuka wondr Wrapped. Promo lain menampilkan Coming Soon.
-5. **Top-up kamu**: ketuk kartu **GoPay** untuk membuka chat dengan perintah "Isi GoPay 100rb". E-wallet lain menampilkan Coming Soon.
+5. **Top-up kamu**: daftar e-wallet dari backend.
+   - E-wallet yang **sudah tersambung** menampilkan saldo. Ketuk untuk membuka [Top-up E-wallet](#88-top-up-e-wallet).
+   - E-wallet yang **belum tersambung** menampilkan tombol **Sambungin**. Ketuk untuk membuka [Sambungkan E-wallet](#87-sambungkan-e-wallet).
+   - **Tahan** kartu e-wallet yang sudah tersambung untuk memutus sambungan. Setelah konfirmasi **Putuskan**, saldonya tidak tampil lagi dan top-up perlu disambungkan ulang.
 
 **API yang digunakan.**
 
@@ -245,6 +258,7 @@ Beranda terdiri dari header, tiga tab (**Insight**, **Transaksi**, **Growth**), 
 | GET | `/accounts` | Saat tab dibuka, untuk kartu rekening | [#6][katalog] |
 | GET | `/promos?placement=dashboard` | Saat tab dibuka, untuk carousel promo | [#8][katalog] |
 | GET | `/ewallets/summary` | Saat tab dibuka, untuk bagian Top-up kamu | [#7][katalog] |
+| POST | `/ewallets/{providerCode}/unlink` | Saat **Putuskan** dikonfirmasi setelah menahan kartu e-wallet | [#46][katalog] |
 | GET | `/assistant/rewards` | Saat Beranda dibuka, untuk level dan badge di header, kartu NARA, dan saran di dock | [#21][katalog] |
 | GET | `/accounts`, `/assistant/recurring`, `/assistant/rewards` | Prefetch saat jari mulai menekan tombol NARA, agar chat terbuka lebih cepat | [#6][katalog], [#40][katalog], [#21][katalog] |
 | POST | `/auth/logout` | Saat ikon keluar diketuk | [#5][katalog] |
@@ -475,7 +489,7 @@ Beranda terdiri dari header, tiga tab (**Insight**, **Transaksi**, **Growth**), 
 1. Buka dari **Lihat Semua** di Tab Transaksi, atau dari **Lihat Detail** di Portfolio Kamu.
 2. Pilih tab **Tabungan & Giro** atau **Kartu Kredit**.
 3. Ketuk grup **Rupiah** untuk membuka atau menutup daftar rekening.
-4. Ketuk rekening, kartu kredit, atau **Buka Tabungan Baru** untuk menampilkan Coming Soon.
+4. Ketuk rekening untuk membuka [Info Rekening](#74-info-rekening). Kartu kredit dan **Buka Tabungan Baru** menampilkan Coming Soon.
 
 **Catatan.** Data kartu kredit (BNI Visa Platinum, sisa limit Rp10.000.000) adalah data tetap di aplikasi, belum dari API.
 
@@ -510,9 +524,34 @@ Beranda terdiri dari header, tiga tab (**Insight**, **Transaksi**, **Growth**), 
 
 ---
 
+### 7.4 Info Rekening
+
+*Belum ada gambar untuk halaman ini.*
+
+**Fungsi.** Detail satu rekening: kartu rekening, pintasan, dan transaksi rekening itu per bulan.
+
+**Cara membuka.** Ketuk kartu rekening di Tab Transaksi Beranda, atau ketuk rekening di Semua Rekening.
+
+**Cara menggunakan.**
+1. Lihat kartu rekening. Ketuk ikon salin untuk menyalin nomor rekening.
+2. Pintasan **Transfer** membuka halaman Transfer. **Lihat Kartu**, **E-Wallet**, **Virtual Account**, ikon di header, **Lihat e-Statement**, dan ikon filter menampilkan Coming Soon.
+3. Di **Semua transaksi**, pilih bulan (6 bulan terakhir). Daftar hanya berisi transaksi rekening ini.
+4. Ketuk transaksi untuk membuka detailnya. Tarik ke bawah untuk memuat ulang.
+
+**API yang digunakan.**
+
+| Method | Endpoint | Kapan dipanggil | TSD |
+|---|---|---|---|
+| GET | `/accounts` | Saat halaman dibuka, untuk data kartu rekening | [#6][katalog] |
+| GET | `/transactions/history?month&sourceIds` | Saat halaman dibuka dan setiap kali bulan berganti, dengan `sourceIds` = rekening ini | [#16][katalog] |
+
+---
+
 ## 8. Transfer
 
 Alur transfer manual: **Transfer → (Penerima Baru) → Detail Transfer → Konfirmasi → Masukkan PIN → Transfer Berhasil**. Draf hasil inquiry berlaku **5 menit**. Jika lewat, ulangi dari pemilihan penerima.
+
+Alur top-up e-wallet: **(Sambungkan E-wallet → Verifikasi) → Top-up E-wallet → Konfirmasi Top-up → Masukkan PIN → Transfer Berhasil**. Hanya e-wallet yang sudah tersambung yang bisa diisi. Draf top-up juga berlaku **5 menit**.
 
 ### 8.1 Transfer
 
@@ -598,7 +637,7 @@ Metode dan tujuan transaksi berasal dari respons `POST /transfers/inquiry` di ha
 
 *Sumber gambar: desain Figma (Hi-Fi). Tampilan di aplikasi hampir sama.*
 
-**Fungsi.** Ringkasan sebelum transaksi dieksekusi. Halaman ini dipakai bersama oleh transfer manual, transfer dan top-up dari chat NARA, dan pembayaran QRIS. Judulnya menyesuaikan: **Konfirmasi transfer**, **Konfirmasi pembayaran**, atau **Konfirmasi QRIS**.
+**Fungsi.** Ringkasan sebelum transaksi dieksekusi. Halaman ini dipakai bersama oleh transfer manual, transfer dari chat NARA, dan pembayaran QRIS. Top-up e-wallet memakai [Konfirmasi Top-up](#89-konfirmasi-top-up). Judulnya menyesuaikan: **Konfirmasi transfer**, **Konfirmasi pembayaran**, atau **Konfirmasi QRIS**.
 
 **Cara menggunakan.**
 1. Jika nominal tergolong besar (lebih dari 5 kali median transfer, terdeteksi oleh NARA), muncul kotak **Peringatan Nominal Besar**. Baca sebelum melanjutkan.
@@ -629,7 +668,7 @@ Metode dan tujuan transaksi berasal dari respons `POST /transfers/inquiry` di ha
 | Method | Endpoint | Kapan dipanggil | TSD |
 |---|---|---|---|
 | POST | `/transfers/execute` | Transfer manual, atau transfer dari draf chat NARA | [#15][katalog] · [§5.5][kontrak] |
-| POST | `/assistant/topup-bill/execute` | Top-up e-wallet dari draf chat NARA | [#20][katalog] · [§5.5][kontrak] |
+| POST | `/assistant/topup-bill/execute` | Top-up e-wallet, dari form Top-up E-wallet maupun draf chat NARA | [#20][katalog] · [§5.5][kontrak] |
 | POST | `/qris/pay` | Pembayaran QRIS (backend masih `STUB` 503, lihat [§13](#13-ketidaksesuaian-fe-dan-backend)) | [#44][katalog] |
 
 Setelah eksekusi berhasil, aplikasi menandai data berikut perlu dimuat ulang: rekening, rekap, transaksi per kategori, bukti transaksi, dan rewards. Untuk transfer, daftar penerima juga dimuat ulang. Untuk top-up, ringkasan e-wallet juga dimuat ulang. Panggilan ulang terjadi saat halaman terkait dibuka lagi.
@@ -656,6 +695,73 @@ Setelah eksekusi berhasil, aplikasi menandai data berikut perlu dimuat ulang: re
 | Method | Endpoint | Kapan dipanggil | TSD |
 |---|---|---|---|
 | POST | `/transfers/recipients` | Saat **Simpan** di panel Simpan penerima | [#12][katalog] |
+
+---
+
+### 8.7 Sambungkan E-wallet
+
+*Belum ada gambar untuk halaman ini.*
+
+**Fungsi.** Menyambungkan e-wallet ke wondr agar saldonya tampil di Beranda dan bisa diisi dari rekening BNI. Terdiri dari dua layar: **Sambungkan {e-wallet}** lalu halaman verifikasi e-wallet.
+
+**Cara membuka.** Tombol **Sambungin** di Top-up kamu (Beranda), atau tombol **Sambungin {e-wallet}** di chat NARA saat top-up ke e-wallet yang belum tersambung.
+
+**Cara menggunakan.**
+1. Layar **Sambungkan {e-wallet}** menampilkan nomor HP yang terdaftar di akun wondr dan tiga hal yang terjadi setelah tersambung (saldo tampil, top-up selalu minta PIN, sambungan bisa diputus kapan saja).
+2. Jika akun belum punya nomor HP, isi nomor yang terdaftar di e-wallet tersebut (diawali 08, 10–13 angka).
+3. Ketuk **Lanjut ke {e-wallet}**. Halaman verifikasi menampilkan izin yang diminta wondr (melihat saldo, mengisi saldo dari rekening BNI). wondr tidak pernah melihat PIN e-wallet.
+4. Ketuk **Izinkan**. Jika berhasil, muncul toast "{e-wallet} berhasil tersambung." dan aplikasi kembali ke layar asal. Ikon X membatalkan.
+
+**Catatan.**
+- Halaman verifikasi adalah **simulasi**: belum ada OTP atau sambungan ke server e-wallet sungguhan.
+- Menyambungkan e-wallet yang sudah tersambung tidak mengubah apa pun (idempoten).
+- Jika tombol **Izinkan** terkirim dua kali bersamaan, permintaan kedua mendapat pesan "E-wallet ini baru saja disambungkan. Muat ulang halaman, ya."
+
+**API yang digunakan.**
+
+| Method | Endpoint | Kapan dipanggil | TSD |
+|---|---|---|---|
+| GET | `/ewallets/summary` | Saat layar dibuka, untuk nama e-wallet dan nomor HP tersamar | [#7][katalog] |
+| POST | `/ewallets/{providerCode}/link` | Saat **Izinkan** diketuk. Body `phoneNumber` hanya dikirim bila nomor diisi manual | [#45][katalog] |
+
+---
+
+### 8.8 Top-up E-wallet
+
+*Belum ada gambar untuk halaman ini.*
+
+**Fungsi.** Form isi saldo e-wallet yang sudah tersambung, tanpa lewat chat. Aturannya sama dengan top-up dari chat: batas minimal dan maksimal per e-wallet, biaya admin, cek saldo, dan draf sekali pakai.
+
+**Cara membuka.** Ketuk e-wallet yang sudah tersambung di Top-up kamu (Beranda). Jika e-wallet ternyata belum tersambung, layar menampilkan tombol **Sambungin {e-wallet}**.
+
+**Cara menggunakan.**
+1. Isi **Nominal** dengan numpad, atau ketuk salah satu pilihan nominal (Rp20.000 sampai Rp500.000).
+2. Di **Sumber dana**, ketuk ikon mata untuk melihat saldo, atau ketuk kartu rekening untuk memilih rekening lain.
+3. Ketuk **Lanjut**. Jika berhasil, aplikasi membuka Konfirmasi Top-up.
+4. Jika gagal, pesan tampil di layar, misalnya "Minimal top-up Rp10.000.", saldo tidak cukup, atau e-wallet sudah tidak tersambung.
+
+**API yang digunakan.**
+
+| Method | Endpoint | Kapan dipanggil | TSD |
+|---|---|---|---|
+| GET | `/accounts` | Saat layar dibuka, untuk sumber dana | [#6][katalog] |
+| GET | `/ewallets/summary` | Saat layar dibuka, untuk mencari e-wallet yang tersambung | [#7][katalog] |
+| POST | `/assistant/topup-bill/inquiry` | Saat **Lanjut** diketuk. Mengirim `ewalletAccountId`, `sourceAccountId`, `amount`. Rekening yang bukan milik pengguna atau tidak aktif ditolak (403), tidak diganti diam-diam ke rekening utama | [#47][katalog] |
+
+---
+
+### 8.9 Konfirmasi Top-up
+
+*Belum ada gambar untuk halaman ini.*
+
+**Fungsi.** Ringkasan top-up sebelum PIN. Dipakai oleh form Top-up E-wallet dan draf top-up dari chat NARA.
+
+**Cara menggunakan.**
+1. Periksa **Penerima** (e-wallet dan nomornya) dan **Sumber dana**.
+2. Periksa **Detail top-up**: nominal dan biaya transaksi, lalu **Total**.
+3. Ketuk **Top-up Sekarang** untuk membuka Masukkan PIN. Setelah PIN benar, aplikasi membuka halaman berhasil.
+
+**API yang digunakan.** Tidak ada. Aplikasi membuat `Idempotency-Key` di halaman ini untuk dipakai di langkah PIN (`POST /assistant/topup-bill/execute`, lihat [§8.5](#85-masukkan-pin)).
 
 ---
 
@@ -790,7 +896,8 @@ Di mode Mock, NARA juga bisa bayar tagihan, split bill, scan struk, dan jadwal t
    | Pilih penerima (nama mirip atau lebih dari satu) | Ketuk **Pilih** pada kandidat yang benar |
    | Penerima tidak ditemukan | Ketuk **Tambah penerima baru** untuk membuka Transfer ke Penerima Baru |
    | Saldo tidak cukup | Pilih rekening di **Pakai rekening lain**. NARA memproses ulang perintah terakhir. |
-   | Draf isi e-wallet / pilih e-wallet | Pilih akun e-wallet, lalu ketuk **Lanjut ke konfirmasi** dan masukkan PIN |
+   | Draf isi e-wallet / pilih e-wallet | Pilih akun e-wallet, lalu ketuk **Lanjut ke konfirmasi** untuk membuka Konfirmasi Top-up, lalu PIN |
+   | E-wallet belum tersambung | Ketuk **Sambungin {e-wallet}** untuk membuka Sambungkan E-wallet |
    | Hasil mutasi | Ketuk transaksi untuk membuka Transaksi per Kategori |
    | Anomali pengeluaran | Ketuk kategori untuk membuka Transaksi per Kategori |
    | Progres quest | Ketuk **Terima Quest** atau **Klaim Reward**, atau tombol **Lihat n badge dan m voucher** untuk membuka Quest & Reward |
@@ -987,8 +1094,8 @@ Daftar ini memuat semua endpoint yang dipanggil aplikasi mobile di mode Live. En
 | [#3][katalog] | POST | `/auth/biometric/enroll` | Login (setelah login PIN) |
 | [#4][katalog] | POST | `/auth/refresh` | Semua halaman (otomatis) |
 | [#5][katalog] | POST | `/auth/logout` | Beranda (ikon keluar), logout idle |
-| [#6][katalog] | GET | `/accounts` | Beranda (Transaksi, Insight), Rekap Keuanganmu, Portfolio, Semua Rekening, Detail Transfer, Pembayaran QRIS, prefetch chat |
-| [#7][katalog] | GET | `/ewallets/summary` | Beranda (Transaksi, Insight), Rekap Keuanganmu, Portfolio, Semua Rekening, Detail Transfer, Pembayaran QRIS, Chat |
+| [#6][katalog] | GET | `/accounts` | Beranda (Transaksi, Insight), Rekap Keuanganmu, Portfolio, Semua Rekening, Info Rekening, Detail Transfer, Top-up E-wallet, Pembayaran QRIS, prefetch chat |
+| [#7][katalog] | GET | `/ewallets/summary` | Beranda (Transaksi, Insight), Rekap Keuanganmu, Portfolio, Semua Rekening, Detail Transfer, Sambungkan E-wallet, Top-up E-wallet, Pembayaran QRIS, Chat |
 | [#8][katalog] | GET | `/promos` | Pre-Login (`prelogin`); halaman yang memakai data rekening (`dashboard`) |
 | [#9][katalog] | GET | `/growth/overview` | Beranda (Growth), Portfolio, Dana Pensiun |
 | [#10][katalog] | GET | `/transfers/banks` | Transfer ke Penerima Baru |
@@ -996,7 +1103,7 @@ Daftar ini memuat semua endpoint yang dipanggil aplikasi mobile di mode Live. En
 | [#12][katalog] | POST | `/transfers/recipients` | Transfer (tab Terakhir), Transfer Berhasil |
 | [#14][katalog] | POST | `/transfers/inquiry` | Transfer, Transfer ke Penerima Baru |
 | [#15][katalog] | POST | `/transfers/execute` | Masukkan PIN |
-| [#16][katalog] | GET | `/transactions/history` | Bukti Transaksi, Filter Transaksi |
+| [#16][katalog] | GET | `/transactions/history` | Bukti Transaksi, Filter Transaksi, Info Rekening |
 | [#17][katalog] | POST | `/assistant/chat` | Chat, Input Suara |
 | [#18][katalog] | POST | `/assistant/voice/transcribe` | Input Suara |
 | [#19][katalog] | POST | `/assistant/voice` | Input Suara (cadangan) |
@@ -1017,6 +1124,9 @@ Daftar ini memuat semua endpoint yang dipanggil aplikasi mobile di mode Live. En
 | [#35][katalog] | POST | `/assistant/privacy/clear-memory` | AI Privacy Vault |
 | [#40][katalog] | GET | `/assistant/recurring` | Beranda (Notifikasi), Chat, prefetch chat |
 | [#44][katalog] | POST | `/qris/pay` | Masukkan PIN (pembayaran QRIS) |
+| [#45][katalog] | POST | `/ewallets/{providerCode}/link` | Sambungkan E-wallet (halaman verifikasi) |
+| [#46][katalog] | POST | `/ewallets/{providerCode}/unlink` | Beranda (tahan kartu e-wallet) |
+| [#47][katalog] | POST | `/assistant/topup-bill/inquiry` | Top-up E-wallet |
 
 **Endpoint backend yang tidak dipanggil aplikasi mobile:** `DELETE /transfers/recipients/{recipientId}` ([#13][katalog]), `POST /assistant/vouchers/{voucherId}/redeem` ([#24][katalog]), endpoint `compat` mode Mock ([#41][katalog]–[#43][katalog]), dan semua endpoint `/admin/**`.
 
@@ -1050,6 +1160,8 @@ Semua 30 gambar di folder `docs/images/` sudah terisi, dari dua sumber:
 **Cara render gambar Figma.** Frame dibaca langsung dari file `.fig` lalu digambar ulang dengan HTML/SVG memakai font Plus Jakarta Sans. Hasilnya sudah dicocokkan dengan render resmi Figma untuk 16 frame dan hampir identik. Perbedaan kecil yang mungkin muncul ada pada lebar teks atau pemenggalan baris, karena teks digambar oleh browser.
 
 **Desain Figma dan aplikasi yang sudah jadi.** Di banyak halaman, tata letak atau isi desain Figma berbeda dari aplikasi, misalnya Login PIN, Tab Insight, Dana Pensiun, Detail Transfer, dan QRIS. Langkah penggunaan di dokumen ini tetap mengikuti aplikasi, dan perbedaannya ditulis di bawah setiap gambar.
+
+**Halaman tanpa gambar.** Info Rekening (§7.4), Sambungkan E-wallet (§8.7), Top-up E-wallet (§8.8), dan Konfirmasi Top-up (§8.9) belum punya frame di Figma maupun screenshot. Bila ditambahkan, simpan di `docs/images/` dan ganti baris "Belum ada gambar" di bagian masing-masing.
 
 **Mengganti gambar.** Untuk mengganti gambar mana pun, timpa file di `docs/images/` dengan **nama file yang sama**, lalu sesuaikan keterangan sumber di bawah gambarnya. Kolom "Cara menuju halaman" di bawah bisa dipakai sebagai panduan.
 

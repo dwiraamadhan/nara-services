@@ -15,6 +15,7 @@ import id.bni.nara.module.accounts.repository.EwalletProviderRepository;
 import id.bni.nara.module.assistant.mapper.AssistantMapper;
 import id.bni.nara.module.assistant.model.constants.AssistantErrorDetailKeyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantErrorEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
 import id.bni.nara.module.assistant.model.constants.EwalletDraftStateEnum;
@@ -413,7 +414,8 @@ class AssistantEwalletTopupServiceUnitTest {
         assertThat(askAmount.intentType()).isEqualTo(AssistantIntentTypeEnum.CLARIFICATION.name());
         assertThat(askAmount.replyText())
                 .isEqualTo(AssistantReplyMessageEnum.TOPUP_ASK_AMOUNT_CLARIFICATION.format("GoPay", "081200001111"));
-        verifyNoInteractions(noopPersist);
+        // Remembered so a bare "200rb" reply completes this top-up.
+        verify(noopPersist).accept(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT.name(), null);
     }
 
     @Test
