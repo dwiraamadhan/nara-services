@@ -9,7 +9,6 @@
 |---|---|
 | [API_CONTRACT.md](./API_CONTRACT.md) | Kontrak request/response per endpoint |
 | [openapi.yaml](./openapi.yaml) | Spesifikasi OpenAPI 3.0.3 |
-| [API_TESTING_CURL.md](./API_TESTING_CURL.md) | Contoh testing via cURL |
 | [NLU_ASSISTANT.md](./NLU_ASSISTANT.md) | Detail NLU asisten (typo, konteks, routing model, evaluasi) |
 | [TECHNICAL_SPECIFICATION.md](./TECHNICAL_SPECIFICATION.md) | Spesifikasi teknis lengkap |
 | [DATABASE_DOCKER.md](./DATABASE_DOCKER.md) | Setup Oracle lokal via Docker |
@@ -559,7 +558,7 @@ Query param:
 | Komponen | Fungsi |
 |---|---|
 | `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent **di luar transaksi DB**, lalu membuka transaksi pendek untuk draf dan log intent; `transcribeVoice` dan `processVoiceOneStep` (tanpa transaksi DB); `executeTopupBill` |
-| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang (`TRANSFER_AWAITING_*`) → pencari menu (`AssistantMenuShortcutEnum`) → model fallback (aktif: ONNX lokal; LLM cloud nonaktif). Output model divalidasi dulu (lihat §6.6) |
+| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot yang kurang (`TRANSFER_AWAITING_*`, `TOPUP_AWAITING_AMOUNT`) → pencari menu (`AssistantMenuShortcutEnum`) → model fallback (aktif: ONNX lokal; LLM cloud nonaktif). Output model divalidasi dulu (lihat §6.6) |
 | `AssistantTransferService` | Draf transfer via chat: 4 pengaman (disambiguasi, tidak ditemukan, saldo kurang, nominal ekstrem) dan revisi draf |
 | `AssistantEwalletTopupDraftService` / `AssistantEwalletTopupService` | Draf top-up e-wallet dan eksekusinya (Idempotency-Key, PIN, row lock) |
 | `AssistantAnalyticsService` | `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (deterministik via SQL) |
@@ -874,8 +873,8 @@ flowchart TD
     CTX -->|ya| PICK["classifyReply YA/TIDAK<br/>pickCandidate / selectedOptionId"]
     CTX -->|tidak| DRAFT{"Draft aktif di sesi?<br/>(v_transfer_draft_state)"}
     DRAFT -->|ya| REV["Revisi draft: amount / recipient / rekening sumber"]
-    DRAFT -->|tidak| SLOT{"Slot transfer yang kurang?<br/>(TRANSFER_AWAITING_* < 5 menit)"}
-    SLOT -->|ya| SLOTR["lanjutkan transfer dengan<br/>penerima / nominal yang diingat"]
+    DRAFT -->|tidak| SLOT{"Slot yang kurang?<br/>(TRANSFER_AWAITING_* / TOPUP_AWAITING_AMOUNT < 5 menit)"}
+    SLOT -->|ya| SLOTR["lanjutkan transfer / top-up dengan<br/>penerima, e-wallet, atau nominal yang diingat"]
     SLOT -->|tidak| MENU{"Kata kunci menu app?<br/>(AssistantMenuShortcutEnum)"}
     MENU -->|ya| NAV["NAVIGATION → tombol buka layar<br/>(maks. 3, TIER_0_GATEWAY)"]
     MENU -->|tidak| FB{"Model fallback: activeLlmProvider<br/>(aktif: ONNX lokal, LLM cloud nonaktif)"}
@@ -1616,7 +1615,7 @@ nara-services/
 |---|---|
 | Bank | 009 BNI (home), 022 CIMB NIAGA, 014 BCA, 008 MANDIRI, 002 BRI |
 | Metode transfer | INTERNAL (fee 0, maks 500 jt), BI_FAST (2.500, maks 250 jt), REALTIME_ONLINE (6.500, maks 100 jt) |
-| E-wallet provider | GOPAY, OVO, DANA, SHOPEEPAY, LINKAJA (admin fee 1.000, top-up 10rb–10 jt) |
+| E-wallet provider | GOPAY, OVO, LINKAJA (biaya top-up dari `NARA_EWALLET_ADMIN_FEE`, default 1.500, kecuali `admin_fee` provider diisi admin; top-up 10rb–10 jt) |
 
 **Data `usr_01`**
 
@@ -1631,8 +1630,14 @@ nara-services/
 ### 9.5 Testing
 
 ```bash
-./mvnw clean test     # butuh Oracle lokal (docker compose) — TIDAK memakai Testcontainers
+# Unit test saja (tanpa Oracle, aman dijalankan kapan pun)
+./mvnw -Dtest='!*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test
+
+# Semua test, termasuk integration (butuh Oracle lokal lewat docker compose; tidak memakai Testcontainers)
+./mvnw clean test
 ```
+
+> **Perhatian:** integration test memakai database yang sama dengan backend lokal dan demo. Test ini mengembalikan saldo `acc_01` ke 12.500.000 dan meninggalkan transfer serta top-up uji di riwayat. Jangan jalankan suite penuh di database yang sedang dipakai demo; pakai perintah unit di atas. Pola `-Dtest='!id.bni.nara.integration.*'` **tidak** mengecualikan integration test.
 
 **Integration test** (`src/test/java/id/bni/nara/integration/`; `@SpringBootTest`, Oracle asli, reset data via JdbcTemplate)
 
@@ -1654,7 +1659,6 @@ Total 318 test (304 unit, 14 integrasi), hijau per 21 Desember 2026 dengan Oracl
 
 > `OnnxTemperatureTest`, `NluRoutingPolicyTest`, dan `RoutingReplayTest` otomatis **skip** (`assumeTrue`) jika model ONNX belum di-fetch. `RoutingReplayTest` juga skip jika split dataset belum dibuat (`uv run prepare_dataset.py`).
 
-Testing manual: [Postman collection](./NARA_ALP_Full_Postman_Collection.json) + [environment lokal](./NARA_ALP_Local.postman_environment.json), atau [API_TESTING_CURL.md](./API_TESTING_CURL.md).
 
 ---
 

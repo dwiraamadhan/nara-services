@@ -218,7 +218,8 @@ Hasil pada model `nlu-model-v3` (125 kalimat validasi, 178 holdout):
 **Slot yang kurang diingat 5 menit** (tanpa tabel baru):
 - Penerima ada, nominal kosong: "Nominal transfer ke moci berapa ya?". Dicatat `outcome_code = TRANSFER_AWAITING_AMOUNT` dengan `extracted_alias`. Balasan berikutnya "200rb" (atau "200rb ke budi" untuk ganti penerima) melanjutkan transfer ke moci. Balasan "200" mendapat pertanyaan satuan lagi.
 - Nominal ada, penerima kosong: "Mau transfer Rp200.000 ke siapa?". Dicatat `TRANSFER_AWAITING_RECIPIENT` dengan `extracted_amount`. Balasan pendek berupa nama (1-4 kata huruf, boleh diawali "ke") melanjutkan dengan nominal tadi. Jawaban ya/tidak dan pertanyaan menu tidak dianggap nama.
-- Keduanya tetap lewat draf, Konfirmasi, dan PIN. Tidak ada uang yang bergerak dari langkah ini.
+- E-wallet ada, nominal kosong: "Mau isi GoPay (0812...) berapa rupiah?". Dicatat `TOPUP_AWAITING_AMOUNT` dengan kode provider di `extracted_alias` (dari parser, atau dari alias `EWALLET_PROVIDERS` bila parser tidak mengenalinya). Balasan nominal berikutnya ("200rb") langsung jadi draf top-up untuk e-wallet itu. Pesan yang bukan nominal tidak dianggap top-up.
+- Semuanya tetap lewat draf, Konfirmasi, dan PIN. Tidak ada uang yang bergerak dari langkah ini.
 
 **Guardrail** sekarang meloloskan pesan yang isinya hanya nominal ("250000", "Rp 200.000", "200") supaya bisa menjawab pertanyaan nominal. Simbol saja, angka berulang ("11111"), dan angka berformat bukan nominal ("123-456") tetap ditolak.
 

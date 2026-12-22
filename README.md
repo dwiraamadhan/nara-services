@@ -7,14 +7,38 @@
 
 | Dokumen | Isi |
 |---|---|
-| [API_CONTRACT.md](./API_CONTRACT.md) | Kontrak request/response per endpoint |
-| [openapi.yaml](./openapi.yaml) | Spesifikasi OpenAPI 3.0.3 |
-| [API_TESTING_CURL.md](./API_TESTING_CURL.md) | Contoh testing via cURL |
-| [NLU_ASSISTANT.md](./NLU_ASSISTANT.md) | Detail NLU asisten (typo, konteks, routing model, evaluasi) |
-| [TECHNICAL_SPECIFICATION.md](./TECHNICAL_SPECIFICATION.md) | Spesifikasi teknis lengkap |
-| [DATABASE_DOCKER.md](./DATABASE_DOCKER.md) | Setup Oracle lokal via Docker |
-| [NARA_ALP_Full_Postman_Collection.json](./NARA_ALP_Full_Postman_Collection.json) | Postman collection |
-| [../nlp-training/README.md](../nlp-training/README.md) | Pipeline training & rilis model NLU |
+| [API_CONTRACT.md](./docs/API_CONTRACT.md) | Kontrak request/response per endpoint |
+| [openapi.yaml](./docs/openapi.yaml) | Spesifikasi OpenAPI 3.0.3 |
+| [NLU_ASSISTANT.md](./docs/NLU_ASSISTANT.md) | Detail NLU asisten (typo, konteks, routing model, evaluasi) |
+| [TECHNICAL_SPECIFICATION.md](./docs/TECHNICAL_SPECIFICATION.md) | Spesifikasi teknis lengkap |
+| [DATABASE_DOCKER.md](./docs/DATABASE_DOCKER.md) | Setup Oracle lokal via Docker |
+| [NARA_ALP_Full_Postman_Collection.json](./docs/NARA_ALP_Full_Postman_Collection.json) | Postman collection |
+| [../nlp-training/README.md](./nlp-training/README.md) | Pipeline training & rilis model NLU |
+
+---
+
+## Quick Start (setelah clone)
+
+Prasyarat: **Docker** (untuk Oracle 23ai) dan **JDK 25**. Maven tidak perlu dipasang karena sudah ada `./mvnw`.
+
+```bash
+git clone https://github.com/dwiraamadhan/nara-services.git
+cd nara-services
+cp .env.example .env      # isi ORACLE_SYS_PASSWORD, ORACLE_PASSWORD, NARA_JWT_SECRET (min. 32 karakter)
+docker compose up -d      # Oracle 23ai; tunggu `docker compose ps` = healthy (pertama kali 1–3 menit)
+./mvnw spring-boot:run    # profile dev: Flyway membuat skema + data demo
+```
+
+| Setelah jalan | Alamat / nilai |
+|---|---|
+| API | `http://localhost:8080/api/v1` |
+| Swagger UI | `http://localhost:8080/swagger-ui.html` |
+| Akun demo | `nara.demo@example.com` / PIN `123456` |
+
+- **Model NLU ONNX** tidak ikut di Git (`models/**/*.onnx` di-ignore). Tanpa model, chat tetap jalan lewat parser Tier-0. Cara menyiapkan model ada di [nlp-training/README.md](./nlp-training/README.md).
+- **Aplikasi mobile:** di `nara/.env` isi `EXPO_PUBLIC_USE_MOCK_API=false` dan `EXPO_PUBLIC_API_BASE_URL=auto`. HP dan laptop harus satu jaringan. Detail di README repo mobile.
+- **Test:** `./mvnw -Dtest='!*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test` (unit saja). Suite penuh mengubah data demo, lihat [§9.5](#95-testing).
+- **Reset data demo:** `docker compose down -v && docker compose up -d`, lalu jalankan backend lagi. Login biometrik di HP perlu didaftarkan ulang setelahnya.
 
 ---
 
@@ -430,7 +454,7 @@ Ditulis oleh `SecurityEventService` (JdbcTemplate, `REQUIRES_NEW`). Kolom `detai
 
 ## 5. Modul & Fungsinya
 
-> Semua path di bawah ini berprefix `/api/v1`. Detail payload: [API_CONTRACT.md](./API_CONTRACT.md).
+> Semua path di bawah ini berprefix `/api/v1`. Detail payload: [API_CONTRACT.md](./docs/API_CONTRACT.md).
 
 ### 5.1 `auth`: Autentikasi & Session
 
@@ -559,7 +583,7 @@ Query param:
 | Komponen | Fungsi |
 |---|---|
 | `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent **di luar transaksi DB**, lalu membuka transaksi pendek untuk draf dan log intent; `transcribeVoice` dan `processVoiceOneStep` (tanpa transaksi DB); `executeTopupBill` |
-| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang (`TRANSFER_AWAITING_*`) → pencari menu (`AssistantMenuShortcutEnum`) → model fallback (aktif: ONNX lokal; LLM cloud nonaktif). Output model divalidasi dulu (lihat §6.6) |
+| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot yang kurang (`TRANSFER_AWAITING_*`, `TOPUP_AWAITING_AMOUNT`) → pencari menu (`AssistantMenuShortcutEnum`) → model fallback (aktif: ONNX lokal; LLM cloud nonaktif). Output model divalidasi dulu (lihat §6.6) |
 | `AssistantTransferService` | Draf transfer via chat: 4 pengaman (disambiguasi, tidak ditemukan, saldo kurang, nominal ekstrem) dan revisi draf |
 | `AssistantEwalletTopupDraftService` / `AssistantEwalletTopupService` | Draf top-up e-wallet dan eksekusinya (Idempotency-Key, PIN, row lock) |
 | `AssistantAnalyticsService` | `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (deterministik via SQL) |
@@ -874,8 +898,8 @@ flowchart TD
     CTX -->|ya| PICK["classifyReply YA/TIDAK<br/>pickCandidate / selectedOptionId"]
     CTX -->|tidak| DRAFT{"Draft aktif di sesi?<br/>(v_transfer_draft_state)"}
     DRAFT -->|ya| REV["Revisi draft: amount / recipient / rekening sumber"]
-    DRAFT -->|tidak| SLOT{"Slot transfer yang kurang?<br/>(TRANSFER_AWAITING_* < 5 menit)"}
-    SLOT -->|ya| SLOTR["lanjutkan transfer dengan<br/>penerima / nominal yang diingat"]
+    DRAFT -->|tidak| SLOT{"Slot yang kurang?<br/>(TRANSFER_AWAITING_* / TOPUP_AWAITING_AMOUNT < 5 menit)"}
+    SLOT -->|ya| SLOTR["lanjutkan transfer / top-up dengan<br/>penerima, e-wallet, atau nominal yang diingat"]
     SLOT -->|tidak| MENU{"Kata kunci menu app?<br/>(AssistantMenuShortcutEnum)"}
     MENU -->|ya| NAV["NAVIGATION → tombol buka layar<br/>(maks. 3, TIER_0_GATEWAY)"]
     MENU -->|tidak| FB{"Model fallback: activeLlmProvider<br/>(aktif: ONNX lokal, LLM cloud nonaktif)"}
@@ -1504,7 +1528,7 @@ flowchart LR
 - File `.onnx` (~120 MB) di-gitignore; sisa file model ikut di-commit.
 - Unduh model setelah clone: `scripts/fetch-model.sh` (macOS/Linux) atau, di Windows tanpa Git Bash, `powershell -ExecutionPolicy Bypass -File scripts\fetch-model.ps1`. Keduanya memverifikasi sha256 dan memakai `gh` bila sudah login (wajib untuk repo private).
 - Evaluasi memakai `nlp-training/eval/holdout.jsonl` (196 kalimat).
-- Detail lengkap: [NLU_ASSISTANT.md](./NLU_ASSISTANT.md) dan [nlp-training/README.md](../nlp-training/README.md).
+- Detail lengkap: [NLU_ASSISTANT.md](./docs/NLU_ASSISTANT.md) dan [nlp-training/README.md](./nlp-training/README.md).
 
 ---
 
@@ -1616,7 +1640,7 @@ nara-services/
 |---|---|
 | Bank | 009 BNI (home), 022 CIMB NIAGA, 014 BCA, 008 MANDIRI, 002 BRI |
 | Metode transfer | INTERNAL (fee 0, maks 500 jt), BI_FAST (2.500, maks 250 jt), REALTIME_ONLINE (6.500, maks 100 jt) |
-| E-wallet provider | GOPAY, OVO, DANA, SHOPEEPAY, LINKAJA (admin fee 1.000, top-up 10rb–10 jt) |
+| E-wallet provider | GOPAY, OVO, LINKAJA (biaya top-up dari `NARA_EWALLET_ADMIN_FEE`, default 1.500, kecuali `admin_fee` provider diisi admin; top-up 10rb–10 jt) |
 
 **Data `usr_01`**
 
@@ -1631,8 +1655,14 @@ nara-services/
 ### 9.5 Testing
 
 ```bash
-./mvnw clean test     # butuh Oracle lokal (docker compose) — TIDAK memakai Testcontainers
+# Unit test saja (tanpa Oracle, aman dijalankan kapan pun)
+./mvnw -Dtest='!*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test
+
+# Semua test, termasuk integration (butuh Oracle lokal lewat docker compose; tidak memakai Testcontainers)
+./mvnw clean test
 ```
+
+> **Perhatian:** integration test memakai database yang sama dengan backend lokal dan demo. Test ini mengembalikan saldo `acc_01` ke 12.500.000 dan meninggalkan transfer serta top-up uji di riwayat. Jangan jalankan suite penuh di database yang sedang dipakai demo; pakai perintah unit di atas. Pola `-Dtest='!id.bni.nara.integration.*'` **tidak** mengecualikan integration test.
 
 **Integration test** (`src/test/java/id/bni/nara/integration/`; `@SpringBootTest`, Oracle asli, reset data via JdbcTemplate)
 
@@ -1654,7 +1684,6 @@ Total 318 test (304 unit, 14 integrasi), hijau per 21 Desember 2026 dengan Oracl
 
 > `OnnxTemperatureTest`, `NluRoutingPolicyTest`, dan `RoutingReplayTest` otomatis **skip** (`assumeTrue`) jika model ONNX belum di-fetch. `RoutingReplayTest` juga skip jika split dataset belum dibuat (`uv run prepare_dataset.py`).
 
-Testing manual: [Postman collection](./NARA_ALP_Full_Postman_Collection.json) + [environment lokal](./NARA_ALP_Local.postman_environment.json), atau [API_TESTING_CURL.md](./API_TESTING_CURL.md).
 
 ---
 
@@ -1666,7 +1695,7 @@ Temuan berdasarkan kode saat ini. Berguna sebagai backlog atau catatan saat inte
 |---|---|---|
 | 1 | Transfer | Transfer (termasuk INTERNAL ke sesama nasabah NARA) **hanya mendebit pengirim**. Tidak ada leg kredit ke rekening penerima |
 | 2 | Transfer | Status langsung ditulis `SUCCESS` (simulasi switching). Jalur `FAILED` belum dipakai engine |
-| 3 | View | `v_all_transactions` hanya berisi baris `SUCCESS`, sehingga PENDING/FAILED tidak pernah muncul di insights/wrapped/assistant. Ini berbeda dengan [NLU_ASSISTANT.md](./NLU_ASSISTANT.md) §11, dan filter `status <> 'FAILED'` di `handleMutationQuery` jadi tidak berpengaruh. Riwayat transaksi (`/transactions/history`) tetap menampilkan semua status karena membaca ledger langsung |
+| 3 | View | `v_all_transactions` hanya berisi baris `SUCCESS`, sehingga PENDING/FAILED tidak pernah muncul di insights/wrapped/assistant. Ini berbeda dengan [NLU_ASSISTANT.md](./docs/NLU_ASSISTANT.md) §11, dan filter `status <> 'FAILED'` di `handleMutationQuery` jadi tidak berpengaruh. Riwayat transaksi (`/transactions/history`) tetap menampilkan semua status karena membaca ledger langsung |
 | 4 | Fee top-up | Sudah ditangani: flow top-up memakai `EWALLET_PROVIDERS.admin_fee` bila > 0, fallback `NARA_EWALLET_ADMIN_FEE` (default 1.500); draf memakai fee yang tersimpan saat draf dibuat |
 | 5 | Insights | Feedback highlight disimpan in-memory (`ConcurrentHashMap`), sehingga hilang saat restart dan tidak tersinkron antar instance |
 | 6 | Rate limit | Bucket in-memory per instance. Untuk horizontal scaling perlu backend terdistribusi |

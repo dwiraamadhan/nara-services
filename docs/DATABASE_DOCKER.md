@@ -1,7 +1,7 @@
 # Menjalankan Database Lokal (Docker Compose)
 
 Database: **Oracle Database 23ai Free** (`gvenzl/oracle-free:23.26.4-slim`), PDB `FREEPDB1`, user aplikasi `NARA_APP`.
-Skema dibuat oleh **Flyway** saat backend start (`V1`–`V3`, plus seed demo di profile `dev`), jadi tidak ada init script SQL di container.
+Skema dibuat oleh **Flyway** saat backend start (`V1`–`V6`, plus seed demo `R__demo_seed.sql` di profile `dev`), jadi tidak ada init script SQL di container.
 
 ## 1. Setup pertama kali
 
@@ -21,6 +21,10 @@ Pastikan `.env` ada di `.gitignore`. Hanya `.env.example` yang di-commit.
 ```
 
 Spring Boot membaca `.env` otomatis (`spring.config.import: optional:file:.env[.properties]`) saat dijalankan dari root repo, baik lewat `./mvnw` maupun IDE. Format `KEY=VALUE` tanpa tanda kutip. File yang tidak ada diabaikan, dan variabel environment asli tetap menang (server/Docker). Tidak perlu lagi mengekspor `.env` ke shell.
+
+Akun demo dari seed: email `nara.demo@example.com`, PIN `123456`. Swagger UI: `http://localhost:8080/swagger-ui.html`.
+
+Setelah database direset, semua sesi login dan pendaftaran biometrik ikut hilang. Di HP, login sekali dengan PIN lalu aktifkan biometrik lagi (error `BIOMETRIC_DEVICE_NOT_ENROLLED` sebelum itu wajar).
 
 ## 3. Koneksi manual (DBeaver / SQL Developer / IntelliJ)
 
@@ -44,7 +48,7 @@ docker compose exec oracle-db sqlplus NARA_APP/"<password>"@FREEPDB1
 |---|---|
 | Stop (data tetap) | `docker compose stop` |
 | Lihat log | `docker compose logs -f oracle-db` |
-| Reset total (hapus semua data, skema dibuat ulang oleh Flyway) | `docker compose down -v` |
+| Reset total (hapus semua data, skema dibuat ulang oleh Flyway) | `docker compose down -v`, lalu `docker compose up -d` dan jalankan backend lagi |
 | Upgrade versi image | ubah `ORACLE_IMAGE_TAG` di `.env`, lalu `docker compose pull && docker compose up -d` |
 
 ## Catatan best practice yang diterapkan
