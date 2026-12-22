@@ -97,6 +97,19 @@ uv run export_known_words.py              # segarkan known-words.txt bila vocab 
 - Syarat tanpa regresi: akurasi validasi >= 99%, OOS FPR 0, typo probes 19/19, unseen probes 19/19, dan holdout tidak lebih buruk dari model sebelumnya.
 - Tes tanpa model akan di-skip otomatis (`Assumptions`).
 
+### 7a. Menguji model secara langsung
+
+1. **Lewat chat.** Kirim kalimat ke `POST /api/v1/assistant/chat` (app, Postman, atau curl), lalu lihat siapa yang memutuskan:
+
+   ```sql
+   SELECT routing_tier, nlu_model_version, detected_action, outcome_code, message_redacted
+   FROM ASSISTANT_INTENT_LOGS ORDER BY created_at DESC FETCH FIRST 20 ROWS ONLY;
+   ```
+
+   `TIER_1_SLM` / `onnx-bert-v1` berarti model yang memutuskan; `TIER_0_GATEWAY` / `tier0-regex-v1` berarti parser. Pakai kalimat santai tanpa kata kunci regex ("transfer", "mutasi", "isi gopay"), karena kata kunci membuat Tier-0 menang lebih dulu. Contoh yang diputuskan model (22 Des 2026): "kemarin aku abis duit buat apa aja" → `MUTATION_QUERY`, "saldo dompet digital ku tipis nih" → `TOPUP_EWALLET`, "pinjem dulu seratus" → `TRANSFER`, "resep nasi goreng enak gimana" → `OUT_OF_SCOPE`.
+2. **Unit test model saja** (tanpa server dan Oracle): `./mvnw -Dtest=OnnxLocalNluProviderTest test`. Test memuat `model.quant.onnx` sungguhan; tambahkan `provider.extractIntent("...")` untuk mencoba kalimat lain.
+3. **Penilaian saat Tier-0 menang.** Cari `NLU_ROUTING_DISAGREEMENT` di log backend (mode `shadow`). Untuk melihat model benar-benar mengoreksi Tier-0, jalankan dengan `NARA_AI_ONNX_ROUTING_MODE=enforce` lalu kembalikan ke `shadow`. Ringkasan per tier: `GET /api/v1/admin/ai/routing-metrics`.
+
 ## 8. Distribusi model
 
 `model.quant.onnx` (~125 MB) tidak masuk git (batas GitHub 100 MB). Tim mengunduhnya dengan `scripts/fetch-model.sh` dari GitHub Release; integritas dicek dengan `models/nara-intent-onnx/model.sha256`. Setelah melatih ulang: unggah ke Release baru, perbarui tag di skrip dan `model.sha256`.
