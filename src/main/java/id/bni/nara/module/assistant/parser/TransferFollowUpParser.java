@@ -66,7 +66,7 @@ public class TransferFollowUpParser {
             "iya", "ya", "yang", "itu", "aja", "deh", "dong", "si", "ke",
             "kak", "pak", "bu", "mas", "mbak", "maksud", "maksudnya", "aku"
     );
-    private static final Pattern AMOUNT_TOKEN = Pattern.compile("(?:rp)?\\d+(?:[.,]\\d+)*(?:rb|ribu|k|jt|juta)?");
+    private static final Pattern AMOUNT_TOKEN = Pattern.compile("(?:rp)?\\d+(?:[.,]\\d+)*(?:rb|rbu|ribu|rebu|k|jt|jeti|juta)?");
     private static final Set<String> REVISION_WORDS = Set.of(
             "jadi", "jadinya", "aja", "saja", "deh", "dong", "ya", "yah", "eh", "sih", "nih", "yaudah", "udah", "ok", "oke",
             "ganti", "ubah", "diganti", "diubah", "nominal", "nominalnya", "transfer", "transfernya", "kirim", "kirimnya",

@@ -12,13 +12,13 @@ public enum AssistantReplyMessageEnum {
 
     OUT_OF_SCOPE(
             "Maaf, pertanyaan tersebut berada di luar layanan perbankan NARA. "
-                    + "Saya bisa membantu transfer, isi e-wallet, cek mutasi, deteksi pengeluaran boros, atau progres Quest harianmu."),
+                    + "Saya bisa membantu transfer, isi e-wallet, cek mutasi, deteksi pengeluaran boros, progres Quest harianmu, atau carikan menu di aplikasi."),
     SPLIT_BILL_PROTOTYPE(
             "Split Bill hadir sebagai fitur prototype tambahan; untuk MVP NARA saat ini fokus pada Transfer, Top-Up E-Wallet, Mutasi, Anomali, & Quest."),
     RECURRING_CONCEPT(
             "Penjadwalan rutin otomatis masih dalam tahap konsep; kamu bisa langsung kirim transfer sekarang lewat chat atau suara dengan aman (wajib Konfirmasi + PIN)."),
     GENERAL_HELP_DEFAULT(
-            "Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, deteksi lonjakan >= 20%, atau cek Quest harianmu!"),
+            "Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, deteksi lonjakan >= 20%, cek Quest harianmu, atau carikan menu (mis. \"Kartu kreditku di mana?\")!"),
     SUGGESTION_REJECTED_CLARIFICATION(
             "Oke, bukan itu. Siapa nama penerimanya? Sebutkan nama dan nominalnya ya, misalnya \"Transfer ke Rina 200rb\"."),
     SUGGESTION_MULTIPLE_DISAMBIGUATION(
@@ -40,7 +40,7 @@ public enum AssistantReplyMessageEnum {
     MULTI_AMOUNT_CLARIFICATION(
             "Ada lebih dari satu nominal di pesanmu. Biar tidak salah kirim, aku proses satu per satu ya. Kirim perintah pertama dulu, misalnya \"Transfer ke Andi 50rb\"."),
     GREETING_WELCOME(
-            "Halo! Aku NARA. Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, atau cek Quest harianmu."),
+            "Halo! Aku NARA. Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, cek Quest harianmu, atau carikan menu yang kamu cari."),
     ACKNOWLEDGEMENT_PENDING_DRAFT(
             "Siap! Draf transfer ke %s masih menunggu. Kalau sudah sesuai, tekan Konfirmasi lalu masukkan PIN ya."),
     ACKNOWLEDGEMENT_IDLE(
@@ -66,6 +66,11 @@ public enum AssistantReplyMessageEnum {
             "Draf transfer ke %s sudah diperbarui. Cek detailnya dulu sebelum lanjut ke konfirmasi & PIN ya."),
     TRANSFER_DRAFT_UPDATED_WITH_CHANGES(
             "Oke, %s. Draf transfer ke %s sudah diperbarui — cek lagi sebelum lanjut ke konfirmasi & PIN ya."),
+    TRANSFER_ASK_AMOUNT_FOR_RECIPIENT(
+            "Nominal transfer ke %s berapa ya? Contoh: \"200rb\" atau \"200.000\"."),
+    TRANSFER_AMOUNT_NEEDS_UNIT(
+            "Biar tidak salah kirim, \"%s\" itu maksudnya berapa? Tulis nominal ke %s pakai satuan ya, misalnya \"%srb\" atau \"%s.000\"."),
+    TRANSFER_ASK_RECIPIENT_FOR_AMOUNT("Mau transfer %s ke siapa? Sebutkan nama penerimanya ya."),
     TRANSFER_ASK_AMOUNT_CLARIFICATION("Nominal transfernya berapa ya?"),
     TRANSFER_INSUFFICIENT_BALANCE("Saldo rekening %s (%s) tidak cukup untuk transfer %s."),
     TRANSFER_EXTREME_AMOUNT_WARNING(
@@ -83,6 +88,10 @@ public enum AssistantReplyMessageEnum {
     ANALYTICS_BASELINE_LABEL("Rata-rata 4 periode sebelumnya"),
     ANALYTICS_FALLBACK_TRANSACTION_TITLE("Transaksi"),
     ANALYTICS_FALLBACK_MERCHANT_SUBTITLE("-"),
+    MENU_SHORTCUT_FOUND("Ini menu yang kamu cari. Tekan tombolnya untuk langsung membuka."),
+    MENU_SHORTCUT_UNAVAILABLE("Fitur %s belum tersedia di aplikasi ini."),
+    MENU_SHORTCUT_UNAVAILABLE_HINT(
+            "Untuk sekarang aku bisa bantu transfer, isi e-wallet, cek mutasi, atau carikan menu lain seperti Riwayat Transaksi dan Kartu Kredit."),
     ANALYTICS_PERIOD_LAST_SUFFIX("terakhir"),
     ANALYTICS_PERIOD_IN_LAST(" dalam %s"),
     ANALYTICS_PERIOD_ON(" pada %s"),

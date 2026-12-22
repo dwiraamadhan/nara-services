@@ -53,7 +53,7 @@ public class ChatResolutionContext {
     }
 
     public void applyGuardrailRejection() {
-        this.routingTier = AssistantRoutingTierEnum.TIER_1_SLM.name();
+        this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
         this.modelVersion = AssistantModelVersionEnum.GUARDRAIL_PRE.getVersion();
         this.outOfScopeDetected = true;
     }
@@ -62,6 +62,19 @@ public class ChatResolutionContext {
         this.modelVersion = AssistantModelVersionEnum.TIER0_EDGE.getVersion();
         this.resolvedAction = edge.action();
         this.confirmationResponse = edge.response();
+    }
+
+    public void applyPendingTransferSlot(String alias, Long amount) {
+        this.resolvedAction = ParsedAction.TRANSFER;
+        this.recipientAlias = alias;
+        this.resolvedAmount = amount;
+        this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
+    }
+
+    public void applyMenuShortcut(AssistantChatResponse response) {
+        this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
+        this.resolvedAction = ParsedAction.NAVIGATE;
+        this.confirmationResponse = response;
     }
 
     public void applyTier0(Tier0Result tier0) {
@@ -194,6 +207,13 @@ public class ChatResolutionContext {
                 && !confirmationHandled
                 && (resolvedAction == ParsedAction.UNKNOWN || resolvedAction == ParsedAction.TRANSFER)
                 && !isFullTransferCommand();
+    }
+
+    public boolean canAttemptMenuShortcut() {
+        return !outOfScopeDetected
+                && !confirmationHandled
+                && resolvedAction == ParsedAction.UNKNOWN
+                && followUpDraft == null;
     }
 
     public boolean canAttemptLlmFallback() {

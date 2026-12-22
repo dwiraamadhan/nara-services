@@ -2,6 +2,7 @@ package id.bni.nara.module.assistant.service;
 
 import id.bni.nara.common.config.PiiRedactionLoggingFilter;
 import id.bni.nara.common.util.CategoryMetaCatalog;
+import id.bni.nara.common.util.IndonesianNumberParser;
 import id.bni.nara.common.util.WibTimeUtil;
 import id.bni.nara.module.assistant.ai.AiProviderRouter;
 import id.bni.nara.module.assistant.ai.ExtractedNluIntent;
@@ -10,8 +11,10 @@ import id.bni.nara.module.assistant.ai.NluRoutingMode;
 import id.bni.nara.module.assistant.ai.NluRoutingPolicy;
 import id.bni.nara.module.assistant.ai.OnnxLocalNluProvider;
 import id.bni.nara.module.assistant.ai.PromptGuardrail;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantLlmActionEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantMenuShortcutEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
 import id.bni.nara.module.assistant.model.constants.ConfirmationReplyEnum;
@@ -20,11 +23,13 @@ import id.bni.nara.module.assistant.model.dto.internal.AssistantEdgeReply;
 import id.bni.nara.module.assistant.model.dto.internal.ChatResolutionContext;
 import id.bni.nara.module.assistant.model.dto.internal.FollowUpSlots;
 import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
+import id.bni.nara.module.assistant.model.dto.internal.PendingTransferSlot;
 import id.bni.nara.module.assistant.model.dto.internal.RelativeAmount;
 import id.bni.nara.module.assistant.model.dto.internal.ResolvedChatIntent;
 import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
+import id.bni.nara.module.assistant.model.dto.response.AssistantNavigationPayload;
 import id.bni.nara.module.assistant.parser.RecipientSlotResolver;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.ParsedAction;
@@ -37,7 +42,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Resolves incoming assistant messages through the ordered NLU and conversational follow-up
@@ -47,6 +57,13 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AssistantIntentResolver {
+
+    /** Reply that is only a number, e.g. "200" or "Rp 200": the transfer service then asks for a unit. */
+    private static final Pattern BARE_NUMBER_REPLY =
+            Pattern.compile("(?i)\\s*(?:rp\\.?\\s*)?\\d{1,3}\\s*(?:aja|saja|ya)?\\s*");
+    /** Reply that looks like a recipient name: 1-4 words of letters, optionally after "ke". */
+    private static final Pattern NAME_REPLY =
+            Pattern.compile("(?i)\\s*(?:(?:ke|buat|untuk)\\s+)?\\p{L}+(?:\\s+\\p{L}+){0,3}\\s*");
 
     private final Tier0IndonesianParser tier0Parser;
     private final RecipientSlotResolver recipientSlotResolver;
@@ -73,6 +90,8 @@ public class AssistantIntentResolver {
         applyTier0AndOnnxRouting(context);
         resolvePendingSuggestionConfirmation(context);
         resolveActiveDraftFollowUp(context);
+        resolvePendingTransferSlot(context);
+        resolveMenuShortcut(context);
         resolveLlmFallback(context);
         return context.toResolvedIntent();
     }
@@ -315,6 +334,80 @@ public class AssistantIntentResolver {
                 .isPresent();
     }
 
+    /**
+     * Completes a transfer NARA just asked about: after "Nominal transfer ke moci berapa?" a reply of
+     * "200rb" (or a bare "200", which gets the unit question again) continues with moci; after
+     * "Mau transfer Rp200.000 ke siapa?" a short name reply continues with that amount.
+     */
+    private void resolvePendingTransferSlot(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        Optional<PendingTransferSlot> pending =
+                transferFollowUpService.findPendingTransferSlot(context.getUserId(), context.getRawRequest().sessionId());
+        if (pending.isEmpty()) {
+            return;
+        }
+        String message = context.getMessage();
+        String namedRecipient = tier0Parser.extractRecipientQuery(message);
+        if (pending.get().awaiting() == AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT) {
+            boolean answersAmount = context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches();
+            if (answersAmount) {
+                context.applyPendingTransferSlot(
+                        namedRecipient != null ? namedRecipient : pending.get().recipientAlias(),
+                        context.getResolvedAmount());
+            }
+            return;
+        }
+        boolean answersRecipient = context.getResolvedAmount() == null
+                && NAME_REPLY.matcher(message).matches()
+                && transferFollowUpParser.classifyReply(message) == ConfirmationReplyEnum.NONE
+                && AssistantMenuShortcutEnum.match(message).isEmpty();
+        if (answersRecipient) {
+            String recipient = namedRecipient != null ? namedRecipient : message.replaceFirst("(?i)^(?:ke|buat|untuk)\\s+", "");
+            context.applyPendingTransferSlot(recipient.trim(), pending.get().amount());
+        }
+    }
+
+    /** "Where is X?": point to an existing screen deterministically instead of asking the LLM. */
+    private void resolveMenuShortcut(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        List<AssistantMenuShortcutEnum> matches = AssistantMenuShortcutEnum.match(context.getMessage());
+        if (matches.isEmpty()) {
+            return;
+        }
+        List<AssistantNavigationPayload.Shortcut> buttons = matches.stream()
+                .filter(AssistantMenuShortcutEnum::isAvailable)
+                .limit(3)
+                .map(menu -> new AssistantNavigationPayload.Shortcut(menu.name(), menu.getLabel()))
+                .toList();
+        List<String> unavailable = matches.stream()
+                .filter(menu -> !menu.isAvailable())
+                .map(AssistantMenuShortcutEnum::getLabel)
+                .toList();
+
+        StringBuilder reply = new StringBuilder();
+        if (!buttons.isEmpty()) {
+            reply.append(AssistantReplyMessageEnum.MENU_SHORTCUT_FOUND.getTemplate());
+        }
+        if (!unavailable.isEmpty()) {
+            if (!reply.isEmpty()) {
+                reply.append(' ');
+            }
+            reply.append(AssistantReplyMessageEnum.MENU_SHORTCUT_UNAVAILABLE.format(String.join(", ", unavailable)));
+            if (buttons.isEmpty()) {
+                reply.append(' ').append(AssistantReplyMessageEnum.MENU_SHORTCUT_UNAVAILABLE_HINT.getTemplate());
+            }
+        }
+        AssistantNavigationPayload payload = buttons.isEmpty()
+                ? null
+                : new AssistantNavigationPayload(AssistantIntentTypeEnum.NAVIGATION.name(), buttons);
+        context.applyMenuShortcut(AssistantChatResponse.of(
+                null, AssistantIntentTypeEnum.NAVIGATION, reply.toString(), payload));
+    }
+
     private void resolveLlmFallback(ChatResolutionContext context) {
         if (!context.canAttemptLlmFallback()) {
             return;
@@ -358,9 +451,35 @@ public class AssistantIntentResolver {
     private Optional<ExtractedNluIntent> getOrFetchLlmIntent(ChatResolutionContext context) {
         if (!context.hasCachedLlmIntent()) {
             LlmNluProvider activeProvider = aiProviderRouter.activeLlmProvider();
-            context.cacheLlmResult(activeProvider.providerId(), activeProvider.extractIntent(context.getMessage()));
+            context.cacheLlmResult(activeProvider.providerId(), activeProvider.extractIntent(context.getMessage())
+                    .map(intent -> sanitizeLlmIntent(intent, context.getMessage())));
         }
         return context.getCachedLlmIntent();
+    }
+
+    /**
+     * LLM output is untrusted: drop a period that is not YYYY-MM, a category outside the catalog, and an
+     * amount when the message itself contains no amount phrase (a hallucinated number must never reach a draft).
+     */
+    private ExtractedNluIntent sanitizeLlmIntent(ExtractedNluIntent intent, String message) {
+        String period = isValidPeriod(intent.period()) ? intent.period() : null;
+        String categoryCode = CategoryMetaCatalog.isKnown(intent.categoryCode())
+                ? intent.categoryCode().toUpperCase(Locale.ROOT) : null;
+        Long amount = IndonesianNumberParser.findAmountSpans(message).isEmpty() ? null : intent.amount();
+        return new ExtractedNluIntent(intent.action(), intent.recipientAlias(), amount, intent.ewalletProvider(),
+                intent.ewalletHint(), categoryCode, period, intent.keywordFilter(), intent.confidence());
+    }
+
+    private static boolean isValidPeriod(String period) {
+        if (period == null) {
+            return false;
+        }
+        try {
+            YearMonth.parse(period);
+            return true;
+        } catch (DateTimeParseException ex) {
+            return false;
+        }
     }
 
     private String resolveTransferAliasIfMissing(

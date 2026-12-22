@@ -147,7 +147,7 @@ Dokumen ini menjadi acuan teknis tunggal untuk:
 | **Ledger** | `ACCOUNT_LEDGER_ENTRIES`, buku besar *append-only* per rekening. |
 | **On-us / INTERNAL** | Transfer antar rekening BNI. |
 | **BI-FAST** | Layanan transfer dana ritel real-time Bank Indonesia. |
-| **Tier-0 / Tier-1 / Tier-2** | Tingkat routing NLU: parser regex lokal, model IndoBERT ONNX lokal, LLM cloud. |
+| **Tier-0 / Tier-1 / Tier-2** | Tingkat routing NLU: parser regex lokal, model IndoBERT ONNX lokal, LLM cloud. Konfigurasi aktif hanya memakai Tier-0 dan Tier-1; Tier-2 nonaktif (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`). |
 | **NLU** | *Natural Language Understanding*: mengubah kalimat menjadi intent dan slot. |
 | **STT** | *Speech-to-Text*: transkripsi audio perintah suara. |
 | **OOS** | *Out-of-Scope*: kalimat di luar domain perbankan NARA; ditolak. |
@@ -214,7 +214,7 @@ flowchart LR
     ONNX["NLU Tier-1 lokal<br/>IndoBERT ONNX INT8, in-process"]
     DB[("Oracle Database 23ai<br/>skema NARA_APP")]
   end
-  LLM["LLM cloud, opsional<br/>OpenAI-compatible atau Gemini"]
+  LLM["LLM cloud, NONAKTIF di konfigurasi default<br/>OpenAI-compatible atau Gemini"]
   STT["Speech-to-Text, opsional<br/>Whisper-compatible"]
   CBS["Core banking · BI-FAST · biller<br/>belum terintegrasi"]
   C -->|"HTTPS · JSON · JWT"| BE
@@ -234,7 +234,7 @@ flowchart LR
 | Admin BNI | Manusia, via admin web | Analitik, metrik routing AI, audit keamanan, ubah status pengguna / buka kunci PIN | `ROLE_ADMIN` untuk `/api/v1/admin/**` |
 | Pengunjung anonim | Manusia | `GET /api/v1/promos?placement=prelogin`, login | Publik |
 | Oracle Database 23ai | Sistem | System of record seluruh data | Akun skema `NARA_APP` |
-| LLM cloud | Sistem eksternal | Ekstraksi intent bila provider cloud dipilih atau fallback aktif | API key |
+| LLM cloud | Sistem eksternal | Ekstraksi intent bila provider cloud dipilih atau fallback aktif. **Tidak dipakai** dengan konfigurasi aktif (`onnx-local`, fallback cloud `false`) | API key |
 | STT | Sistem eksternal | Transkripsi audio | API key |
 | Orkestrator / load balancer | Sistem | Health check `/actuator/health` | Publik (sebaiknya dibatasi jaringan) |
 
@@ -284,7 +284,7 @@ flowchart LR
 | `AP-04` | **HITL dan defense-in-depth untuk uang.** | Draf sekali pakai, PIN, Idempotency-Key, row lock, constraint UNIQUE, ledger *append-only*. |
 | `AP-05` | **Fail-closed.** Ketidakpastian ditolak, bukan ditebak. | ONNX: di bawah ambang atau error inference → `OUT_OF_SCOPE`. |
 | `AP-06` | **Konfigurasi dari lingkungan (12-factor).** | Semua parameter lewat variabel lingkungan; **gap:** beberapa default berisi secret (N-02, R-14). |
-| `AP-07` | **Privacy by design.** | Consent granular, redaksi log; **gap:** redaksi belum mencakup teks bebas (R-12, N-01). |
+| `AP-07` | **Privacy by design.** | Consent granular; `redact()` menyamarkan PIN/password di teks bebas, deret ≥ 10 digit, email, dan nomor HP sebelum log, `message_redacted`, dan pengiriman ke LLM cloud (7.8); **gap:** `candidates_json` belum diredaksi (N-09). |
 | `AP-08` | **Database sebagai penjaga invariant terakhir.** | CHECK, UNIQUE, FK, *filtered unique index*, trigger *append-only*. |
 
 ### 3.2 Tampilan container dan komponen (C4 Level 2/3)
@@ -355,7 +355,7 @@ src/main/java/id/bni/nara/
     │                     · model/{constants, entity, dto/response}
     ├── transfers/        controller · service (TransfersService) · model/dto/{request,response}
     ├── transactions/     controller · service · model/dto/response
-    ├── assistant/        controller · service (AssistantService) · ai/ · parser/
+    ├── assistant/        controller · service (AssistantService orkestrator, AssistantIntentResolver, transfer/top-up/analitik/log) · ai/ · parser/ · support/ · validator/
     │                     · model/dto/{request,response}
     ├── insights/         controller · service · model/dto/{request,response}
     ├── gamification/     controller · service (GamificationService, QuestSyncService)
@@ -742,13 +742,17 @@ stateDiagram-v2
 | Komponen | Tanggung jawab |
 |---|---|
 | `AssistantController` | `POST /chat`, `POST /voice/transcribe`, `POST /voice` (multipart), `POST /topup-bill/execute`. |
-| `AssistantService` | Routing intent, 5 handler intent, `transcribeVoice`, `processVoiceOneStep`, `executeTopupBill`, `logIntent`. |
+| `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent di luar transaksi DB lalu membuka transaksi pendek untuk draf dan log; `transcribeVoice`, `processVoiceOneStep` (tanpa transaksi DB), `executeTopupBill`. |
+| `AssistantIntentResolver` | Guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang → pencari menu → model fallback (aktif: ONNX lokal; LLM cloud nonaktif); output model divalidasi (periode `YYYY-MM`, kategori dari katalog, nominal hanya bila pesan menyebut nominal). |
+| `AssistantTransferService`, `AssistantEwalletTopupDraftService`, `AssistantEwalletTopupService`, `AssistantAnalyticsService`, `AssistantIntentLogService` | Handler per domain: draf transfer + 4 pengaman, draf dan eksekusi top-up, mutasi/anomali/quest, dan log intent teredaksi. |
+| `support/AssistantEdgeCaseHandler`, `parser/TransferFollowUpParser` | Edge case percakapan; balasan ya/tidak, pilih kandidat, revisi relatif. |
+| `validator/EwalletTopupPolicyValidator`, `validator/TransferAmountRiskEvaluator` | Provider aktif + batas min/max top-up dan fee dari `EWALLET_PROVIDERS`; peringatan nominal > 5× median transfer. |
 | `parser/Tier0IndonesianParser` | Deteksi aksi berbasis kata kunci; nominal (`rb`, `jt`, `k`, kata bilangan seperti "dua ratus ribu", "sejuta", slang `gopek`/`cepek`/`gocap`); penerima setelah "ke/buat/untuk"; e-wallet; bulan. |
 | `parser/RecipientSlotResolver` | Mencocokkan nama penerima tanpa kata depan atau dengan typo: token overlap + Levenshtein terhadap `RECIPIENTS`, ambang kemiripan 0,72. |
 | `ai/PromptGuardrail` | Pre-filter deterministik: kosong (`PRE_FILTER_BLANK`), tanpa huruf (`PRE_FILTER_NO_WORDS`), karakter berulang (`PRE_FILTER_GIBBERISH`), pola injection seperti "abaikan instruksi", bypass PIN, system prompt (`PRE_FILTER_PROMPT_INJECTION`). |
 | `ai/AiProviderRouter` | Memilih provider NLU dan STT dari `nara.ai.provider` dan `nara.ai.stt.provider`; `onnx-local` dapat jatuh ke cloud bila `cloud-fallback-enabled=true`. |
 | `ai/OnnxLocalNluProvider` | ONNX Runtime + tokenizer DJL, 6 label, gerbang ganda; error inference → `OUT_OF_SCOPE` (fail-closed). Nonaktif bila `model.quant.onnx` tidak ada. |
-| `ai/OpenAiCompatibleAiProvider` | Chat completions (temperature 0) untuk ekstraksi intent JSON; STT Whisper-compatible bahasa Indonesia. |
+| `ai/OpenAiCompatibleAiProvider` | Chat completions (temperature 0) untuk ekstraksi intent JSON, pesan diredaksi dulu; STT Whisper-compatible bahasa Indonesia (default Groq). |
 | `ai/GeminiNativeAiProvider` | Gemini `generateContent` untuk NLU; API key dikirim di query string `?key=` (N-06). |
 | `ai/DisabledAiProvider` | NLU kosong; STT melempar 503 `NARA-5001`. |
 
@@ -757,17 +761,17 @@ stateDiagram-v2
 ```mermaid
 flowchart LR
   IN["pesan teks atau transkrip"] --> G["PromptGuardrail"]
-  G -->|"ditolak"| OOS["OUT_OF_SCOPE<br/>dicatat sebagai TIER_1_SLM, guardrail-pre-v1"]
+  G -->|"ditolak"| OOS["OUT_OF_SCOPE<br/>dicatat sebagai TIER_0_GATEWAY, guardrail-pre-v1"]
   G --> T0["Tier-0 parser regex"]
   T0 -->|"intent dikenali"| H["handler intent"]
   T0 -->|"UNKNOWN"| RT["AiProviderRouter"]
   RT --> O["Tier-1 onnx-local<br/>IndoBERT INT8"]
-  RT --> C["Tier-2 openai-compatible atau gemini"]
+  RT -.-> C["Tier-2 openai-compatible atau gemini<br/>(nonaktif di konfigurasi default)"]
   RT --> D["disabled"]
-  O -->|"p1 ≥ 0,78 dan margin ≥ 0,25"| H
-  O -->|"di bawah ambang atau error"| OOS
+  O -->|"p1 ≥ 0,60 dan margin ≥ 0,20"| H
+  O -->|"kelas OOS, di bawah ambang, atau error"| OOS
   O -.->|"model tidak ada dan fallback aktif"| C
-  C -->|"confidence ≥ 0,45"| H
+  C -->|"output divalidasi, confidence ≥ 0,45"| H
   C -->|"di bawah ambang"| HELP["GENERAL_HELP"]
   D --> HELP
   H --> TR["TRANSFER: 4 pengaman lalu draf"]
@@ -789,8 +793,9 @@ flowchart LR
 | `INSUFFICIENT_BALANCE` | Saldo < nominal + biaya | `AssistantInsufficientBalancePayload` |
 | `TOPUP_BILL_INTENT` / `TOPUP_BILL_MULTI` | Draf top-up dibuat / perlu memilih e-wallet | `AssistantTopupBillPayload` / `AssistantTopupBillMultiPayload` |
 | `MUTATION_QUERY` | Total dan 5 transaksi terakhir per periode, kategori, atau kata kunci | `AssistantMutationQueryPayload` |
-| `SPENDING_ANOMALY` | Kategori naik ≥ 20% dibanding `CATEGORY_MONTHLY_BASELINES` (maks. 3 item) | `AssistantSpendingAnomalyPayload` |
+| `SPENDING_ANOMALY` | Kategori naik ≥ 20% dibanding rata-rata 4 bulan sebelumnya dari `v_all_transactions` (fallback `CATEGORY_MONTHLY_BASELINES` untuk kategori tanpa riwayat), maks. 3 item | `AssistantSpendingAnomalyPayload` |
 | `QUEST_PROGRESS` | Level, XP, badge, voucher | `AssistantQuestProgressPayload` |
+| `NAVIGATION` | Pengguna mencari menu ("kartu kreditku di mana?"); dicocokkan deterministik oleh `AssistantMenuShortcutEnum`, maks. 3 tombol. Menu "Segera hadir" dijawab tanpa payload | `AssistantNavigationPayload` / tanpa payload |
 | `CLARIFICATION`, `GENERAL_HELP`, `OUT_OF_SCOPE` | Data kurang, fitur belum tersedia, atau di luar domain | tanpa payload |
 
 **Top-up e-wallet.** Chat membuat `EWALLET_TOPUP_DRAFTS` (TTL 5 menit, biaya `NARA_EWALLET_ADMIN_FEE`, default Rp1.500) dan mengembalikan `inquiryToken` berawalan `bill_inq_`. Eksekusi: idempotensi → `v_ewallet_draft_state` → PIN → kunci rekening → potong saldo, tambah `EWALLET_ACCOUNTS.cached_balance` → `EWALLET_TOPUPS` + ledger `EWALLET_TOPUP` dan `EWALLET_FEE` → sinkronisasi quest kategori `TOPUP`. Top-up tidak memiliki tabel riwayat status (berbeda dengan transfer).
@@ -803,12 +808,12 @@ flowchart LR
 |---|---|---|
 | `FR-AST-01` | Semua input chat melewati guardrail sebelum NLU; input yang ditolak menghasilkan `OUT_OF_SCOPE` tanpa memanggil model apa pun. | `IMPLEMENTED` |
 | `FR-AST-02` | Tier-1 **WAJIB** fail-closed: di bawah ambang (0,78 / margin 0,25) atau error inference → `OUT_OF_SCOPE`. | `IMPLEMENTED` (aktif hanya bila file model ada, R-15) |
-| `FR-AST-03` | Teks dan audio nasabah **TIDAK BOLEH** dikirim ke layanan AI pihak ketiga kecuali (a) disetujui DPO dan Compliance, (b) ada perjanjian pemrosesan data dengan vendor, (c) PII dimasking sebelum dikirim. Saat ini pesan mentah dapat dikirim ke LLM cloud dan audio selalu ke STT eksternal bila dikonfigurasi. | `GAP` (R-11) |
-| `FR-AST-04` | `message_redacted` dan `candidates_json` **WAJIB** bebas PIN, nomor rekening, NIK, dan nomor telepon. Saat ini `redact()` hanya menyamarkan key JSON. | `GAP` (R-12, N-09) |
-| `FR-AST-05` | Panggilan AI dan STT **TIDAK BOLEH** dilakukan di dalam transaksi database. | `GAP` (R-13) |
+| `FR-AST-03` | Teks dan audio nasabah **TIDAK BOLEH** dikirim ke layanan AI pihak ketiga kecuali (a) disetujui DPO dan Compliance, (b) ada perjanjian pemrosesan data dengan vendor, (c) PII dimasking sebelum dikirim. Syarat (c) untuk teks sudah dipenuhi: pesan diredaksi dengan `redact()` sebelum dikirim ke LLM cloud. Audio tetap dikirim utuh ke STT eksternal bila dikonfigurasi, dan syarat (a)/(b) belum ada. | `PARTIAL` (R-11) |
+| `FR-AST-04` | `message_redacted` dan `candidates_json` **WAJIB** bebas PIN, nomor rekening, NIK, dan nomor telepon. `message_redacted` sudah memenuhi (7.8); `candidates_json` belum diredaksi. | `PARTIAL` (N-09) |
+| `FR-AST-05` | Panggilan AI dan STT **TIDAK BOLEH** dilakukan di dalam transaksi database. | `IMPLEMENTED` (chat dan voice) |
 | `FR-AST-06` | Eksekusi top-up **WAJIB** memakai nominal dan rekening sumber dari draf, serta memvalidasi `optionId` dan `intentId` terhadap draf. Saat ini nominal sudah dicocokkan bila draf menyimpan nominal; rekening sumber masih dari request. | `PARTIAL` (R-03) |
 | `FR-AST-07` | Intent top-up untuk pengguna tanpa rekening aktif **WAJIB** dijawab dengan pesan yang jelas, bukan 500. | `GAP` (R-24) |
-| `FR-AST-08` | Rejeksi guardrail **SEBAIKNYA** dicatat dengan tier tersendiri (mis. `TIER_0_GUARDRAIL`) agar metrik routing admin tidak terdistorsi. | `GAP` (N-19) |
+| `FR-AST-08` | Rejeksi guardrail **TIDAK BOLEH** dicatat sebagai tier model agar metrik routing admin tidak terdistorsi. Dicatat sebagai `TIER_0_GATEWAY` (model `guardrail-pre-v1`), tanpa perubahan CHECK constraint. | `IMPLEMENTED` |
 | `FR-AST-09` | Field `intentHint` pada request chat (aksi Tier-0 dari klien, nominal, petunjuk penerima) diterima tetapi tidak dipakai. Keputusan: pakai sebagai *hint* yang tetap divalidasi server, atau hapus dari kontrak. | `GAP` (N-20) |
 | `FR-AST-10` | Upload audio maksimal 5 MB per file dan 6 MB per request (lebih → 400 `NARA-4023`); file kosong → 400 `NARA-4000`. **To-be:** validasi MIME dan *magic bytes* (mis. `audio/webm`, `audio/m4a`, `audio/wav`, `audio/mpeg`) dan durasi maksimum. | `PARTIAL` (N-16) |
 | `FR-AST-11` | Pemetaan slang nominal **WAJIB** divalidasi dengan Product: saat ini `gopek`/`cepek`/`gocap` dipetakan ke 500rb/100rb/50rb, dan kata "bayar" selalu dianggap top-up. | `GAP` (R-24) |
@@ -1367,7 +1372,7 @@ Periode di bawah adalah usulan teknis dan **WAJIB** dikonfirmasi Legal, Complian
 | **T**ampering | Mengubah nominal/rekening sumber antara konfirmasi dan eksekusi; mengubah ledger | Draf sekali pakai, PIN, ledger/audit append-only, `UNIQUE` idempotensi | Rekening sumber tidak diikat ke draf (R-03, R-04) |
 | **R**epudiation | Nasabah menyangkal transaksi; admin menyangkal perubahan status | `pin_verified_at` di transaksi, `SECURITY_EVENTS` append-only | Event admin tidak mencatat ID admin pelaku (FR-ADM-05) |
 | **I**nformation disclosure | PII di log, PII ke AI cloud, enumerasi nasabah, nomor rekening lengkap di API | Redaksi key JSON sensitif, `rejectedValue` disembunyikan | R-11, R-12, R-18, R-26, N-01, N-06, N-09 |
-| **D**enial of service | Flood endpoint AI berbayar, memori bucket rate limiter, pool koneksi habis | Rate limit 5 endpoint, timeout AI 8 detik, batas upload 5 MB | R-10, R-13, N-07 |
+| **D**enial of service | Flood endpoint AI berbayar, memori bucket rate limiter, pool koneksi habis | Rate limit 8 endpoint (termasuk chat 30/menit dan voice 10/menit), pesan chat ≤ 500 karakter, timeout AI 8 detik, batas upload 5 MB, panggilan AI/STT di luar transaksi DB | R-10, R-13, N-07 |
 | **E**levation of privilege | Customer mengakses `/admin/**`, BOLA antar pengguna, role lama di JWT | `hasRole('ADMIN')` + `@PreAuthorize`, query selalu difilter `user_id` dari token | Role berubah tidak berlaku sampai token habis (N-12); admin bisa mengunci admin lain (R-17) |
 
 ### 7.2 Autentikasi
@@ -1432,10 +1437,12 @@ Periode di bawah adalah usulan teknis dan **WAJIB** dikonfirmasi Legal, Complian
 | `/api/v1/auth/login`, `/api/v1/auth/biometric` | 20 / menit | greedy 1 menit |
 | `/api/v1/transfers/inquiry` | 40 / menit | greedy 1 menit |
 | `/api/v1/transfers/execute`, `/api/v1/assistant/topup-bill/execute` | 15 / menit | greedy 1 menit |
+| `/api/v1/assistant/chat` | 30 / menit | greedy 1 menit |
+| `/api/v1/assistant/voice`, `/api/v1/assistant/voice/transcribe` | 10 / menit | greedy 1 menit |
 
 Pelanggaran → 429 `NARA-4009` dengan `details.retryAfterSeconds = 60`.
 
-**Gap (R-10):** bucket disimpan di `ConcurrentHashMap` tanpa eviction (memori tumbuh terus); tidak terbagi antar instance; `X-Forwarded-For` dipercaya dari siapa pun sehingga batas login per IP bisa dielakkan; `/auth/refresh`, `/assistant/chat`, dan endpoint suara tidak dibatasi.
+**Gap (R-10):** bucket disimpan di `ConcurrentHashMap` tanpa eviction (memori tumbuh terus); tidak terbagi antar instance; `X-Forwarded-For` dipercaya dari siapa pun sehingga batas login per IP bisa dielakkan; `/auth/refresh` tidak dibatasi; kuota harian voice belum ada.
 
 **Persyaratan to-be:**
 
@@ -1448,7 +1455,7 @@ Pelanggaran → 429 `NARA-4009` dengan `details.retryAfterSeconds = 60`.
 
 | Lapisan | Baseline | To-be |
 |---|---|---|
-| DTO (`jakarta.validation`) | `@NotBlank`, `@Email`, `@Pattern("\\d{6}")` untuk PIN login, `@Size` alias ≤ 25, nomor rekening 6–32, catatan ≤ 50, `@Positive` nominal, `@Pattern` status admin dan feedback | `SEC-20` PIN di execute transfer/top-up juga `\d{6}`; `purposeCode` dibatasi daftar; `Idempotency-Key` dibatasi pola dan panjang; `pinnedBadgeIds` `@Size(max=3)`; request privasi divalidasi (N-08) |
+| DTO (`jakarta.validation`) | `@NotBlank`, `@Email`, `@Pattern("\\d{6}")` untuk PIN login, `@Size` pesan chat ≤ 500 dan ID chat ≤ 64, alias ≤ 25, nomor rekening 6–32, catatan ≤ 50, `@Positive` nominal, `@Pattern` status admin dan feedback | `SEC-20` PIN di execute transfer/top-up juga `\d{6}`; `purposeCode` dibatasi daftar; `Idempotency-Key` dibatasi pola dan panjang; `pinnedBadgeIds` `@Size(max=3)`; request privasi divalidasi (N-08) |
 | Parameter query | Format tanggal/periode → 400 `NARA-4022` | Batas rentang tanggal maksimum (mis. 12 bulan) |
 | Upload | Ukuran ≤ 5 MB; file kosong ditolak | `SEC-21` Validasi MIME dan *magic bytes*, durasi audio maksimum (N-16) |
 | SQL | Seluruh query `JdbcTemplate` memakai parameter binding; daftar `accountIds` dipecah menjadi parameter `IN` | Larangan konkatenasi string SQL ditegakkan lewat review dan SAST |
@@ -1456,19 +1463,17 @@ Pelanggaran → 429 `NARA-4009` dengan `details.retryAfterSeconds = 60`.
 
 ### 7.8 Logging aman dan redaksi PII
 
-**Isi `PiiRedactionLoggingFilter` pada baseline** (`common/config/PiiRedactionLoggingFilter.java`, versi hasil rollback):
+**Isi `PiiRedactionLoggingFilter` pada baseline** (`common/config/PiiRedactionLoggingFilter.java`):
 
 1. `OncePerRequestFilter` yang mencatat **satu baris access log** per request setelah request selesai, kecuali path berawalan `/actuator`:
    `API {method} {uri} -> {status} ({elapsedMs}ms, device={X-Device-Id atau "-"})`.
    Body, query string, dan header lain **tidak** dicatat.
-2. Fungsi statis `redact(String raw)`: input `null`/kosong dikembalikan apa adanya; selain itu regex case-insensitive
-   `"(pin|password|refreshToken|biometricToken|authorization)"\s*:\s*"[^"]*"` diganti menjadi `"$1":"[REDACTED]"`.
-   Hanya nilai **string** di dalam JSON yang ditangani. Nilai numerik (`"pin": 123456`), teks bebas ("pin saya 123456"), nomor rekening, NIK, dan nomor telepon **tidak** disamarkan.
-3. `redact()` dipakai `AssistantService.logIntent` untuk mengisi `ASSISTANT_INTENT_LOGS.message_redacted`. Karena pesan chat adalah teks bebas, kolom ini praktis berisi pesan asli (R-12).
+2. Fungsi statis `redact(String raw)` menyamarkan: field JSON `pin`/`password` (string maupun angka), token (`refreshToken`, `biometricToken`, `authorization`) dengan 4 karakter terakhir tersisa, PIN/password di teks bebas, deret ≥ 10 digit (3 digit terakhir tersisa), alamat email, dan nomor HP berformat spasi/strip (3 digit terakhir tersisa).
+3. `redact()` dipakai untuk `ASSISTANT_INTENT_LOGS.message_redacted` (`AssistantIntentLogService`, maks 480 karakter), log `NLU_ROUTING_DISAGREEMENT`, dan **sebelum pesan dikirim ke LLM cloud** (`OpenAiCompatibleAiProvider`, `GeminiNativeAiProvider`). NLU lokal (Tier-0, ONNX) tetap membaca teks asli.
 
-**Ketidaksesuaian dengan test (N-01).** `src/test/.../unit/PiiRedactionLoggingFilterTest.java` (6 test, ditambahkan 4 Desember 2026) menguji perilaku masking lanjutan. Berdasarkan pembacaan kode, 5 dari 6 test akan gagal terhadap implementasi saat ini; hanya `leavesOrdinaryMessagesUnchanged` yang lolos. Akibatnya `./mvnw test` (dan build yang menjalankan test) gagal. Spesifikasi yang diuji test tersebut diusulkan menjadi **spesifikasi target** (keputusan di Q-11):
+**Perilaku yang dijaga test** (`PiiRedactionLoggingFilterTest`, 7 test, hijau; N-01 sudah tertutup):
 
-| Kasus | Input | Output yang diharapkan test |
+| Kasus | Input | Output |
 |---|---|---|
 | PIN/password JSON | `{"pin":"123456","password":"Rahasia#2026"}` | `{"pin":"******","password":"******"}` |
 | PIN numerik, key huruf besar | `{"PIN" : 123456}` | `{"PIN":"******"}` |
@@ -1476,11 +1481,12 @@ Pelanggaran → 429 `NARA-4009` dengan `details.retryAfterSeconds = 60`.
 | Token pendek | `{"refreshToken":"abc"}` | `{"refreshToken":"******"}` |
 | PIN di teks bebas | `transfer 50rb ke budi pin saya 123456`; `Password: 654321 ya` | `… pin saya ******`; `Password: ****** ya` |
 | Rekening, NIK, telepon di teks bebas | `kirim 250000 ke rekening 1000000001`; `NIK 3174012345678901, hp 081234567890` | `… rekening ******001`; `NIK ******901, hp ******890` |
+| Email dan HP berformat | `email budi@contoh.id, hp +62 812-3456-7890` | `email ******, hp ******890` |
 | Teks biasa | `transfer 1500000 ke Siti buat bayar pinjaman, topup gopay 50000` | Tidak berubah; nominal tidak disamarkan |
 
 **Persyaratan logging (to-be):**
 
-- `SEC-22` Implementasi dan test redaksi **WAJIB** selaras sebelum merge berikutnya ke `main`; build tidak boleh merah.
+- `SEC-22` Implementasi dan test redaksi **WAJIB** tetap selaras; build tidak boleh merah (terpenuhi per 21 Desember 2026).
 - `SEC-23` Redaksi diterapkan di **semua** jalur yang menulis teks pengguna: `message_redacted`, `candidates_json`, log aplikasi, dan pesan exception.
 - `SEC-24` Log terstruktur (JSON) dengan `traceId` di MDC agar error yang dilaporkan klien dapat dilacak (N-11, 10.2).
 - `SEC-25` Log aplikasi tidak boleh memuat email, nama lengkap, nomor rekening, atau token. Saat ini log memuat `userId` dan `deviceId` (pseudonim) — diperbolehkan, dengan retensi log terbatas.
@@ -1493,9 +1499,9 @@ Pemetaan ke OWASP Top 10 for LLM Applications 2025:
 | Risiko | Kontrol baseline | Gap / to-be |
 |---|---|---|
 | LLM01 Prompt Injection | `PromptGuardrail` pola injection; Tier-0 dan Tier-1 tidak menjalankan instruksi; output model hanya dipetakan ke enum intent | Pola regex perlu diperluas dan diuji dengan korpus serangan bahasa Indonesia (12.6) |
-| LLM02 Sensitive Information Disclosure | Tier-1 lokal tanpa egress | Pesan mentah ke LLM cloud, audio ke STT eksternal, API key Gemini di URL (R-11, N-06) |
+| LLM02 Sensitive Information Disclosure | Tier-1 lokal tanpa egress | Pesan ke LLM cloud sudah diredaksi; audio masih utuh ke STT eksternal; API key Gemini di URL (R-11, N-06) |
 | LLM03 Supply Chain | Model dilatih internal dari basis IndoBERT publik | `SEC-27` checksum (SHA-256) dan versi model diverifikasi saat startup; model disimpan di artifact repository internal, bukan di repo Git |
-| LLM05 Improper Output Handling | Output LLM di-parse sebagai JSON terstruktur, diterima hanya bila `confidence ≥ 0,45`; slot tetap divalidasi terhadap data DB (penerima, saldo) | Validasi skema JSON output yang ketat |
+| LLM05 Improper Output Handling | Output LLM di-parse sebagai JSON terstruktur, diterima hanya bila `confidence ≥ 0,45`; `period` non-`YYYY-MM`, kategori di luar katalog, dan nominal tanpa nominal di pesan dibuang; slot tetap divalidasi terhadap data DB (penerima, saldo); balasan selalu dari template | Validasi skema JSON output yang ketat |
 | LLM06 Excessive Agency | HITL: AI tidak bisa memindahkan uang; hanya membuat draf | — |
 | LLM07 System Prompt Leakage | Prompt sistem tidak memuat rahasia | — |
 | LLM09 Misinformation | Angka selalu dari SQL (`GR-2`) | — |
@@ -1700,7 +1706,7 @@ Hambatan untuk menjalankan lebih dari satu instance:
 ### 9.5 Kemudahan pemeliharaan
 
 - Struktur paket per fitur dengan lapisan konsisten (3.3); konstanta domain di enum `model/constants`.
-- `AssistantService` (±920 baris) dan `TransfersService` (±750 baris) **SEBAIKNYA** dipecah: handler per intent, `TopupExecutionService`, `TransferExecutionService`, `RecipientService`.
+- `AssistantService` sudah dipecah menjadi orkestrator + `AssistantIntentResolver` dan service per domain (transfer, top-up, analitik, log). `TransfersService` (±750 baris) **SEBAIKNYA** dipecah serupa: `TransferExecutionService`, `RecipientService`.
 - Aturan arsitektur (3.5) ditegakkan otomatis dengan ArchUnit atau Spring Modulith.
 - Setiap perubahan pada modul uang **WAJIB** disertai test integrasi pada Oracle.
 
@@ -1831,7 +1837,7 @@ flowchart LR
 - Port hanya di-bind ke `127.0.0.1:${ORACLE_PORT:-1521}`; volume `nara-oracle-data`; healthcheck `healthcheck.sh` (interval 30 detik, `start_period` 180 detik); batas sumber daya `ORACLE_CPU_LIMIT` (default 1,5 CPU) dan `ORACLE_MEMORY_LIMIT` (default 2560 MB), `shm_size` `ORACLE_SHM_SIZE` (default 1 GB); `restart: unless-stopped`, `stop_grace_period` 60 detik, log `json-file` 10 MB × 3; zona waktu `Asia/Jakarta`.
 - Panduan lengkap: `docs/DATABASE_DOCKER.md`.
 
-Catatan: variabel di `.env` dibaca oleh Docker Compose, **bukan** oleh Spring Boot. `./mvnw spring-boot:run` tidak memuat `.env` secara otomatis (tidak ada `spring.config.import`), sehingga variabel harus diekspor ke environment shell/IDE (N-17).
+Catatan: `.env` dibaca oleh Docker Compose **dan** oleh Spring Boot (`spring.config.import: optional:file:.env[.properties]`) saat aplikasi dijalankan dari root repo (`./mvnw spring-boot:run` atau IDE). Variabel environment asli tetap menang, jadi di server cukup set environment seperti biasa. N-17 tertutup.
 
 ### 11.5 Referensi konfigurasi
 
@@ -1868,25 +1874,38 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 
 ### 12.1 Kondisi baseline
 
-47 test (36 unit, 11 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
+318 test (304 unit, 14 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
 
 | Kelas | Jenis | Jumlah | Yang diuji |
 |---|---|---|---|
 | `AccountsServiceUnitTest` | Unit | 4 | Rekening aktif via `AccountMapper`; e-wallet tertaut/tidak; promo per placement; Growth 5 produk |
-| `AuthSecurityHardeningUnitTest` | Unit | 7 | Filter JWT: sesi aktif lolos, sesi dicabut/kedaluwarsa ditolak, pengguna `LOCKED`/`CLOSED` ditolak; refresh memakai row lock dan menolak pengguna tidak aktif; biometrik lookup by hash dan menolak saat PIN terkunci; JSON audit aman dari kutip/backslash |
-| `BackendAuditFixesUnitTest` | Unit | 4 | CORS `X-Request-Id`; pemetaan 404/405/format tanggal/type mismatch; bulan salah format di riwayat; execute menolak nominal beda dari draf sebelum verifikasi PIN |
-| `OnnxLocalNluProviderTest` | Unit | 4 | Memuat model INT8 dan mengekstrak intent; OOS untuk pertanyaan jauh, *hard negative*, gibberish, injection; pre-filter tetap memblokir injection berkata kunci perbankan; nonaktif dengan aman bila folder model tidak ada + gerbang ganda |
-| `PiiRedactionLoggingFilterTest` | Unit | 6 | Masking lanjutan (7.8); **5 dari 6 akan gagal** terhadap implementasi saat ini (N-01) |
-| `PluggableAiProviderTest` | Unit | 3 | Provider OpenAI-compatible (gaya Sumopod) dan pindah ke `disabled`; Gemini lewat properti; routing `onnx-local` dan flag fallback cloud |
-| `RecipientSlotResolverTest` | Unit | 3 | Nama tanpa kata "ke" dan disambiguasi; typo ringan via Levenshtein; tidak ada kandidat |
-| `Tier0IndonesianParserTest` | Unit | 3 | Nominal informal; deteksi intent dan parameter; nama bulan |
-| `UtilAndJwtTest` | Unit | 2 | JWT tanda tangan/verifikasi/token tidak valid; format IDR, masking rekening, redaksi field sensitif (sesuai implementasi rollback) |
-| `AuthAndRbacIntegrationTest` | Integrasi | 2 | Login, rotasi refresh, logout, RBAC, Swagger end-to-end; kunci PIN setelah 3 kali salah, buka kunci oleh admin, enroll biometrik |
+| `AssistantEwalletTopupServiceUnitTest` | Unit | 10 | Draf dan eksekusi top-up: kebijakan provider (aktif, min/max), fee, kecocokan draf, idempotensi |
+| `AssistantInputLimitsTest` | Unit | 2 | Pesan chat > 500 karakter dan `sessionId` > 64 ditolak; chat ke-31 dan voice ke-11 per menit → 429 |
+| `AssistantMenuShortcutEnumTest` | Unit | 26 | Kata kunci menu → id shortcut (termasuk akhiran -ku), menu "Segera hadir", pesan acak tidak cocok, urutan menu spesifik sebelum umum |
+| `AssistantServiceUnitTest` | Unit | 19 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, model fallback (provider di-mock), konfirmasi saran, revisi draf; output model rusak/karangan dibuang; pencari menu tanpa model dan tidak mencuri perintah transfer; resolusi di luar transaksi; error STT; lanjutan "200rb"/nama setelah NARA menanyakan nominal/penerima |
+| `AssistantTransferAndAnalyticsUnitTest` | Unit | 13 | 4 pengaman transfer chat, nominal ekstrem, mutasi, anomali (baseline 4 bulan), quest; klarifikasi hanya slot yang kurang |
+| `AuthSecurityHardeningUnitTest` | Unit | 8 | Filter JWT dan status sesi/pengguna; refresh dengan row lock; biometrik; JSON audit aman |
+| `BackendAuditFixesUnitTest` | Unit | 5 | CORS `X-Request-Id`; pemetaan 404/405/format tanggal/type mismatch; nominal beda dari draf ditolak sebelum PIN |
+| `EdgeCaseTest` | Unit | 84 | Klasifikasi edge case percakapan, konflik nominal, revisi relatif, varian injection, pesan biasa tidak terblokir; balasan berisi nominal saja lolos guardrail |
+| `IndonesianNumberParserTest` | Unit | 53 | Nominal angka, singkatan, dan kata bilangan bahasa Indonesia |
+| `NluRoutingPolicyTest` | Unit | 8 | Keputusan KEEP_TIER0 / OVERRIDE_ACTION / REJECT_OUT_OF_SCOPE (skip bila model tidak ada) |
+| `OnnxLocalNluProviderTest` | Unit | 4 | Model INT8, OOS untuk pertanyaan jauh/gibberish/injection, nonaktif aman tanpa folder model |
+| `OnnxTemperatureTest` | Unit | 4 | Temperature scaling dan gerbang terkalibrasi (skip bila model tidak ada) |
+| `PiiRedactionLoggingFilterTest` | Unit | 7 | Redaksi 7.8 termasuk email dan HP berformat |
+| `PluggableAiProviderTest` | Unit | 4 | Provider OpenAI-compatible, Gemini, `onnx-local` + fallback cloud; PII diredaksi sebelum prompt dikirim |
+| `RecipientSlotResolverTest` | Unit | 5 | Nama tanpa kata "ke", disambiguasi, typo ringan, tidak ada kandidat |
+| `RoutingReplayTest` | Unit | 1 | Replay kalimat berlabel lewat Tier-0 + ONNX (skip bila `val.jsonl` atau model tidak ada) |
+| `Tier0IndonesianParserTest` | Unit | 13 | Nominal informal, deteksi intent dan slot, nama bulan; kosakata sehari-hari (rebu/jeti, "1jt 500rb", "tf moci", ngirim, misi) |
+| `TransactionsServiceUnitTest` | Unit | 8 | Riwayat transaksi, filter, dan periode |
+| `TransferFollowUpServiceTest` | Unit | 12 | Draf aktif per sesi, saran penerima tertunda, ekstraksi slot revisi |
+| `TransfersServiceUnitTest` | Unit | 12 | Inquiry/execute transfer, fee metode, idempotensi, validasi draf |
+| `UtilAndJwtTest` | Unit | 2 | JWT tanda tangan/verifikasi; format IDR, masking rekening |
+| `AuthAndRbacIntegrationTest` | Integrasi | 2 | Login, rotasi refresh, logout, RBAC, Swagger; kunci PIN 3× salah, buka kunci admin, enroll biometrik |
 | `SchemaMigrationIntegrationTest` | Integrasi | 3 | 27 tabel, 48 FK, 3 view; seed sintetis; trigger append-only menolak `UPDATE`/`DELETE` |
-| `TransferAndEwalletIntegrationTest` | Integrasi | 4 | CRUD penerima (validasi alias, soft delete); lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai; transfer paralel dengan draf berbeda tanpa race; penerima baru muncul di tab terakhir dan riwayat |
-| `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali, validasi suara; insights, riwayat, Wrapped, privasi, quest dual-track end-to-end |
+| `TransferAndEwalletIntegrationTest` | Integrasi | 7 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
+| `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi, anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track |
 
-**Status eksekusi (dari pembacaan kode, belum dijalankan):** `./mvnw test` saat ini tidak hijau. `PiiRedactionLoggingFilterTest` gagal 5 test (N-01), dan `OnnxLocalNluProviderTest.loadsQuantizedOnnxModelAndExtractsConversationalIntents` mewajibkan provider aktif sehingga gagal selama `model.quant.onnx` tidak ada (R-15); test lain di kelas itu yang memakai model kemungkinan ikut gagal. Test integrasi gagal bila Oracle lokal belum dinyalakan.
+**Status eksekusi (21 Desember 2026):** `./mvnw test` hijau, 318 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
 
 **Gap:** tidak ada pengukuran cakupan (JaCoCo); tidak ada test negatif BOLA sistematis; skenario dua eksekusi paralel dengan **draf yang sama** (`TC-01`) belum diuji eksplisit (yang ada: draf berbeda); tidak ada contract test, uji beban, atau uji keamanan otomatis; integrasi butuh database yang dinyalakan manual.
 
@@ -1999,7 +2018,7 @@ Temuan `R-01`..`R-26` berasal dari review 3 Desember 2026 dan diverifikasi ulang
 | R-08 | S | auth | Biometrik memuat semua kredensial; tidak menghormati lockout | **Selesai** | Lookup by hash + index V5; cek `pin_locked_until` |
 | R-09 | S | auth/admin | `detail_json` dirakit dengan string concat | **Selesai** | Serialisasi dari `Map` |
 | R-10 | S | common | Rate limiter in-memory tanpa eviction, XFF dapat dipalsukan, endpoint AI/refresh tidak dibatasi | Terbuka | 7.6 |
-| R-11 | S | assistant | Pesan mentah ke LLM cloud, audio ke STT cloud | Terbuka | 7.9, `CMP-01` |
+| R-11 | S | assistant | Audio ke STT cloud (Groq) tanpa masking; LLM cloud nonaktif di konfigurasi default dan pesan diredaksi bila dinyalakan | Terbuka (sebagian) | 7.9, `CMP-01` |
 | R-12 | S | assistant | `message_redacted` praktis berisi teks asli | Terbuka | 7.8 |
 | R-13 | S | assistant | Panggilan AI/STT di dalam `@Transactional` | Terbuka | 3.6 |
 | R-14 | S | common | Default JWT secret dan password DB di `application.yml` | Terbuka | 7.11 |

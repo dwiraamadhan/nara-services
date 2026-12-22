@@ -83,6 +83,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case "/api/v1/auth/login", "/api/v1/auth/biometric" -> 20;
             case "/api/v1/transfers/inquiry" -> 40;
             case "/api/v1/transfers/execute", "/api/v1/assistant/topup-bill/execute" -> 15;
+            case "/api/v1/assistant/chat" -> 30;
+            case "/api/v1/assistant/voice", "/api/v1/assistant/voice/transcribe" -> 10;
             default -> null;
         };
     }

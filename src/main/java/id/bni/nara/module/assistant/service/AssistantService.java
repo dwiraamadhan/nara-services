@@ -80,7 +80,7 @@ public class AssistantService {
         return response;
     }
 
-    @Transactional
+    // No @Transactional: STT and LLM calls must not hold a DB connection (FR-AST-05); chat() opens its own.
     public AssistantVoiceTranscribeResponse transcribeVoice(
             byte[] audioBytes,
             String filename,
@@ -99,7 +99,6 @@ public class AssistantService {
         return new AssistantVoiceTranscribeResponse(transcript.trim(), durationSec);
     }
 
-    @Transactional
     public AssistantVoiceResponse processVoiceOneStep(
             String userId,
             String sessionId,
@@ -163,7 +162,8 @@ public class AssistantService {
             case QUEST_PROGRESS -> assistantAnalyticsService.handleQuestProgress(resolved.userId(), intentId);
             case SPLIT_BILL -> staticHelpResponse(intentId, AssistantReplyMessageEnum.SPLIT_BILL_PROTOTYPE);
             case RECURRING -> staticHelpResponse(intentId, AssistantReplyMessageEnum.RECURRING_CONCEPT);
-            case UNKNOWN -> staticHelpResponse(intentId, AssistantReplyMessageEnum.GENERAL_HELP_DEFAULT);
+            // NAVIGATE always carries its response in the resolved intent; this is only a safe default.
+            case NAVIGATE, UNKNOWN -> staticHelpResponse(intentId, AssistantReplyMessageEnum.GENERAL_HELP_DEFAULT);
         };
     }
 

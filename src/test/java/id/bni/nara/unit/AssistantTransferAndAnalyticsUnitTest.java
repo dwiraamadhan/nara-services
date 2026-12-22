@@ -119,6 +119,36 @@ class AssistantTransferAndAnalyticsUnitTest {
     }
 
     @Test
+    void handleTransferIntent_asksOnlyForTheMissingSlotAndRemembersIt() {
+        @SuppressWarnings("unchecked")
+        BiConsumer<String, AssistantPayload> persist = mock(BiConsumer.class);
+
+        AssistantChatResponse askUnit = assistantTransferService.handleTransferIntent("usr_01", "i1",
+                new AssistantChatRequest("ses_c", "tf ke moci 200", null, null, null), "moci", null, persist);
+        assertThat(askUnit.intentType()).isEqualTo(AssistantIntentTypeEnum.CLARIFICATION.name());
+        assertThat(askUnit.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TRANSFER_AMOUNT_NEEDS_UNIT.format("200", "moci", "200", "200"));
+
+        AssistantChatResponse askAmount = assistantTransferService.handleTransferIntent("usr_01", "i2",
+                new AssistantChatRequest("ses_c", "tf ke moci", null, null, null), "moci", null, persist);
+        assertThat(askAmount.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TRANSFER_ASK_AMOUNT_FOR_RECIPIENT.format("moci"));
+        verify(persist, org.mockito.Mockito.times(2))
+                .accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT.name(), null);
+
+        AssistantChatResponse askRecipient = assistantTransferService.handleTransferIntent("usr_01", "i3",
+                new AssistantChatRequest("ses_c", "tf 200rb", null, null, null), null, 200_000L, persist);
+        assertThat(askRecipient.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_FOR_AMOUNT.format("Rp200.000"));
+        verify(persist).accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
+
+        AssistantChatResponse askBoth = assistantTransferService.handleTransferIntent("usr_01", "i4",
+                new AssistantChatRequest("ses_c", "tf dong", null, null, null), null, null, persist);
+        assertThat(askBoth.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_AND_AMOUNT.getTemplate());
+    }
+
+    @Test
     void handleTransferIntent_returnsNotFoundWhenExactAndFuzzyEmpty() {
         when(recipientRepository.searchActiveRecipientsWithBank("usr_01", "%unknown%")).thenReturn(List.of());
         when(recipientSlotResolver.resolveAliasForUser("usr_01", "Transfer ke Unknown 100rb"))

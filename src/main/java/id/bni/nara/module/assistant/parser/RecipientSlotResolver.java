@@ -21,7 +21,7 @@ public class RecipientSlotResolver {
     private static final double EPS = 1e-9;
 
     private static final Pattern AMOUNT_UNIT = Pattern.compile(
-            "(?:rp\\s*)?\\d+(?:[.,]\\d+)?\\s*(?:rb|ribu|k|jt|juta)?\\b",
+            "(?:rp\\s*)?\\d+(?:[.,]\\d+)?\\s*(?:rb|rbu|ribu|rebu|k|jt|jeti|juta)?\\b",
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern NON_ALNUM = Pattern.compile("[^a-zA-Z\\s]");

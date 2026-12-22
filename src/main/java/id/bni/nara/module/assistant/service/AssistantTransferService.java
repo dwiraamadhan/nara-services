@@ -39,12 +39,16 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class AssistantTransferService {
 
     private static final String REVISION_CHANGE_DELIMITER = ", ";
+    /** 1-3 digit number without a unit ("tf ke moci 200"); unit amounts are parsed before this. */
+    private static final Pattern BARE_SMALL_NUMBER = Pattern.compile("(?<![\\d.,])\\b(\\d{1,3})\\b(?![.,]?\\d)");
 
     private final RecipientRepository recipientRepository;
     private final AccountRepository accountRepository;
@@ -76,11 +80,21 @@ public class AssistantTransferService {
             );
         }
 
-        if (isBlank(recipientQuery) || !isPositiveAmount(amount)) {
+        if (isBlank(recipientQuery) && !isPositiveAmount(amount)) {
             return clarificationResponse(
                     intentId,
                     AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_AND_AMOUNT.getTemplate()
             );
+        }
+        if (isBlank(recipientQuery)) {
+            // Remembered for 5 minutes, so a reply of just "moci" completes this transfer.
+            persistIntentNow.accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
+            return clarificationResponse(intentId,
+                    AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_FOR_AMOUNT.format(IdrFormatter.formatIdr(amount)));
+        }
+        if (!isPositiveAmount(amount)) {
+            persistIntentNow.accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT.name(), null);
+            return clarificationResponse(intentId, askAmountReply(recipientQuery, chatRequest.message()));
         }
 
         RecipientResolutionResult resolution = resolveRecipientByQuery(
@@ -491,6 +505,16 @@ public class AssistantTransferService {
                 AssistantReplyMessageEnum.TRANSFER_RECIPIENT_NOT_FOUND.format(query),
                 assistantMapper.toNotFoundPayload(query)
         );
+    }
+
+    /** A bare "200" could be Rp200 or Rp200.000, so NARA asks for a unit instead of guessing. */
+    private static String askAmountReply(String recipientQuery, String message) {
+        Matcher bare = BARE_SMALL_NUMBER.matcher(message == null ? "" : message);
+        if (bare.find()) {
+            String n = bare.group(1);
+            return AssistantReplyMessageEnum.TRANSFER_AMOUNT_NEEDS_UNIT.format(n, recipientQuery, n, n);
+        }
+        return AssistantReplyMessageEnum.TRANSFER_ASK_AMOUNT_FOR_RECIPIENT.format(recipientQuery);
     }
 
     private AssistantChatResponse clarificationResponse(String intentId, String message) {

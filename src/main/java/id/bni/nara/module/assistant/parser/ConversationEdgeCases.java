@@ -37,7 +37,7 @@ public class ConversationEdgeCases {
     /** After a cancel phrase, "500rb aja", "ke budi aja", "tapi ...", "jadinya ..." turn it into a correction. */
     private static final Pattern CORRECTION_AFTER = Pattern.compile(
             "\\b(?:tapi|tp|jadinya|diganti|ganti)\\b"
-                    + "|(?:\\d+(?:[.,]\\d+)*\\s*(?:rb|ribu|k|jt|juta)?|\\bke\\s+\\p{L}+)\\s+(?:aja|saja)\\b");
+                    + "|(?:\\d+(?:[.,]\\d+)*\\s*(?:rb|rbu|ribu|rebu|k|jt|jeti|juta)?|\\bke\\s+\\p{L}+)\\s+(?:aja|saja)\\b");
 
     /** Problems with a transfer that already happened: never a reason to prepare a new draft. */
     private static final Pattern COMPLAINT = Pattern.compile(

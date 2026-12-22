@@ -149,9 +149,20 @@ class EdgeCaseTest {
             "cek mutasi dan pengeluaran bulan ini",
             "pin aku lupa, gimana resetnya?",
             "isi gopay 20rb pakai rekening bisnis",
+            // amount-only replies to "Nominalnya berapa?"
+            "250000",
+            "Rp 200.000",
+            "200.000,-",
+            "200",
     })
     void leavesOrdinaryMessagesAlone(String message) {
         assertThat(PromptGuardrail.checkPreFilterRejection(message)).as(message).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"!!!", "???", "11111", "123-456", "12 34 56"})
+    void stillRejectsSymbolsAndNonAmountDigits(String message) {
+        assertThat(PromptGuardrail.checkPreFilterRejection(message)).as(message).isPresent();
     }
 
     /**

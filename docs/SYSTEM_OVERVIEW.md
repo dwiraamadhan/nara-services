@@ -177,7 +177,7 @@ flowchart LR
     assistant --> gami["gamification: GamificationService"]
     assistant --> privacy_svc["privacy: PrivacyService.isAnomalyAllowed"]
     assistant --> auth_pin
-    assistant --> fee["FeeProperties (NARA_EWALLET_ADMIN_FEE)"]
+    assistant --> fee["EwalletTopupPolicyValidator: EWALLET_PROVIDERS.admin_fee<br/>fallback FeeProperties (NARA_EWALLET_ADMIN_FEE)"]
 
     wrapped --> privacy_svc
     wrapped --> gami
@@ -380,6 +380,7 @@ Karena session dicek ke DB pada **setiap request**, logout dan revoke (oleh admi
 ### 4.4 Rate Limit (`RateLimitFilter`)
 
 - Rate limit hanya untuk **POST**.
+- Batas per menit: `/auth/login` dan `/auth/biometric` 20, `/transfers/inquiry` 40, `/transfers/execute` dan `/assistant/topup-bill/execute` 15, `/assistant/chat` 30, `/assistant/voice` dan `/assistant/voice/transcribe` 10. Lewat batas → 429 NARA-4009 (`details.retryAfterSeconds = 60`).
 - Key bucket = path + subject. Subject adalah userId jika sudah login; jika belum, IP pertama dari `X-Forwarded-For`, atau remote address.
 - Disimpan in-memory (`ConcurrentHashMap`), sehingga limit berlaku **per instance**.
 
@@ -402,8 +403,10 @@ Karena session dicek ke DB pada **setiap request**, logout dan revoke (oleh admi
 - Field JSON sensitif.
 - PIN yang ditulis dalam kalimat (misalnya "pin saya 123456").
 - Deret angka 10 digit atau lebih (hanya 3 digit terakhir yang disisakan).
+- Alamat email.
+- Nomor HP berformat spasi/strip, misalnya `+62 812-3456-7890` (hanya 3 digit terakhir yang disisakan).
 
-Fungsi yang sama dipakai untuk menyimpan `ASSISTANT_INTENT_LOGS.message_redacted` (maksimal 480 karakter). Audio voice hanya diproses in-memory dan **tidak disimpan**.
+Fungsi yang sama dipakai untuk menyimpan `ASSISTANT_INTENT_LOGS.message_redacted` (maksimal 480 karakter) dan untuk menyensor pesan **sebelum dikirim ke LLM cloud** bila provider cloud dinyalakan (OpenAI-compatible dan Gemini; nonaktif di konfigurasi default). Audio voice hanya diproses in-memory dan **tidak disimpan**.
 
 ### 4.7 Kebijakan PIN (`PinVerificationService`)
 
@@ -544,25 +547,34 @@ Query param:
 
 | Method | Path | Fungsi |
 |---|---|---|
-| POST | `/assistant/chat` | `{sessionId, message, preferredSourceAccountId?, selectedOptionId?, intentHint?}` → `{intentId, intentType, replyText, payload}` |
-| POST | `/assistant/voice/transcribe` | multipart `audio`, `sessionId`, `durationSec` → `{transcript, durationSec}` |
-| POST | `/assistant/voice` | STT lalu chat → `{transcript, chatResponse}` |
+| POST | `/assistant/chat` | 30/menit. `{sessionId, message, preferredSourceAccountId?, selectedOptionId?, intentHint?}` → `{intentId, intentType, replyText, payload}`. `message` maks 500 karakter; `sessionId`, `preferredSourceAccountId`, `selectedOptionId` maks 64 karakter (lebih → 400 NARA-4000) |
+| POST | `/assistant/voice/transcribe` | 10/menit. multipart `audio`, `sessionId`, `durationSec` → `{transcript, durationSec}` |
+| POST | `/assistant/voice` | 10/menit. STT lalu chat → `{transcript, chatResponse}` |
 | POST | `/assistant/topup-bill/execute` | Header `Idempotency-Key`; `{intentId, inquiryToken, optionId, sourceAccountId, amount, pin}` |
 
-**`intentType`**: `TRANSFER_INTENT`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS`, `DISAMBIGUATION`, `NOT_FOUND`, `CLARIFICATION`, `INSUFFICIENT_BALANCE`, `OUT_OF_SCOPE`, `GENERAL_HELP`.
+**`intentType`**: `TRANSFER_INTENT`, `TOPUP_BILL_INTENT`, `TOPUP_BILL_MULTI`, `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS`, `DISAMBIGUATION`, `NOT_FOUND`, `CLARIFICATION`, `INSUFFICIENT_BALANCE`, `NAVIGATION`, `OUT_OF_SCOPE`, `GENERAL_HELP`.
 
 **Komponen**
 
 | Komponen | Fungsi |
 |---|---|
-| `AssistantService` | Orkestrasi pipeline chat dan semua handler intent |
+| `AssistantService` | Orkestrator tipis: `chat()` me-resolve intent **di luar transaksi DB**, lalu membuka transaksi pendek untuk draf dan log intent; `transcribeVoice` dan `processVoiceOneStep` (tanpa transaksi DB); `executeTopupBill` |
+| `AssistantIntentResolver` | Urutan resolusi: guardrail → edge case → Tier-0/ONNX → konfirmasi saran penerima → revisi draf aktif → slot transfer yang kurang (`TRANSFER_AWAITING_*`) → pencari menu (`AssistantMenuShortcutEnum`) → model fallback (aktif: ONNX lokal; LLM cloud nonaktif). Output model divalidasi dulu (lihat §6.6) |
+| `AssistantTransferService` | Draf transfer via chat: 4 pengaman (disambiguasi, tidak ditemukan, saldo kurang, nominal ekstrem) dan revisi draf |
+| `AssistantEwalletTopupDraftService` / `AssistantEwalletTopupService` | Draf top-up e-wallet dan eksekusinya (Idempotency-Key, PIN, row lock) |
+| `AssistantAnalyticsService` | `MUTATION_QUERY`, `SPENDING_ANOMALY`, `QUEST_PROGRESS` (deterministik via SQL) |
+| `AssistantIntentLogService` | Menulis `ASSISTANT_INTENT_LOGS` (pesan diredaksi, maks 480 karakter) |
+| `support/AssistantEdgeCaseHandler` | Jawaban template untuk batal, komplain, jadwal, beberapa nominal, sapaan |
+| `parser/TransferFollowUpParser` | Balasan ya/tidak, memilih kandidat dari nama, revisi relatif ("tambah 50rb", "setengahnya") |
+| `validator/EwalletTopupPolicyValidator` | Provider harus aktif dan nominal di antara `min_topup_amount`–`max_topup_amount`; biaya dari `EWALLET_PROVIDERS.admin_fee` bila > 0, fallback `NARA_EWALLET_ADMIN_FEE` |
+| `validator/TransferAmountRiskEvaluator` | Peringatan nominal ekstrem: > 5× median transfer keluar pengguna |
 | `ai/PromptGuardrail` | Menolak prompt injection / spam |
 | `parser/Tier0IndonesianParser` | Parser rule-based: normalisasi typo, detectAction, slot extraction |
 | `parser/RecipientSlotResolver` | Fuzzy match nama recipient (skor minimum 0.72) |
 | `ai/NluRoutingPolicy` | Memutuskan KEEP_TIER0 / OVERRIDE_ACTION / REJECT_OUT_OF_SCOPE |
 | `ai/AiProviderRouter` | Memilih provider NLU & STT aktif |
 | `ai/OnnxLocalNluProvider` | IndoBERT ONNX lokal |
-| `ai/OpenAiCompatibleAiProvider` | Sumopod chat + Whisper |
+| `ai/OpenAiCompatibleAiProvider` | Chat completions (mis. Sumopod) + STT Whisper (default Groq); pesan diredaksi sebelum dikirim |
 | `ai/GeminiNativeAiProvider` | Gemini |
 | `ai/DisabledAiProvider` | Provider no-op |
 | `TransferFollowUpService` | Konteks percakapan: saran recipient tertunda, revisi draft aktif |
@@ -838,9 +850,11 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-    M["POST /assistant/chat {sessionId, message}"] --> G{"PromptGuardrail<br/>blank / spam / injection?"}
-    G -->|ya| OOS["OUT_OF_SCOPE<br/>(TIER_1_SLM, guardrail-pre-v1)"]
-    G -->|tidak| T0["Tier-0 Indonesian Parser<br/>normalizeTypos → detectAction → slots"]
+    M["POST /assistant/chat {sessionId, message ≤ 500}"] --> G{"PromptGuardrail<br/>blank / spam / injection?"}
+    G -->|ya| OOS["OUT_OF_SCOPE<br/>(TIER_0_GATEWAY, guardrail-pre-v1)"]
+    G -->|tidak| EDGE{"Edge case?<br/>batal / komplain / jadwal / multi-nominal / sapaan"}
+    EDGE -->|ya| EGH["jawaban template<br/>(GENERAL_HELP / CLARIFICATION)"]
+    EDGE -->|tidak| T0["Tier-0 Indonesian Parser<br/>normalizeTypos → detectAction → slots"]
     T0 --> HIT{"Tier-0 menemukan intent?"}
     HIT -->|ya| ONNX["ONNX analysis (sekali)<br/>NluRoutingPolicy.decide"]
     ONNX --> MODE{"routing-mode"}
@@ -853,26 +867,37 @@ flowchart TD
     CTX -->|ya| PICK["classifyReply YA/TIDAK<br/>pickCandidate / selectedOptionId"]
     CTX -->|tidak| DRAFT{"Draft aktif di sesi?<br/>(v_transfer_draft_state)"}
     DRAFT -->|ya| REV["Revisi draft: amount / recipient / rekening sumber"]
-    DRAFT -->|tidak| LLM{"activeLlmProvider.extractIntent<br/>confidence >= 0.45?"}
-    LLM -->|ya| MAP["mapLlmAction + isi slot<br/>TIER_1_SLM / TIER_2_LLM"]
-    LLM -->|tidak / provider off| HELP["GENERAL_HELP"]
-    KEEP & OV & PICK & REV & MAP --> DISP{"Dispatch action"}
+    DRAFT -->|tidak| SLOT{"Slot transfer yang kurang?<br/>(TRANSFER_AWAITING_* < 5 menit)"}
+    SLOT -->|ya| SLOTR["lanjutkan transfer dengan<br/>penerima / nominal yang diingat"]
+    SLOT -->|tidak| MENU{"Kata kunci menu app?<br/>(AssistantMenuShortcutEnum)"}
+    MENU -->|ya| NAV["NAVIGATION → tombol buka layar<br/>(maks. 3, TIER_0_GATEWAY)"]
+    MENU -->|tidak| FB{"Model fallback: activeLlmProvider<br/>(aktif: ONNX lokal, LLM cloud nonaktif)"}
+    FB -->|"lolos gerbang p1 ≥ 0.60, margin ≥ 0.20"| MAP["validasi output model (periode, kategori, nominal)<br/>mapLlmAction + isi slot, TIER_1_SLM onnx-bert-v1"]
+    FB -->|"kelas OOS / ragu"| OOS
+    FB -->|"1 kata / model tidak termuat"| HELP["GENERAL_HELP"]
+    KEEP & OV & PICK & REV & SLOTR & MAP --> DISP{"Dispatch action"}
     DISP --> TR["TRANSFER → draft transfer"]
     DISP --> TU["TOPUP_EWALLET → draft top-up"]
     DISP --> MQ["MUTATION_QUERY → v_all_transactions"]
     DISP --> SA["SPENDING_ANOMALY → baseline + quest"]
     DISP --> QP["QUEST_PROGRESS → rewards wallet"]
     DISP --> GH["SPLIT_BILL / RECURRING → GENERAL_HELP"]
-    TR & TU & MQ & SA & QP & GH & HELP & OOS --> LOG["logIntent → ASSISTANT_INTENT_LOGS<br/>(message redacted, tier, model, latency, candidates_json)"]
+    TR & TU & MQ & SA & QP & GH & HELP & OOS & EGH & NAV --> LOG["logIntent → ASSISTANT_INTENT_LOGS<br/>(message redacted, tier, model, latency, candidates_json)"]
 ```
+
+**Pencari menu (`NAVIGATION`).** Bila pesan bukan transfer/top-up/mutasi/anomali/quest dan bukan lanjutan draf, `AssistantMenuShortcutEnum` mencocokkan kata kunci (regex, tanpa LLM, akhiran -ku/-mu/-nya diterima) ke menu yang sudah ada di app: Kartu Kredit, Rekening Saya, Portofolio, Dana Pensiun, Riwayat Transaksi, Rekap Keuangan, Pengaturan Rekap, Scan QRIS, Tambah Penerima, Daftar Penerima, Rewards & Poin, wondr Wrapped, Profil Sahabat. Balasan berisi maks. 3 tombol (`payload.kind = NAVIGATION`, `shortcuts[{id,label}]`); app memetakan `id` ke layar dan tidak pernah pindah layar otomatis. Menu "Segera hadir" (TapCash, Bayar & Beli, Virtual Account, Transfer Luar Negeri, Lifestyle) dijawab jujur "belum tersedia" tanpa tombol. Read-only: saldo tidak ditampilkan di chat. Dicatat sebagai `detected_action = NAVIGATE`, `outcome_code = NAVIGATION`, `TIER_0_GATEWAY` (tanpa migrasi).
 
 **Routing tier** (`ASSISTANT_INTENT_LOGS.routing_tier`):
 
-| Tier | Arti | Model version |
-|---|---|---|
-| `TIER_0_GATEWAY` | Rule-based parser (default, tanpa biaya AI) | `tier0-regex-v1`, `tier0-context-v1` |
-| `TIER_1_SLM` | Guardrail / ONNX IndoBERT lokal | `guardrail-pre-v1`, `onnx-bert-v1` |
-| `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat |
+| Tier | Arti | Model version | Status konfigurasi aktif |
+|---|---|---|---|
+| `TIER_0_GATEWAY` | Guardrail, edge case, parser rule-based, konteks sesi, pencari menu (tanpa biaya AI) | `guardrail-pre-v1`, `tier0-regex-v1`, `tier0-edge-v1`, `tier0-context-v1` | Aktif, dijalankan pertama |
+| `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; koreksi Tier-0 hanya di mode `enforce`) | `onnx-bert-v1` | Aktif; routing mode `shadow` |
+| `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat | **Nonaktif** (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`) |
+
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `shadow`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
+
+**Validasi output model fallback** (`AssistantIntentResolver`): output model (ONNX, atau LLM bila dinyalakan) dianggap tidak tepercaya. `period` yang bukan `YYYY-MM` dibuang (dipakai bulan berjalan), `categoryCode` di luar `CategoryMetaCatalog` dibuang, dan `amount` dibuang bila pesan pengguna tidak mengandung nominal, sehingga angka karangan model tidak masuk draf. Balasan ke pengguna selalu dari template, bukan teks model.
 
 ### 6.7 Transfer via Chat
 
@@ -915,11 +940,13 @@ sequenceDiagram
     else saldo kurang
         AS-->>U: INSUFFICIENT_BALANCE
     end
-    AS->>DB: INSERT EWALLET_TOPUP_DRAFTS(token_hash=sha256(bill_inq_…), fee=NARA_EWALLET_ADMIN_FEE, +5m)
+    AS->>AS: EwalletTopupPolicyValidator: provider aktif, min ≤ nominal ≤ max (gagal → 400)
+    AS->>DB: INSERT EWALLET_TOPUP_DRAFTS(token_hash=sha256(bill_inq_…), fee=EWALLET_PROVIDERS.admin_fee atau NARA_EWALLET_ADMIN_FEE, +5m)
     AS-->>U: TOPUP_BILL_INTENT {inquiryToken, fee, total}
     U->>AS: POST /assistant/topup-bill/execute (Idempotency-Key) {pin, ...}
     AS->>DB: EWALLET_TOPUPS by (user, key) -> replay receipt
-    AS->>DB: v_ewallet_draft_state: owner, ACTIVE, amount & source cocok
+    AS->>DB: v_ewallet_draft_state: owner, ACTIVE, amount, source, option & intent cocok
+    AS->>AS: cek ulang kebijakan provider (aktif, min/max)
     AS->>PV: verifyPinOrThrow
     AS->>DB: SELECT ACCOUNTS FOR UPDATE, cek saldo
     AS->>DB: debit ACCOUNTS, credit EWALLET_ACCOUNTS.cached_balance, INSERT EWALLET_TOPUPS
@@ -931,12 +958,13 @@ sequenceDiagram
 ### 6.9 Voice
 
 `POST /assistant/voice` (multipart, maks 5 MB/file)
-1. `AiProviderRouter.activeSttProvider()` dipilih: Whisper (OpenAI-compatible / Sumopod), Gemini, atau Disabled.
+1. `AiProviderRouter.activeSttProvider()` dipilih: Whisper lewat endpoint OpenAI-compatible (default Groq `whisper-large-v3-turbo`), Gemini, atau Disabled.
 2. Transkripsi audio (bahasa `id`).
 3. Jika transkrip kosong: NARA-4000 `EMPTY_TRANSCRIPT`.
 4. Transkrip diteruskan ke `chat(..., "VOICE")`.
+5. STT dan model NLU dipanggil **tanpa** transaksi DB terbuka; `chat()` membuka transaksi pendek sendiri untuk draf dan log.
 
-Jika STT disabled, response-nya 503 NARA-5001 ("ketik perintah di chat").
+Batas 10 request/menit per pengguna. Jika STT disabled atau belum dikonfigurasi, response-nya 503 NARA-5001 ("ketik perintah di chat"). Rekaman tidak terbaca atau transkrip kosong → 400 NARA-4000.
 
 ### 6.10 Mutasi & Anomali Pengeluaran
 
@@ -1426,8 +1454,8 @@ erDiagram
 | `GeminiNativeAiProvider` | `generateContent` (STT `gemini-2.5-flash`) | Alternatif NLU/STT |
 | `DisabledAiProvider` | none | NLU kosong; STT menghasilkan 503 |
 
-**`AiProviderRouter.activeLlmProvider()`**
-- `onnx-local`: ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled.
+**`AiProviderRouter.activeLlmProvider()`** (nama historis; dengan konfigurasi aktif mengembalikan ONNX, bukan LLM)
+- `onnx-local` (**aktif**): ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled. Karena `cloud-fallback-enabled=false`, model yang gagal dimuat berarti Disabled (`GENERAL_HELP`), bukan LLM cloud.
 - `openai-compatible` / `gemini`: provider tersebut (jika dikonfigurasi).
 
 **`NluRoutingPolicy`** (hanya untuk hit Tier-0; berlaku efektif hanya di mode **ENFORCE**; default **SHADOW** = log saja)
@@ -1442,7 +1470,7 @@ erDiagram
 
 | Konstanta | Nilai |
 |---|---|
-| Confidence LLM diterima | 0.45 |
+| Confidence output model fallback diterima (setelah gerbang ONNX 0.60/0.20) | 0.45 |
 | OOS trust | 0.90 |
 | Fuzzy recipient | 0.72 |
 | Threshold anomali | 20% |
@@ -1498,8 +1526,8 @@ flowchart LR
 | `nara.ai.onnx.max-length` | `NARA_AI_ONNX_MAX_LENGTH` | 64 |
 | `nara.ai.onnx.routing-mode` | `NARA_AI_ONNX_ROUTING_MODE` | `shadow` (`off` \| `enforce`) |
 | `nara.ai.stt.provider` | `NARA_AI_STT_PROVIDER` | `openai-compatible` |
-| `nara.ai.stt.base-url` / `api-key` | `NARA_AI_STT_BASE_URL` / `NARA_AI_STT_API_KEY` | fallback ke `NARA_AI_*` |
-| `nara.ai.stt.model` | `NARA_AI_STT_MODEL` | `whisper-1` |
+| `nara.ai.stt.base-url` / `api-key` | `NARA_AI_STT_BASE_URL` / `NARA_AI_STT_API_KEY` | `https://api.groq.com/openai/v1` (Groq Whisper, free tier) / wajib diisi sendiri; key chat hanya dipakai jika base-url STT dikosongkan (host sama dengan chat) |
+| `nara.ai.stt.model` | `NARA_AI_STT_MODEL` | `whisper-large-v3-turbo` |
 
 **Pengaturan lain di `application.yml`**
 
@@ -1601,16 +1629,18 @@ nara-services/
 | Test | Cakupan |
 |---|---|
 | `AuthAndRbacIntegrationTest` | Login, refresh rotation, logout, 403 CUSTOMER ke admin, 3x PIN salah → lock → unlock admin, biometric enroll, Swagger |
-| `AdminManagementIntegrationTest` | Endpoint admin (user, master data, quest publish) |
 | `AssistantGamificationWrappedIntegrationTest` | Chat assistant, rewards/quest, wrapped |
 | `TransferAndEwalletIntegrationTest` | Inquiry/execute transfer, top-up e-wallet, idempotency |
 | `SchemaMigrationIntegrationTest` | 27 tabel, 48 FK, 3 view, seed customer/admin/transaksi |
 
 **Unit test** (`unit/`, JUnit 5 + Mockito)
-- `AccountsServiceUnitTest`, `AuthSecurityHardeningUnitTest`, `BackendAuditFixesUnitTest`, `IndonesianNumberParserTest`
-- `NluRoutingPolicyTest`, `OnnxLocalNluProviderTest`, `OnnxTemperatureTest`, `PiiRedactionLoggingFilterTest`
-- `PluggableAiProviderTest`, `RecipientSlotResolverTest`, `RoutingReplayTest`, `Tier0IndonesianParserTest`
-- `TransactionsServiceUnitTest`, `TransferFollowUpServiceTest`, `TransfersServiceUnitTest`, `UtilAndJwtTest`
+- `AccountsServiceUnitTest`, `AssistantEwalletTopupServiceUnitTest`, `AssistantInputLimitsTest`, `AssistantMenuShortcutEnumTest`, `AssistantServiceUnitTest`
+- `AssistantTransferAndAnalyticsUnitTest`, `AuthSecurityHardeningUnitTest`, `BackendAuditFixesUnitTest`, `EdgeCaseTest`
+- `IndonesianNumberParserTest`, `NluRoutingPolicyTest`, `OnnxLocalNluProviderTest`, `OnnxTemperatureTest`
+- `PiiRedactionLoggingFilterTest`, `PluggableAiProviderTest`, `RecipientSlotResolverTest`, `RoutingReplayTest`
+- `Tier0IndonesianParserTest`, `TransactionsServiceUnitTest`, `TransferFollowUpServiceTest`, `TransfersServiceUnitTest`, `UtilAndJwtTest`
+
+Total 318 test (304 unit, 14 integrasi), hijau per 21 Desember 2026 dengan Oracle lokal menyala.
 
 > `OnnxTemperatureTest`, `NluRoutingPolicyTest`, dan `RoutingReplayTest` otomatis **skip** (`assumeTrue`) jika model ONNX belum di-fetch. `RoutingReplayTest` juga skip jika split dataset belum dibuat (`uv run prepare_dataset.py`).
 
@@ -1627,11 +1657,11 @@ Temuan berdasarkan kode saat ini. Berguna sebagai backlog atau catatan saat inte
 | 1 | Transfer | Transfer (termasuk INTERNAL ke sesama nasabah NARA) **hanya mendebit pengirim**. Tidak ada leg kredit ke rekening penerima |
 | 2 | Transfer | Status langsung ditulis `SUCCESS` (simulasi switching). Jalur `FAILED` belum dipakai engine |
 | 3 | View | `v_all_transactions` hanya berisi baris `SUCCESS`, sehingga PENDING/FAILED tidak pernah muncul di insights/wrapped/assistant. Ini berbeda dengan [NLU_ASSISTANT.md](./NLU_ASSISTANT.md) §11, dan filter `status <> 'FAILED'` di `handleMutationQuery` jadi tidak berpengaruh. Riwayat transaksi (`/transactions/history`) tetap menampilkan semua status karena membaca ledger langsung |
-| 4 | Fee top-up | `EWALLET_PROVIDERS.admin_fee` bisa diedit admin, tetapi flow top-up memakai `NARA_EWALLET_ADMIN_FEE` (default 1.500) |
+| 4 | Fee top-up | Sudah ditangani: flow top-up memakai `EWALLET_PROVIDERS.admin_fee` bila > 0, fallback `NARA_EWALLET_ADMIN_FEE` (default 1.500); draf memakai fee yang tersimpan saat draf dibuat |
 | 5 | Insights | Feedback highlight disimpan in-memory (`ConcurrentHashMap`), sehingga hilang saat restart dan tidak tersinkron antar instance |
 | 6 | Rate limit | Bucket in-memory per instance. Untuk horizontal scaling perlu backend terdistribusi |
 | 7 | Assistant | Field `intentHint` di request chat diterima tetapi belum dipakai |
-| 8 | Assistant | `docs/NLU_ASSISTANT.md` §1 belum menjelaskan bahwa LLM cloud hanya aktif sebagai provider utama atau sebagai fallback ketika ONNX tidak ter-load + `cloud-fallback-enabled=true`. Sebaliknya, STT default **selalu** lewat Whisper (Sumopod) |
+| 8 | Assistant | Sudah ditangani di docs: `NLU_ASSISTANT.md` §1 dan §6.6 di sini menjelaskan LLM cloud nonaktif (`onnx-local` + `cloud-fallback-enabled=false`), fallback aktif = ONNX. STT tetap lewat Whisper cloud (Groq) |
 | 9 | Gamification | Redeem voucher tidak mengecek `expires_at`. Status/tipe quest masih berupa string literal (belum enum) |
 | 10 | Kode | `TransactionMethodLabelEnum` terduplikasi di `insights` dan `transactions` |
 | 11 | Auth | Belum ada endpoint register, ganti PIN, dan lupa PIN. User hanya berasal dari seed |

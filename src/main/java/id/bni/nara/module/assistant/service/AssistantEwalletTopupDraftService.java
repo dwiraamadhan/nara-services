@@ -30,13 +30,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -64,6 +67,9 @@ public class AssistantEwalletTopupDraftService {
             Long amount,
             BiConsumer<String, AssistantPayload> persistIntentNow
     ) {
+        if (providerCode == null) {
+            providerCode = resolveProviderFromAliases(chatRequest.message()).orElse(null);
+        }
         List<EwalletAccount> matchingWallets = resolveTargetWallets(
                 userId, providerCode, chatRequest.selectedOptionId(), walletLabelHint
         );
@@ -229,6 +235,38 @@ public class AssistantEwalletTopupDraftService {
                 ),
                 assistantMapper.toTopupBillPayload(targetWallet, adminFee, amount, sourceAccount, inquiryToken)
         );
+    }
+
+    /**
+     * Chat aliases managed by admins (EWALLET_PROVIDERS.aliases_csv, plus code and name), so a new
+     * provider or nickname works without a code change. Only an unambiguous match counts.
+     */
+    private Optional<String> resolveProviderFromAliases(String message) {
+        if (message == null || message.isBlank()) {
+            return Optional.empty();
+        }
+        String lower = message.toLowerCase(Locale.ROOT);
+        List<String> matches = ewalletProviderRepository.findAllByOrderByProviderNameAsc().stream()
+                .filter(provider -> providerTerms(provider).stream().anyMatch(term ->
+                        Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(term) + "(?![\\p{L}\\d])").matcher(lower).find()))
+                .map(EwalletProvider::getProviderCode)
+                .toList();
+        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
+    }
+
+    private static List<String> providerTerms(EwalletProvider provider) {
+        List<String> terms = new ArrayList<>();
+        if (provider.getAliasesCsv() != null) {
+            terms.addAll(List.of(provider.getAliasesCsv().split(",")));
+        }
+        terms.add(provider.getProviderCode());
+        terms.add(provider.getProviderName());
+        return terms.stream()
+                .filter(Objects::nonNull)
+                .map(term -> term.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\d ]", "").trim())
+                .filter(term -> term.length() >= 3)
+                .distinct()
+                .toList();
     }
 
     private Map<String, EwalletProvider> loadProvidersByCode(List<EwalletAccount> wallets) {

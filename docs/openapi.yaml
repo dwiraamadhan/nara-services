@@ -2151,7 +2151,7 @@ components:
         payload:
           type: object
           nullable: true
-          description: Polymorphic AssistantPayload (TRANSFER_INTENT, DISAMBIGUATION, NOT_FOUND, INSUFFICIENT_BALANCE, TOPUP_BILL_INTENT, TOPUP_BILL_MULTI, MUTATION_QUERY, SPENDING_ANOMALY, QUEST_PROGRESS)
+          description: Polymorphic AssistantPayload (TRANSFER_INTENT, DISAMBIGUATION, NOT_FOUND, INSUFFICIENT_BALANCE, TOPUP_BILL_INTENT, TOPUP_BILL_MULTI, MUTATION_QUERY, SPENDING_ANOMALY, QUEST_PROGRESS, NAVIGATION)
           additionalProperties: true
 
     AssistantVoiceTranscribeResponse:
