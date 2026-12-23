@@ -4,6 +4,9 @@ import id.bni.nara.common.util.IdrFormatter;
 import id.bni.nara.module.accounts.model.constants.AccountStatusEnum;
 import id.bni.nara.module.accounts.model.entity.Account;
 import id.bni.nara.module.accounts.repository.AccountRepository;
+import id.bni.nara.module.assistant.ai.AiProviderRouter;
+import id.bni.nara.module.assistant.ai.NluRoutingPolicy;
+import id.bni.nara.module.assistant.ai.OnnxLocalNluProvider;
 import id.bni.nara.module.assistant.mapper.AssistantMapper;
 import id.bni.nara.module.assistant.model.constants.AssistantErrorEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
@@ -56,6 +59,7 @@ public class AssistantTransferService {
     private final TransfersService transfersService;
     private final TransferAmountRiskEvaluator transferAmountRiskEvaluator;
     private final AssistantMapper assistantMapper;
+    private final AiProviderRouter aiProviderRouter;
 
     @Transactional
     public AssistantChatResponse handleTransferIntent(
@@ -93,6 +97,9 @@ public class AssistantTransferService {
                     AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_FOR_AMOUNT.format(IdrFormatter.formatIdr(amount)));
         }
         if (!isPositiveAmount(amount)) {
+            if (findRecipientMatchesWithFuzzyFallback(userId, recipientQuery, chatRequest.message()).matches().isEmpty()) {
+                return unknownRecipientWithoutAmount(intentId, recipientQuery, chatRequest.message());
+            }
             persistIntentNow.accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT.name(), null);
             return clarificationResponse(intentId, askAmountReply(recipientQuery, chatRequest.message()));
         }
@@ -496,6 +503,25 @@ public class AssistantTransferService {
                 AssistantReplyMessageEnum.TRANSFER_DISAMBIGUATION_PROMPT.format(recipientQuery),
                 payload
         );
+    }
+
+    /**
+     * "transfer energi", "transfer cakra": the word after the verb matches no contact, so asking for an amount
+     * is pointless. The model decides only here, after the contact list has ruled out a name (a contact called
+     * "Cahaya" never reaches this point, whatever the model thinks of the word).
+     */
+    private AssistantChatResponse unknownRecipientWithoutAmount(String intentId, String query, String message) {
+        boolean modelSaysOutOfScope = aiProviderRouter.onnxAnalysisForRouting(message)
+                .map(OnnxLocalNluProvider.Analysis::detail)
+                .filter(d -> "OUT_OF_SCOPE".equals(d.rawLabel()) && d.p1() >= NluRoutingPolicy.OOS_TRUST_P1)
+                .isPresent();
+        if (modelSaysOutOfScope) {
+            return AssistantChatResponse.of(intentId, AssistantIntentTypeEnum.OUT_OF_SCOPE,
+                    AssistantReplyMessageEnum.OUT_OF_SCOPE.getTemplate(), null);
+        }
+        return AssistantChatResponse.of(intentId, AssistantIntentTypeEnum.NOT_FOUND,
+                AssistantReplyMessageEnum.TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT.format(query),
+                assistantMapper.toNotFoundPayload(query));
     }
 
     private AssistantChatResponse notFoundRecipientResponse(String intentId, String query) {

@@ -1,5 +1,7 @@
 package id.bni.nara.unit;
 
+import id.bni.nara.module.assistant.ai.AiProviderRouter;
+import id.bni.nara.module.assistant.ai.OnnxLocalNluProvider;
 import id.bni.nara.module.accounts.mapper.AccountMapper;
 import id.bni.nara.module.accounts.model.constants.AccountStatusEnum;
 import id.bni.nara.module.accounts.model.entity.Account;
@@ -92,6 +94,8 @@ class AssistantTransferAndAnalyticsUnitTest {
     private PrivacyService privacyService;
     @Mock
     private GamificationService gamificationService;
+    @Mock
+    private AiProviderRouter aiProviderRouter;
 
     private AssistantTransferService assistantTransferService;
     private AssistantAnalyticsService assistantAnalyticsService;
@@ -107,7 +111,8 @@ class AssistantTransferAndAnalyticsUnitTest {
                 recipientSlotResolver,
                 transfersService,
                 transferAmountRiskEvaluator,
-                assistantMapper
+                assistantMapper,
+                aiProviderRouter
         );
         assistantAnalyticsService = new AssistantAnalyticsService(
                 accountLedgerEntryRepository,
@@ -120,6 +125,8 @@ class AssistantTransferAndAnalyticsUnitTest {
 
     @Test
     void handleTransferIntent_asksOnlyForTheMissingSlotAndRemembersIt() {
+        RecipientWithBankProjection moci = mockRecipient("rcp_09", "Moci", "Moci Lestari", "009", "BNI", "1122334455");
+        when(recipientRepository.searchActiveRecipientsWithBank("usr_01", "%moci%")).thenReturn(List.of(moci));
         @SuppressWarnings("unchecked")
         BiConsumer<String, AssistantPayload> persist = mock(BiConsumer.class);
 
@@ -169,6 +176,50 @@ class AssistantTransferAndAnalyticsUnitTest {
         assertThat(response.replyText())
                 .isEqualTo(AssistantReplyMessageEnum.TRANSFER_RECIPIENT_NOT_FOUND.format("Unknown"));
         verifyNoInteractions(persistIntentNow);
+    }
+
+    @Test
+    void handleTransferIntent_withoutAmountAndUnknownName_letsAConfidentModelRejectIt() {
+        when(recipientRepository.searchActiveRecipientsWithBank(eq("usr_01"), anyString())).thenReturn(List.of());
+        when(recipientSlotResolver.resolveAliasForUser(eq("usr_01"), anyString())).thenReturn(Optional.empty());
+        when(aiProviderRouter.onnxAnalysisForRouting("transfer angin")).thenReturn(Optional.of(modelSays("OUT_OF_SCOPE", 0.99)));
+        when(aiProviderRouter.onnxAnalysisForRouting("transfer cakra")).thenReturn(Optional.of(modelSays("OUT_OF_SCOPE", 0.83)));
+        @SuppressWarnings("unchecked")
+        BiConsumer<String, AssistantPayload> persist = mock(BiConsumer.class);
+
+        AssistantChatResponse rejected = assistantTransferService.handleTransferIntent("usr_01", "i_oos",
+                new AssistantChatRequest("ses_n", "transfer angin", null, null, null), "angin", null, persist);
+        assertThat(rejected.intentType()).isEqualTo(AssistantIntentTypeEnum.OUT_OF_SCOPE.name());
+        assertThat(rejected.replyText()).isEqualTo(AssistantReplyMessageEnum.OUT_OF_SCOPE.getTemplate());
+
+        // Below the 0.90 trust bar "cakra" may well be a name: say no contact matched, do not ask for an amount.
+        AssistantChatResponse unsure = assistantTransferService.handleTransferIntent("usr_01", "i_nf",
+                new AssistantChatRequest("ses_n", "transfer cakra", null, null, null), "cakra", null, persist);
+        assertThat(unsure.intentType()).isEqualTo(AssistantIntentTypeEnum.NOT_FOUND.name());
+        assertThat(unsure.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT.format("cakra"));
+        verifyNoInteractions(persist);
+    }
+
+    @Test
+    void handleTransferIntent_contactWinsOverModel_soAContactNamedCahayaStillTransfers() {
+        RecipientWithBankProjection cahaya = mockRecipient("rcp_10", "Cahaya", "Cahaya Putri", "009", "BNI", "9988776655");
+        when(recipientRepository.searchActiveRecipientsWithBank("usr_01", "%cahaya%")).thenReturn(List.of(cahaya));
+        @SuppressWarnings("unchecked")
+        BiConsumer<String, AssistantPayload> persist = mock(BiConsumer.class);
+
+        AssistantChatResponse response = assistantTransferService.handleTransferIntent("usr_01", "i_c",
+                new AssistantChatRequest("ses_n", "transfer cahaya", null, null, null), "cahaya", null, persist);
+
+        assertThat(response.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.TRANSFER_ASK_AMOUNT_FOR_RECIPIENT.format("cahaya"));
+        verifyNoInteractions(aiProviderRouter);
+    }
+
+    private static OnnxLocalNluProvider.Analysis modelSays(String label, double p1) {
+        return new OnnxLocalNluProvider.Analysis(
+                new OnnxLocalNluProvider.InferenceDetail(label, "OUT_OF_SCOPE", p1, 1 - p1, 2 * p1 - 1, "OOS_CLASS_PREDICTED"),
+                null);
     }
 
     @Test

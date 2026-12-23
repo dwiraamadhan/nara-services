@@ -83,6 +83,10 @@ public enum AssistantReplyMessageEnum {
             "Tidak ada nama \"%s\" di kontak kamu. Apa mungkin yang kamu maksud salah satu dari ini? Pilih kontaknya di bawah atau sebutkan namanya ya."),
     TRANSFER_DISAMBIGUATION_PROMPT(
             "Saya menemukan lebih dari satu penerima bernama \"%s\". Pilih salah satu di bawah ini ya:"),
+    TRANSFER_NON_MONEY_OBJECT(
+            "Aku cuma bisa kirim uang, bukan %s 😄 Kalau mau transfer, sebutkan nama kontak dan nominalnya, misalnya \"transfer ke Siti 50rb\"."),
+    TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT(
+            "Aku belum menemukan kontak bernama \"%s\" di daftar tersimpan atau riwayatmu. Kalau mau transfer uang, sebutkan nama kontak yang tersimpan ya."),
     TRANSFER_RECIPIENT_NOT_FOUND(
             "Saya belum menemukan penerima bernama \"%s\" di daftar tersimpan atau riwayatmu."),
     ANALYTICS_BASELINE_LABEL("Rata-rata 4 periode sebelumnya"),

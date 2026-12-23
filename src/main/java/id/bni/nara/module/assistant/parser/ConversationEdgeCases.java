@@ -2,6 +2,7 @@ package id.bni.nara.module.assistant.parser;
 
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,13 +17,14 @@ import java.util.regex.Pattern;
  *   <li>{@link Kind#COMPLAINT}: "kemarin aku transfer ke andi 200rb kok belum masuk"</li>
  *   <li>{@link Kind#FUTURE_SCHEDULE}: "besok transfer ke andi 100rb" (scheduling is not supported)</li>
  *   <li>{@link Kind#MULTI_AMOUNT}: "transfer ke andi 50rb terus isi gopay 20rb"</li>
+ *   <li>{@link Kind#NON_MONEY_OBJECT}: "kirim salam ke siti", "transfer energi" (the object is not money)</li>
  *   <li>{@link Kind#ACKNOWLEDGEMENT} / {@link Kind#GREETING}: "oke makasih", "halo nara"</li>
  * </ul>
  */
 @Component
 public class ConversationEdgeCases {
 
-    public enum Kind { NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, ACKNOWLEDGEMENT, GREETING }
+    public enum Kind { NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING }
 
     private static final Pattern TX_VERB = Pattern.compile(
             "\\b(transfer(?:in|kan)?|kirim(?:in|kan)?|tf|trf|isi|topup|top-up|top up|bayar(?:in)?)\\b");
@@ -60,6 +62,15 @@ public class ConversationEdgeCases {
     /** "transfer ke andi 50rb buat makan besok": the time word belongs to the purpose, not the transfer. */
     private static final Pattern PURPOSE = Pattern.compile("\\b(buat|untuk|utk|bwt|keperluan)\\b");
 
+    /**
+     * A transfer verb whose object is plainly not money. Words that are also common given names (cinta, bunga,
+     * cahaya) stay out: only the contact list can tell those apart (AssistantTransferService).
+     */
+    private static final Pattern NON_MONEY_OBJECT = Pattern.compile(
+            "\\b(?:transfer(?:in|kan)?|kirim(?:in|kan)?|ngirim(?:in)?|tf(?:in|kan)?|trf)\\s+(?:(?:dong|aja|ya|deh)\\s+)?"
+                    + "(salam|pesan|chat|doa|kabar|foto|video|file|dokumen|data|lokasi|email|link|stiker|lagu|undangan"
+                    + "|energi|ilmu|pemain)(?:nya|ku)?\\b");
+
     private static final Pattern MUTATION_WORDS = Pattern.compile(
             "\\b(riwayat|mutasi|transaksi|pengeluaran\\w*|pemasukan\\w*|habis\\s+berapa|histori|history)\\b");
 
@@ -95,6 +106,9 @@ public class ConversationEdgeCases {
                 || (PAST_TRANSFER.matcher(lower).find() && !HISTORY_QUESTION.matcher(lower).find())) {
             return Kind.COMPLAINT;
         }
+        if (nonMoneyObjectIn(lower).isPresent()) {
+            return Kind.NON_MONEY_OBJECT;
+        }
         if (txVerb && isScheduled(lower)) {
             return Kind.FUTURE_SCHEDULE;
         }
@@ -102,6 +116,22 @@ public class ConversationEdgeCases {
             return Kind.MULTI_AMOUNT;
         }
         return smallTalk(lower);
+    }
+
+    /** The non-money object of "kirim salam ke siti" ("salam"), unless the message also names an amount. */
+    public Optional<String> nonMoneyObject(String message) {
+        if (message == null || message.isBlank()) {
+            return Optional.empty();
+        }
+        return nonMoneyObjectIn(parser.normalizeTypos(message.toLowerCase().trim()));
+    }
+
+    private Optional<String> nonMoneyObjectIn(String lower) {
+        Matcher m = NON_MONEY_OBJECT.matcher(lower);
+        if (!m.find() || parser.parseIndonesianAmount(lower) != null) {
+            return Optional.empty();
+        }
+        return Optional.of(m.group(1));
     }
 
     private static boolean isScheduled(String lower) {

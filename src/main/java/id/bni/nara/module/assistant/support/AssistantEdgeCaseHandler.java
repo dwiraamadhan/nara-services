@@ -44,6 +44,9 @@ public class AssistantEdgeCaseHandler {
                     tier0Parser.detectAction(tier0Parser.normalizeTypos(message)),
                     new AssistantChatResponse(null, AssistantIntentTypeEnum.CLARIFICATION.name(),
                             AssistantReplyMessageEnum.MULTI_AMOUNT_CLARIFICATION.getTemplate(), null)));
+            case NON_MONEY_OBJECT -> Optional.of(generalHelpReply(ParsedAction.UNKNOWN,
+                    AssistantReplyMessageEnum.TRANSFER_NON_MONEY_OBJECT.format(
+                            conversationEdgeCases.nonMoneyObject(message).orElse("itu"))));
             case GREETING -> Optional.of(generalHelpReply(
                     ParsedAction.UNKNOWN, AssistantReplyMessageEnum.GREETING_WELCOME));
             case ACKNOWLEDGEMENT -> handleAcknowledgement(userId, req.sessionId());

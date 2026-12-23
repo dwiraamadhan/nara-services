@@ -55,6 +55,15 @@ class EdgeCaseTest {
             "kirim ke budi 50rb tanggal 25 | FUTURE_SCHEDULE",
             "transfer ke andi 50rb buat makan besok | NONE",
             "transfer ke andi 100rb sekarang, jangan ditunda sampai besok | NONE",
+            // the object is not money (the contact list decides for words that can be names)
+            "kirim salam ke siti | NON_MONEY_OBJECT",
+            "transfer energi | NON_MONEY_OBJECT",
+            "transfer data ke laptop | NON_MONEY_OBJECT",
+            "kirimin dong fotonya ke dina | NON_MONEY_OBJECT",
+            "kirim uang ke siti 50rb | NONE",
+            "kirim pesan ke siti 50rb | NONE",
+            "transfer cinta | NONE",
+            "transfer bunga | NONE",
             // several amounts
             "transfer ke andi 50rb terus isi gopay 20rb | MULTI_AMOUNT",
             "kirim ke andi 50rb sama budi 30rb | MULTI_AMOUNT",
