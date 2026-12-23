@@ -628,6 +628,18 @@ class AssistantServiceUnitTest {
     }
 
     @Test
+    void chat_correctionAfterUnknownName_continuesWithTheNewName() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_26")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null, null)));
+        stubTransferIntent();
+
+        assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_26", "maksudnya siti", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("siti"), isNull(), any());
+    }
+
+    @Test
     void chat_menuQuestionWhileWaitingForRecipient_isNotTakenAsAName() {
         when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_23")).thenReturn(Optional.of(
                 new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null, 200_000L)));

@@ -175,7 +175,8 @@ class AssistantTransferAndAnalyticsUnitTest {
         assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.NOT_FOUND.name());
         assertThat(response.replyText())
                 .isEqualTo(AssistantReplyMessageEnum.TRANSFER_RECIPIENT_NOT_FOUND.format("Unknown"));
-        verifyNoInteractions(persistIntentNow);
+        // The amount is kept, so a reply of just the right name finishes the draft.
+        verify(persistIntentNow).accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
     }
 
     @Test
@@ -191,6 +192,7 @@ class AssistantTransferAndAnalyticsUnitTest {
                 new AssistantChatRequest("ses_n", "transfer angin", null, null, null), "angin", null, persist);
         assertThat(rejected.intentType()).isEqualTo(AssistantIntentTypeEnum.OUT_OF_SCOPE.name());
         assertThat(rejected.replyText()).isEqualTo(AssistantReplyMessageEnum.OUT_OF_SCOPE.getTemplate());
+        verifyNoInteractions(persist);
 
         // Below the 0.90 trust bar "cakra" may well be a name: say no contact matched, do not ask for an amount.
         AssistantChatResponse unsure = assistantTransferService.handleTransferIntent("usr_01", "i_nf",
@@ -198,7 +200,7 @@ class AssistantTransferAndAnalyticsUnitTest {
         assertThat(unsure.intentType()).isEqualTo(AssistantIntentTypeEnum.NOT_FOUND.name());
         assertThat(unsure.replyText())
                 .isEqualTo(AssistantReplyMessageEnum.TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT.format("cakra"));
-        verifyNoInteractions(persist);
+        verify(persist).accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
     }
 
     @Test

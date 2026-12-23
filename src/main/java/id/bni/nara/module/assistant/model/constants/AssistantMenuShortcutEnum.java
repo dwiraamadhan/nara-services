@@ -18,7 +18,7 @@ public enum AssistantMenuShortcutEnum {
     CREDIT_CARD("Kartu Kredit", true, "kartu\\s*kredit|credit\\s*card|limit\\s+kartu|tagihan\\s+kartu"),
     ACCOUNTS("Rekening Saya", true,
             "rekening\\s*(?:saya|aku|ku)|(?:daftar|semua)\\s+rekening|(?:cek|lihat|sisa)\\s+saldo"
-                    + "|saldo\\s*(?:saya|aku|ku)|tabungan|giro"),
+                    + "|saldo\\s*(?:saya|aku|ku)|tabungan|giro|(?:my|check|cek)\\s+balance"),
     PORTFOLIO("Portofolio", true, "portofolio|portfolio|total\\s+aset|aset\\s*(?:saya|aku|ku)|pinjaman"),
     PENSION("Dana Pensiun", true, "pensiun|dplk"),
     TRANSACTION_HISTORY("Riwayat Transaksi", true,

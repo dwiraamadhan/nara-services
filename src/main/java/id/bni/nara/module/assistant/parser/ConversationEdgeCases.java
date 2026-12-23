@@ -122,6 +122,10 @@ public class ConversationEdgeCases {
             "ok", "oke", "okay", "okey", "oki", "sip", "siap", "mantap", "mantul", "makasih", "makasi", "terima", "kasih",
             "trims", "tq", "thanks", "thank", "thx", "you", "ya", "iya", "yaa", "yup", "noted", "baik", "hmm", "hm",
             "wkwk", "wkwkwk", "haha", "hehe", "good", "nice", "keren");
+    /** "kamu siapa", "nara itu apa", "who are you": answered with the greeting, which introduces NARA. */
+    private static final Pattern IDENTITY_QUESTION = Pattern.compile(
+            "^\\W*(?:(?:kamu|km|kau|lu|lo|nara)\\s+(?:itu\\s+|tuh\\s+)?(?:siapa|apa(?:an)?)|siapa\\s+(?:kamu|km|kau|lu|lo|nara)"
+                    + "|who\\s+are\\s+you|what\\s+are\\s+you)\\W*(?:sih|ya|nara|kak|deh)?\\W*$");
     private static final Set<String> GREETING_WORDS = Set.of(
             "halo", "hallo", "hai", "hi", "hello", "hey", "pagi", "siang", "sore", "malam", "selamat",
             "assalamualaikum", "permisi", "kabar");
@@ -164,6 +168,9 @@ public class ConversationEdgeCases {
         }
         if (txVerb && !MUTATION_WORDS.matcher(lower).find() && parser.hasConflictingAmounts(lower)) {
             return Kind.MULTI_AMOUNT;
+        }
+        if (IDENTITY_QUESTION.matcher(lower).find()) {
+            return Kind.GREETING;
         }
         return smallTalk(lower);
     }

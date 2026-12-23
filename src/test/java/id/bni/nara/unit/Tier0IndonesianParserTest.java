@@ -129,6 +129,14 @@ class Tier0IndonesianParserTest {
     }
 
     @Test
+    void keepsThePurposeAndLoneLettersOutOfTheRecipient() {
+        assertThat(parser.parse("transfer ke siti 50rb buat bayar utang").recipientAlias()).isEqualTo("siti");
+        assertThat(parser.parse("kirim siti 50rb untuk jajan").recipientAlias()).isEqualTo("siti");
+        assertThat(parser.parse("transfer ke s 50rb").recipientAlias()).isNull();
+        assertThat(parser.parse("transfre ke siti limapuluh ribu").amount()).isEqualTo(50_000L);
+    }
+
+    @Test
     void stripsTrailingConversationalFillersFromRecipient() {
         assertThat(parser.parse("transfer ke andi 200k aja").recipientAlias()).isEqualTo("andi");
         assertThat(parser.parse("kirim ke budi 50rb deh").recipientAlias()).isEqualTo("budi");

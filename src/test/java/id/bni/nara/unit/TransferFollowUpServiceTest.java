@@ -6,9 +6,11 @@ import id.bni.nara.module.accounts.model.entity.Account;
 import id.bni.nara.module.accounts.repository.AccountRepository;
 import id.bni.nara.module.assistant.mapper.AssistantMapper;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.ConfirmationReplyEnum;
 import id.bni.nara.module.assistant.model.dto.internal.ActiveDraft;
 import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
+import id.bni.nara.module.assistant.model.dto.internal.PendingTransferSlot;
 import id.bni.nara.module.assistant.model.dto.internal.SuggestedRecipient;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
 import id.bni.nara.module.assistant.parser.TransferFollowUpParser;
@@ -210,6 +212,24 @@ class TransferFollowUpServiceTest {
                 .thenReturn(Optional.of(corruptRow));
 
         assertThat(service.findPendingSuggestion("usr_01", "ses_bad")).isEmpty();
+    }
+
+    @Test
+    void findPendingTransferSlot_unknownNameWithoutAmountAndFreshTopupDraftAreBothResumable() {
+        LatestSessionIntentProjection notFound = mock(LatestSessionIntentProjection.class);
+        when(notFound.getOutcomeCode()).thenReturn(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name());
+        when(notFound.isFreshFlag()).thenReturn(true);
+        when(assistantIntentLogRepository.findLatestByUserIdAndSessionId("usr_01", "ses_nf")).thenReturn(Optional.of(notFound));
+        assertThat(service.findPendingTransferSlot("usr_01", "ses_nf")).contains(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null, null));
+
+        LatestSessionIntentProjection topupDraft = mock(LatestSessionIntentProjection.class);
+        when(topupDraft.getOutcomeCode()).thenReturn(AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name());
+        when(topupDraft.getExtractedAlias()).thenReturn("GOPAY");
+        when(topupDraft.isFreshFlag()).thenReturn(true);
+        when(assistantIntentLogRepository.findLatestByUserIdAndSessionId("usr_01", "ses_tu")).thenReturn(Optional.of(topupDraft));
+        assertThat(service.findPendingTransferSlot("usr_01", "ses_tu")).contains(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT, "GOPAY", null));
     }
 
     @Test

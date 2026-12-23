@@ -61,9 +61,12 @@ public class AssistantIntentResolver {
     /** Reply that is only a number, e.g. "200" or "Rp 200": the transfer service then asks for a unit. */
     private static final Pattern BARE_NUMBER_REPLY =
             Pattern.compile("(?i)\\s*(?:rp\\.?\\s*)?\\d{1,3}\\s*(?:aja|saja|ya)?\\s*");
+    /** "maksudnya siti", "eh salah, ke siti", "bukan cakra, siti": the name after it answers the recipient question. */
+    private static final String CORRECTION_PREFIX =
+            "(?:eh\\s+|salah,?\\s+)*(?:(?:maksud(?:nya|ku|\\s+(?:saya|aku|gue|gw))?|bukan\\s+\\p{L}+,?)\\s+)?";
     /** Reply that looks like a recipient name: 1-4 words of letters, optionally after "ke". */
     private static final Pattern NAME_REPLY =
-            Pattern.compile("(?i)\\s*(?:(?:ke|buat|untuk)\\s+)?\\p{L}+(?:\\s+\\p{L}+){0,3}\\s*");
+            Pattern.compile("(?i)\\s*(?:" + CORRECTION_PREFIX + ")?(?:(?:ke|buat|untuk)\\s+)?\\p{L}+(?:\\s+\\p{L}+){0,3}\\s*");
 
     private final Tier0IndonesianParser tier0Parser;
     private final RecipientSlotResolver recipientSlotResolver;
@@ -370,7 +373,8 @@ public class AssistantIntentResolver {
                 && transferFollowUpParser.classifyReply(message) == ConfirmationReplyEnum.NONE
                 && AssistantMenuShortcutEnum.match(message).isEmpty();
         if (answersRecipient) {
-            String recipient = namedRecipient != null ? namedRecipient : message.replaceFirst("(?i)^(?:ke|buat|untuk)\\s+", "");
+            String recipient = namedRecipient != null ? namedRecipient
+                    : message.trim().replaceFirst("(?i)^(?:" + CORRECTION_PREFIX + ")?(?:ke|buat|untuk)?\\s*", "");
             context.applyPendingTransferSlot(recipient.trim(), pending.get().amount());
         }
     }

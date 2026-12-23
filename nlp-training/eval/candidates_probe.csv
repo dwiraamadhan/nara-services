@@ -1,0 +1,59 @@
+TEXT,LABEL
+tf dina 50rb,TRANSFER
+tf cakra 100rb,TRANSFER
+tf rina 75rb,TRANSFER
+tf joko 30rb,TRANSFER
+transfer bunga 50rb,TRANSFER
+transfer bintang 100rb,TRANSFER
+transfer cahaya 200rb,TRANSFER
+send 50k to siti,TRANSFER
+kirim siti 50rb dong,TRANSFER
+transfer ke siti 50rb buat bayar utang,TRANSFER
+kirim siti 50rb untuk jajan,TRANSFER
+transfer 50rb buat siti,TRANSFER
+transfre ke siti limapuluh ribu,TRANSFER
+trasnfer ke sitti 50 rb,TRANSFER
+transfer ke siti setengah juta,TRANSFER
+tolong transferin siti 100 ribu ya,TRANSFER
+"transfer ke siti 1,5jt",TRANSFER
+"transfer ke siti Rp50.000,-",TRANSFER
+transfer ke siti dua ratus lima puluh ribu,TRANSFER
+kirimin budi duaratus ribu,TRANSFER
+transfer ke andi 75rb soalnya patungan,TRANSFER
+kirim salam ke ibu,OUT_OF_SCOPE
+kirim foto ke budi,OUT_OF_SCOPE
+kirim pesan ke rina,OUT_OF_SCOPE
+kirim doa buat nenek,OUT_OF_SCOPE
+transfer energi ke kamu,OUT_OF_SCOPE
+transfer bunga,OUT_OF_SCOPE
+transfer bintang,OUT_OF_SCOPE
+transfer ilmu ke murid,OUT_OF_SCOPE
+transfer pemain bola,OUT_OF_SCOPE
+kirim lokasi ke ayah,OUT_OF_SCOPE
+kirim stiker ke grup,OUT_OF_SCOPE
+kirim undangan ke teman,OUT_OF_SCOPE
+kirim kabar ke ibu,OUT_OF_SCOPE
+kirim video ke adik,OUT_OF_SCOPE
+kirim file ke kantor,OUT_OF_SCOPE
+kamu siapa,OUT_OF_SCOPE
+nara itu apa sih,OUT_OF_SCOPE
+check my balance,OUT_OF_SCOPE
+transfer data ke laptop,OUT_OF_SCOPE
+kirim email ke dosen,OUT_OF_SCOPE
+top ap gopay seratus rb,TOPUP_EWALLET
+isi ovo 25k,TOPUP_EWALLET
+topup gopay 100rb dong,TOPUP_EWALLET
+isi saldo linkaja 50rb,TOPUP_EWALLET
+tolong isiin ovo 30 ribu,TOPUP_EWALLET
+mutsi bulan lalu,MUTATION_QUERY
+pengeluaran makan minggu ini,MUTATION_QUERY
+berapa pemasukan bulan lalu,MUTATION_QUERY
+pengeluaran tahun ini,MUTATION_QUERY
+total belanja tahun lalu,MUTATION_QUERY
+pengeluaranku tahun 2025 berapa,MUTATION_QUERY
+kok duitku cepet abis ya,SPENDING_ANOMALY
+aku boros ga sih bulan ini,SPENDING_ANOMALY
+kenapa pengeluaranku naik terus,SPENDING_ANOMALY
+quest ku gimana,QUEST_PROGRESS
+misi hari ini apa,QUEST_PROGRESS
+progres tantanganku sampai mana,QUEST_PROGRESS

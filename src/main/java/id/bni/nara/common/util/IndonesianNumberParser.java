@@ -59,8 +59,13 @@ public final class IndonesianNumberParser {
         List<String> words = new ArrayList<>();
         Matcher m = TOKEN.matcher(lower);
         while (m.find()) {
-            tokens.add(new int[]{m.start(), m.end()});
-            words.add(m.group());
+            List<String> parts = splitJoinedNumberWord(m.group());
+            int at = m.start();
+            for (String part : parts) {
+                tokens.add(new int[]{at, at + part.length()});
+                words.add(part);
+                at += part.length();
+            }
         }
 
         int i = 0;
@@ -105,6 +110,35 @@ public final class IndonesianNumberParser {
         }
         out.append(text, cursor, text.length());
         return out.toString();
+    }
+
+    /**
+     * Speech-to-text often joins number words: "limapuluh" -> [lima, puluh], "duaratusribu" -> [dua, ratus, ribu].
+     * A word is split only when it is made entirely of two or more number words; anything else stays whole.
+     */
+    public static List<String> splitJoinedNumberWord(String w) {
+        if (isNumberWord(w) || COLLOQUIAL.containsKey(w) || w.length() < 6 || !Character.isLetter(w.charAt(0))) {
+            return List.of(w);
+        }
+        List<String> parts = splitInto(w, 0);
+        return parts != null && parts.size() >= 2 ? parts : List.of(w);
+    }
+
+    private static List<String> splitInto(String w, int from) {
+        if (from == w.length()) {
+            return new ArrayList<>();
+        }
+        for (int end = w.length(); end > from; end--) {
+            String head = w.substring(from, end);
+            if (isNumberWord(head)) {
+                List<String> rest = splitInto(w, end);
+                if (rest != null) {
+                    rest.addFirst(head);
+                    return rest;
+                }
+            }
+        }
+        return null;
     }
 
     private static boolean isNumberWord(String w) {

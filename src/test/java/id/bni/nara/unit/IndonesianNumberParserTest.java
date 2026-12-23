@@ -91,6 +91,16 @@ class IndonesianNumberParserTest {
     }
 
     @Test
+    void splitsNumberWordsThatSpeechToTextJoined() {
+        assertThat(parser.parseIndonesianAmount("kirim limapuluh ribu")).isEqualTo(50_000L);
+        assertThat(parser.parseIndonesianAmount("transfer duaratus ribu")).isEqualTo(200_000L);
+        assertThat(parser.parseIndonesianAmount("transfer seratusribu")).isEqualTo(100_000L);
+        // Ordinary words that merely start with a number word stay whole.
+        assertThat(IndonesianNumberParser.splitJoinedNumberWord("limarta")).containsExactly("limarta");
+        assertThat(IndonesianNumberParser.splitJoinedNumberWord("duanya")).containsExactly("duanya");
+    }
+
+    @Test
     void stripsAmountPhrasesButKeepsNames() {
         assertThat(IndonesianNumberParser.stripAmountPhrases("ke dewi dua ratus lima puluh ribu").trim())
                 .isEqualTo("ke dewi");

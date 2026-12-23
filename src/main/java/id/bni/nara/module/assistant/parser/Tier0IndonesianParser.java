@@ -86,13 +86,18 @@ public class Tier0IndonesianParser {
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern RECIPIENT_KE = Pattern.compile(
-            "(?:transfer|kirim|tf|trf)?\\s*(?:ke|buat|untuk)\\s+([a-zA-Z\\s]{2,30})",
+            // "buat/untuk" names the recipient only right after the verb; later it is the purpose ("50rb untuk jajan").
+            "(?:(?:transfer|kirim|tf|trf)\\w*\\s+(?:buat|untuk)|\\bke)\\s+([a-zA-Z\\s]{2,30})",
             Pattern.CASE_INSENSITIVE
     );
     /** Words that follow a transfer verb without being a recipient: "kirim duit", "transfer lagi". */
     private static final Set<String> NOT_A_NAME_AFTER_VERB = Set.of(
-            "duit", "uang", "dana", "saldo", "lagi", "pakai", "pake", "via", "lewat", "dari", "sama", "juga", "dong"
+            "duit", "uang", "dana", "saldo", "lagi", "pakai", "pake", "via", "lewat", "dari", "sama", "juga", "dong",
+            "ke", "buat", "untuk"
     );
+    /** "ke siti buat bayar utang": what follows the name is the purpose, not part of the name. */
+    private static final Pattern TRAILING_PURPOSE = Pattern.compile(
+            "\\s+(?:buat|untuk|utk|bwt|soalnya|karena|krn|biar)\\b.*$", Pattern.CASE_INSENSITIVE);
     /** "tf moci 200rb", "kirimin uang moci 50rb": the name right after the verb when there is no "ke". */
     private static final Pattern RECIPIENT_AFTER_VERB = Pattern.compile(
             "\\b(?:transfer(?:in|kan)?|kirim(?:in|kan)?|ngirim(?:in)?|tf(?:in|kan)?|trf(?:in)?)\\s+"
@@ -408,12 +413,12 @@ public class Tier0IndonesianParser {
 
         Matcher m = RECIPIENT_KE.matcher(cleaned);
         if (m.find()) {
-            String candidate = m.group(1).trim().replaceAll("\\s+", " ");
+            String candidate = TRAILING_PURPOSE.matcher(m.group(1).trim()).replaceFirst("").replaceAll("\\s+", " ");
             return candidate.length() >= 2 ? candidate : null;
         }
         m = RECIPIENT_AFTER_VERB.matcher(cleaned);
         if (m.find()) {
-            String candidate = m.group(1).trim().replaceAll("\\s+", " ");
+            String candidate = TRAILING_PURPOSE.matcher(m.group(1).trim()).replaceFirst("").replaceAll("\\s+", " ");
             String firstWord = candidate.split(" ")[0].toLowerCase(Locale.ROOT);
             return candidate.length() >= 2 && !NOT_A_NAME_AFTER_VERB.contains(firstWord) ? candidate : null;
         }

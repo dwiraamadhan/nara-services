@@ -103,6 +103,10 @@ class EdgeCaseTest {
             "makasih ya nara | ACKNOWLEDGEMENT",
             "terima kasih | ACKNOWLEDGEMENT",
             "halo nara | GREETING",
+            "kamu siapa | GREETING",
+            "nara itu apa sih | GREETING",
+            "who are you | GREETING",
+            "siapa kamu? | GREETING",
             "selamat pagi | GREETING",
             "oke transfer ke andi 50rb | NONE",
             // ordinary commands stay untouched

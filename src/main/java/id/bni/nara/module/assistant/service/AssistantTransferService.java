@@ -98,7 +98,7 @@ public class AssistantTransferService {
         }
         if (!isPositiveAmount(amount)) {
             if (findRecipientMatchesWithFuzzyFallback(userId, recipientQuery, chatRequest.message()).matches().isEmpty()) {
-                return unknownRecipientWithoutAmount(intentId, recipientQuery, chatRequest.message());
+                return unknownRecipientWithoutAmount(intentId, recipientQuery, chatRequest.message(), persistIntentNow);
             }
             persistIntentNow.accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT.name(), null);
             return clarificationResponse(intentId, askAmountReply(recipientQuery, chatRequest.message()));
@@ -116,7 +116,7 @@ public class AssistantTransferService {
             return resolution.earlyResponse();
         }
         if (resolution.recipient() == null) {
-            return notFoundRecipientResponse(intentId, recipientQuery);
+            return notFoundRecipientResponse(intentId, recipientQuery, persistIntentNow);
         }
 
         return prepareTransferDraftResponse(
@@ -254,7 +254,7 @@ public class AssistantTransferService {
             return RecipientResolutionResult.resolved(matchedRecipients.getFirst());
         }
         if (failOnNotFound) {
-            return RecipientResolutionResult.earlyResponse(notFoundRecipientResponse(intentId, recipientQuery));
+            return RecipientResolutionResult.earlyResponse(notFoundRecipientResponse(intentId, recipientQuery, persistIntentNow));
         }
         return RecipientResolutionResult.unresolved();
     }
@@ -510,7 +510,8 @@ public class AssistantTransferService {
      * is pointless. The model decides only here, after the contact list has ruled out a name (a contact called
      * "Cahaya" never reaches this point, whatever the model thinks of the word).
      */
-    private AssistantChatResponse unknownRecipientWithoutAmount(String intentId, String query, String message) {
+    private AssistantChatResponse unknownRecipientWithoutAmount(
+            String intentId, String query, String message, BiConsumer<String, AssistantPayload> persistIntentNow) {
         boolean modelSaysOutOfScope = aiProviderRouter.onnxAnalysisForRouting(message)
                 .map(OnnxLocalNluProvider.Analysis::detail)
                 .filter(d -> "OUT_OF_SCOPE".equals(d.rawLabel()) && d.p1() >= NluRoutingPolicy.OOS_TRUST_P1)
@@ -519,12 +520,17 @@ public class AssistantTransferService {
             return AssistantChatResponse.of(intentId, AssistantIntentTypeEnum.OUT_OF_SCOPE,
                     AssistantReplyMessageEnum.OUT_OF_SCOPE.getTemplate(), null);
         }
+        // Remembered for 5 minutes, so "maksudnya siti" picks the transfer up with the right name.
+        persistIntentNow.accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
         return AssistantChatResponse.of(intentId, AssistantIntentTypeEnum.NOT_FOUND,
                 AssistantReplyMessageEnum.TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT.format(query),
                 assistantMapper.toNotFoundPayload(query));
     }
 
-    private AssistantChatResponse notFoundRecipientResponse(String intentId, String query) {
+    private AssistantChatResponse notFoundRecipientResponse(
+            String intentId, String query, BiConsumer<String, AssistantPayload> persistIntentNow) {
+        // Keeps the amount for 5 minutes, so a reply of just the correct name finishes the draft.
+        persistIntentNow.accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
         return AssistantChatResponse.of(
                 intentId,
                 AssistantIntentTypeEnum.NOT_FOUND,

@@ -5,6 +5,7 @@ import id.bni.nara.module.accounts.model.entity.Account;
 import id.bni.nara.module.accounts.repository.AccountRepository;
 import id.bni.nara.module.assistant.mapper.AssistantMapper;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.dto.internal.ActiveDraft;
 import id.bni.nara.module.assistant.model.dto.internal.FollowUpSlots;
 import id.bni.nara.module.assistant.model.dto.internal.PendingSuggestion;
@@ -85,11 +86,17 @@ public class TransferFollowUpService {
                         return Optional.of(new PendingTransferSlot(
                                 AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT, row.getExtractedAlias(), null));
                     }
-                    if (AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name().equals(row.getOutcomeCode())
-                            && row.getExtractedAmount() != null) {
+                    if (AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name().equals(row.getOutcomeCode())
+                            && row.getExtractedAlias() != null) {
+                        // A top-up draft was just shown: "jadi 70rb" re-drafts the same e-wallet.
+                        return Optional.of(new PendingTransferSlot(
+                                AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT, row.getExtractedAlias(), null));
+                    }
+                    if (AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name().equals(row.getOutcomeCode())) {
+                        // No amount yet when the first name was unknown ("transfer cakra"): the next reply asks for it.
                         return Optional.of(new PendingTransferSlot(
                                 AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT, null,
-                                row.getExtractedAmount().longValue()));
+                                row.getExtractedAmount() == null ? null : row.getExtractedAmount().longValue()));
                     }
                     return Optional.empty();
                 });
