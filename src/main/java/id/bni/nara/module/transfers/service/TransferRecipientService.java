@@ -258,6 +258,7 @@ public class TransferRecipientService {
         List<Account> activeAccounts = accountRepository
                 .findByUserIdAndStatusOrderByIsPrimaryDescAccountNumberAsc(
                         activeUser.getId(), AccountStatusEnum.ACTIVE.name());
+
         Optional<Bank> homeBankOpt = bankRepository.findFirstByIsHomeBankAndIsActive(
                 TransferFlagEnum.ACTIVE.getValue(), TransferFlagEnum.ACTIVE.getValue());
 
