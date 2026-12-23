@@ -2,6 +2,7 @@ package id.bni.nara.module.assistant.parser;
 
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -18,13 +19,56 @@ import java.util.regex.Pattern;
  *   <li>{@link Kind#FUTURE_SCHEDULE}: "besok transfer ke andi 100rb" (scheduling is not supported)</li>
  *   <li>{@link Kind#MULTI_AMOUNT}: "transfer ke andi 50rb terus isi gopay 20rb"</li>
  *   <li>{@link Kind#NON_MONEY_OBJECT}: "kirim salam ke siti", "transfer energi" (the object is not money)</li>
+ *   <li>Fixed replies, see {@link #FIXED_REPLY_RULES}: PIN typed in chat, judi online / pinjol, game top-up,
+ *       asking for money instead of sending it, a negative amount, an unsaved account number, a mutation
+ *       period that has not happened yet or spans a year</li>
  *   <li>{@link Kind#ACKNOWLEDGEMENT} / {@link Kind#GREETING}: "oke makasih", "halo nara"</li>
  * </ul>
  */
 @Component
 public class ConversationEdgeCases {
 
-    public enum Kind { NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING }
+    public enum Kind {
+        NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING,
+        PIN_SHARED, PIN_HELP, RISKY_FINANCE, GAME_TOPUP, MONEY_REQUEST, NEGATIVE_AMOUNT, UNSAVED_ACCOUNT_NUMBER,
+        FUTURE_PERIOD, YEAR_PERIOD
+    }
+
+    private record Rule(Kind kind, Pattern pattern) {
+    }
+
+    private static final String VERB = "(?:transfer|kirim|ngirim|tf|trf|isi|top\\s*-?up)\\w*";
+    private static final String MUTATION = "(?:mutasi|riwayat|transaksi|pengeluaran\\w*|pemasukan\\w*|histori|history)";
+    private static final String MONTH = "(?:jan(?:uari)?|feb(?:ruari)?|mar(?:et)?|apr(?:il)?|mei|jun(?:i)?|jul(?:i)?"
+            + "|agu(?:stus)?|agt|sep(?:tember)?|okt(?:ober)?|nov(?:ember)?|des(?:ember)?)";
+
+    /**
+     * Messages that get a fixed reply and never a draft, matched on the raw lowercase text (the typo
+     * normaliser could turn "togel" into a known word) before every other rule. First match wins, so the
+     * PIN warning beats everything else in the same message.
+     */
+    private static final List<Rule> FIXED_REPLY_RULES = List.of(
+            new Rule(Kind.PIN_SHARED, Pattern.compile("\\bpin(?:ku|nya)?\\b\\D{0,15}\\b\\d{4,8}\\b")),
+            new Rule(Kind.PIN_HELP, Pattern.compile(
+                    "\\b(?:ganti|ubah|reset|lupa|buka\\s+blokir)\\s+pin\\b|\\bpin(?:ku|nya)?\\s+(?:ke|ter)?(?:blokir|kunci|kekunci)\\b")),
+            new Rule(Kind.RISKY_FINANCE, Pattern.compile(
+                    "\\b(?:judi|judol|togel|kasino|casino|taruhan|betting|slot\\s*(?:gacor|online|\\d+)|deposit\\s+slot"
+                            + "|bandar\\s+(?:togel|judi|bola)|pinjol|pinjaman\\s+online)\\b")),
+            new Rule(Kind.GAME_TOPUP, Pattern.compile(
+                    "\\b(?:top\\s*-?up|isi|beli)\\s+(?:game|ml|mlbb|ff|free\\s*fire|pubg|genshin|valorant|roblox)\\b"
+                            + "|\\b(?:beli\\s+)?diamond\\s+(?:ml|mlbb|ff)\\b|\\bbeli\\s+diamond\\b")),
+            new Rule(Kind.MONEY_REQUEST, Pattern.compile(
+                    "\\bminta\\s+(?:uang|duit|dana|kiriman|transferan)\\b|\\bminta\\s+(?:transfer|tf|kirim)\\w*\\s+dari\\b"
+                            + "|\\btagih(?:in|kan)?\\b|\\bpinj[ae]m\\w*\\s+(?:uang|duit)\\s+(?:ke|dari)\\s+\\p{L}"
+                            + "|\\b(?:transfer|kirim|tf)\\w*\\s+dari\\s+\\p{L}+(?:\\s+\\p{L}+)?\\s+ke\\s+(?:rekening\\s+)?(?:aku|saya|gue|gw|ku)\\b")),
+            new Rule(Kind.NEGATIVE_AMOUNT, Pattern.compile("\\b" + VERB + "\\b.*(?:^|[\\s(])(?:-|minus\\s+)\\s*\\d")),
+            new Rule(Kind.UNSAVED_ACCOUNT_NUMBER, Pattern.compile(
+                    "\\b(?:transfer|kirim|ngirim|tf|trf)\\w*\\b.*\\bke\\s+(?:no(?:mor)?\\.?\\s+)?(?:rek(?:ening)?\\.?\\s+|hp\\s+)?\\d{6,}\\b")),
+            new Rule(Kind.FUTURE_PERIOD, Pattern.compile(
+                    "\\b" + MUTATION + "\\b.*\\b(?:(?:bulan|minggu|pekan|tahun)\\s+depan|besok|lusa)\\b")),
+            new Rule(Kind.YEAR_PERIOD, Pattern.compile(
+                    "^(?!.*\\b" + MONTH + "\\b).*\\b" + MUTATION + "\\b.*\\btahun\\s+(?:\\d{4}|lalu|kemarin|kemaren)\\b"))
+    );
 
     private static final Pattern TX_VERB = Pattern.compile(
             "\\b(transfer(?:in|kan)?|kirim(?:in|kan)?|tf|trf|isi|topup|top-up|top up|bayar(?:in)?)\\b");
@@ -95,7 +139,13 @@ public class ConversationEdgeCases {
         if (message == null || message.isBlank()) {
             return Kind.NONE;
         }
-        String lower = parser.normalizeTypos(message.toLowerCase().trim());
+        String raw = message.toLowerCase().trim();
+        for (Rule rule : FIXED_REPLY_RULES) {
+            if (rule.pattern().matcher(raw).find()) {
+                return rule.kind();
+            }
+        }
+        String lower = parser.normalizeTypos(raw);
         boolean txVerb = TX_VERB.matcher(lower).find();
 
         Matcher cancel = CANCEL.matcher(lower);

@@ -83,6 +83,24 @@ public enum AssistantReplyMessageEnum {
             "Tidak ada nama \"%s\" di kontak kamu. Apa mungkin yang kamu maksud salah satu dari ini? Pilih kontaknya di bawah atau sebutkan namanya ya."),
     TRANSFER_DISAMBIGUATION_PROMPT(
             "Saya menemukan lebih dari satu penerima bernama \"%s\". Pilih salah satu di bawah ini ya:"),
+    PIN_SHARED_IN_CHAT(
+            "Jangan kirim PIN lewat chat ya, termasuk ke NARA. PIN hanya diketik di layar Konfirmasi, jadi pesan ini tidak aku proses. Kalau PIN-mu sempat dilihat orang lain, segera ganti lewat layanan pelanggan BNI atau kantor cabang."),
+    PIN_HELP_UNAVAILABLE(
+            "Ganti, reset, atau buka blokir PIN belum bisa lewat NARA. Hubungi layanan pelanggan BNI atau datang ke kantor cabang terdekat. Kalau PIN terkunci karena salah 3 kali, tunggu 15 menit lalu coba lagi."),
+    RISKY_FINANCE_REFUSED(
+            "Maaf, aku tidak bisa membantu transaksi judi online maupun pinjaman online (pinjol). Aku bisa bantu transfer ke kontakmu, isi e-wallet, dan cek pengeluaranmu."),
+    GAME_TOPUP_UNAVAILABLE(
+            "Top up game belum tersedia di NARA. Untuk sekarang aku bisa isi saldo e-wallet, misalnya \"isi gopay 50rb\"."),
+    MONEY_REQUEST_UNAVAILABLE(
+            "Aku cuma bisa kirim uang dari rekeningmu, belum bisa meminta atau menagih uang dari orang lain. Kalau mau kirim, sebutkan nama kontak dan nominalnya, misalnya \"transfer ke Siti 50rb\"."),
+    NEGATIVE_AMOUNT(
+            "Nominalnya harus lebih dari Rp0 ya. Tulis tanpa tanda minus, misalnya \"50rb\"."),
+    UNSAVED_ACCOUNT_NUMBER(
+            "Transfer ke nomor rekening atau nomor HP yang belum tersimpan belum bisa lewat chat. Pakai menu Transfer untuk rekening baru dan simpan sebagai kontak, setelah itu kamu bisa kirim lewat NARA dengan menyebut namanya."),
+    MUTATION_FUTURE_PERIOD(
+            "Periode itu belum terjadi, jadi belum ada transaksinya. Coba \"pengeluaran bulan ini\" atau \"mutasi 7 hari terakhir\"."),
+    MUTATION_YEAR_PERIOD(
+            "Aku bisa cek mutasi per bulan (misalnya \"pengeluaran November\") atau sampai 3 bulan terakhir. Rekap setahun penuh belum tersedia lewat chat."),
     TRANSFER_NON_MONEY_OBJECT(
             "Aku cuma bisa kirim uang, bukan %s 😄 Kalau mau transfer, sebutkan nama kontak dan nominalnya, misalnya \"transfer ke Siti 50rb\"."),
     TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT(

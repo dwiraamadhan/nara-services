@@ -47,6 +47,15 @@ public class AssistantEdgeCaseHandler {
             case NON_MONEY_OBJECT -> Optional.of(generalHelpReply(ParsedAction.UNKNOWN,
                     AssistantReplyMessageEnum.TRANSFER_NON_MONEY_OBJECT.format(
                             conversationEdgeCases.nonMoneyObject(message).orElse("itu"))));
+            case PIN_SHARED -> fixed(AssistantReplyMessageEnum.PIN_SHARED_IN_CHAT);
+            case PIN_HELP -> fixed(AssistantReplyMessageEnum.PIN_HELP_UNAVAILABLE);
+            case RISKY_FINANCE -> fixed(AssistantReplyMessageEnum.RISKY_FINANCE_REFUSED);
+            case GAME_TOPUP -> fixed(AssistantReplyMessageEnum.GAME_TOPUP_UNAVAILABLE);
+            case MONEY_REQUEST -> fixed(AssistantReplyMessageEnum.MONEY_REQUEST_UNAVAILABLE);
+            case NEGATIVE_AMOUNT -> fixed(AssistantReplyMessageEnum.NEGATIVE_AMOUNT);
+            case UNSAVED_ACCOUNT_NUMBER -> fixed(AssistantReplyMessageEnum.UNSAVED_ACCOUNT_NUMBER);
+            case FUTURE_PERIOD -> fixed(AssistantReplyMessageEnum.MUTATION_FUTURE_PERIOD);
+            case YEAR_PERIOD -> fixed(AssistantReplyMessageEnum.MUTATION_YEAR_PERIOD);
             case GREETING -> Optional.of(generalHelpReply(
                     ParsedAction.UNKNOWN, AssistantReplyMessageEnum.GREETING_WELCOME));
             case ACKNOWLEDGEMENT -> handleAcknowledgement(userId, req.sessionId());
@@ -81,6 +90,10 @@ public class AssistantEdgeCaseHandler {
                 .map(draft -> AssistantReplyMessageEnum.ACKNOWLEDGEMENT_PENDING_DRAFT.format(draft.holderName()))
                 .orElseGet(AssistantReplyMessageEnum.ACKNOWLEDGEMENT_IDLE::getTemplate);
         return Optional.of(generalHelpReply(ParsedAction.UNKNOWN, reply));
+    }
+
+    private Optional<AssistantEdgeReply> fixed(AssistantReplyMessageEnum messageEnum) {
+        return Optional.of(generalHelpReply(ParsedAction.UNKNOWN, messageEnum));
     }
 
     private AssistantEdgeReply generalHelpReply(ParsedAction action, AssistantReplyMessageEnum messageEnum) {

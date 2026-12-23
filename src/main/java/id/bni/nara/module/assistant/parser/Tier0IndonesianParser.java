@@ -110,10 +110,13 @@ public class Tier0IndonesianParser {
     /** Words that alone mean "show me my transactions". */
     private static final Pattern P_MUTATION_STRONG = Pattern.compile(
             "\\b(habis berapa|pengeluaran\\w*|pemasukan\\w*|mutasi|transaksi|jajan|riwayat|uang masuk|uang keluar)\\b");
-    /** Words that only count together with a money word: "berapa jarak ke bulan" is not a mutation query. */
+    /**
+     * Words that only count together with a money word: "berapa jarak ke bulan" is not a mutation query.
+     * "saldo" is not one of them: "cek saldo" asks for the balance (menu shortcut), not for spending.
+     */
     private static final Pattern P_MUTATION_WEAK = Pattern.compile("\\b(berapa|cek)\\b");
     private static final Pattern P_MONEY_CONTEXT = Pattern.compile(
-            "\\b(uang|duit|duitku|saldo|gaji|belanja|belanjaan|beli|kopi|ngopi|makan|makanan|minuman|transport|bensin|ojek"
+            "\\b(uang|duit|duitku|gaji|belanja|belanjaan|beli|kopi|ngopi|makan|makanan|minuman|transport|bensin|ojek"
                     + "|kategori|rekening|tabungan|dompet|hiburan|langganan|tagihan|listrik|pulsa|kuota|keuangan|kas"
                     + "|ewallet|e-wallet|gopay|ovo|linkaja)\\b");
     private static final String TRANSFER_VERBS =
