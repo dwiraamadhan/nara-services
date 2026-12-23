@@ -48,6 +48,7 @@ public enum AssistantReplyMessageEnum {
     ALL_EXPENSES_LABEL("Semua Pengeluaran"),
     EWALLET_FALLBACK_LABEL("E-Wallet"),
     TOPUP_MULTI_CATEGORY_LABEL("Top-Up E-Wallet"),
+    EWALLET_PROVIDER_UNSUPPORTED("Aku belum mendukung isi ulang %s. Yang bisa aku bantu saat ini: %s."),
     TOPUP_WALLET_NOT_FOUND_GENERIC("Belum ada akun e-wallet yang tertaut di rekeningmu."),
     TOPUP_WALLET_NOT_FOUND_BY_PROVIDER("Belum ada akun e-wallet %s yang tertaut di rekeningmu."),
     TOPUP_SELECT_WALLET_PROMPT("Pilih akun e-wallet tujuan yang ingin diisi ulang:"),

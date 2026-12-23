@@ -440,6 +440,33 @@ class AssistantEwalletTopupServiceUnitTest {
     }
 
     @Test
+    void handleTopupEwalletIntent_inactiveProviderIsUnsupportedAndListsTheActiveOnes() {
+        EwalletProvider dana = provider("DANA", 0, 0L, 10_000L, 10_000_000L);
+        dana.setAliasesCsv("dana");
+        dana.setProviderName("DANA");
+        EwalletProvider gopay = provider("GOPAY", 1, 1500L, 10_000L, 10_000_000L);
+        gopay.setAliasesCsv("gopay");
+        gopay.setProviderName("GoPay");
+        EwalletProvider ovo = provider("OVO", 1, 1500L, 10_000L, 10_000_000L);
+        ovo.setAliasesCsv("ovo");
+        when(ewalletProviderRepository.findAllByOrderByProviderNameAsc()).thenReturn(List.of(dana, gopay, ovo));
+        when(ewalletProviderRepository.findById("DANA")).thenReturn(Optional.of(dana));
+
+        @SuppressWarnings("unchecked")
+        BiConsumer<String, AssistantPayload> noopPersist = mock(BiConsumer.class);
+        AssistantChatResponse response = draftService.handleTopupEwalletIntent(
+                "usr_01", "intent_dana",
+                new AssistantChatRequest("ses_15", "isi dana 50rb", null, null, null),
+                null, null, 50_000L, noopPersist
+        );
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.GENERAL_HELP.name());
+        assertThat(response.replyText())
+                .isEqualTo(AssistantReplyMessageEnum.EWALLET_PROVIDER_UNSUPPORTED.format("DANA", "GoPay, OVO"));
+        verifyNoInteractions(ewalletAccountRepository);
+    }
+
+    @Test
     void handleTopupEwalletIntent_treatsUnlinkedWalletAsNotFound() {
         EwalletAccount linkAja = ewalletAccount("tb_linkaja_01", "LINKAJA", "LinkAja");
         linkAja.setIsLinked(0);

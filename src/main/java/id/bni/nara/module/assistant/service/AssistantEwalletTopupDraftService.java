@@ -75,6 +75,10 @@ public class AssistantEwalletTopupDraftService {
         if (providerCode == null) {
             providerCode = resolveProviderFromAliases(chatRequest.message()).orElse(null);
         }
+        Optional<AssistantChatResponse> unsupported = unsupportedProviderResponse(intentId, providerCode);
+        if (unsupported.isPresent()) {
+            return unsupported.get();
+        }
         List<EwalletAccount> matchingWallets = resolveTargetWallets(
                 userId, providerCode, chatRequest.selectedOptionId(), walletLabelHint
         );
@@ -144,6 +148,25 @@ public class AssistantEwalletTopupDraftService {
         return handleTopupEwalletIntent(
                 userId, intentId, formRequest, wallet.getProviderCode(), null, inquiryRequest.amount(), persistIntentNow
         );
+    }
+
+    /** A provider admins keep inactive (EWALLET_PROVIDERS.is_active = 0): say so and list the ones NARA can top up. */
+    private Optional<AssistantChatResponse> unsupportedProviderResponse(String intentId, String providerCode) {
+        if (providerCode == null) {
+            return Optional.empty();
+        }
+        return ewalletProviderRepository.findById(providerCode.toUpperCase(Locale.ROOT))
+                .filter(provider -> !provider.isActiveProvider())
+                .map(provider -> new AssistantChatResponse(
+                        intentId,
+                        AssistantIntentTypeEnum.GENERAL_HELP.name(),
+                        AssistantReplyMessageEnum.EWALLET_PROVIDER_UNSUPPORTED.format(
+                                provider.getProviderName(),
+                                ewalletProviderRepository.findAllByOrderByProviderNameAsc().stream()
+                                        .filter(EwalletProvider::isActiveProvider)
+                                        .map(EwalletProvider::getProviderName)
+                                        .collect(Collectors.joining(", "))),
+                        null));
     }
 
     private AssistantChatResponse buildWalletNotFoundResponse(String intentId, String providerCode) {

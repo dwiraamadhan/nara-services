@@ -117,16 +117,21 @@ WHEN NOT MATCHED THEN
 -- 7b. EWALLET_PROVIDERS (parent master required by V6 fk_ewallet_provider on fresh DB)
 MERGE INTO EWALLET_PROVIDERS t
 USING (
-    SELECT 'GOPAY' AS provider_code, 'GoPay' AS provider_name, 'gopay' AS aliases_csv FROM DUAL
+    SELECT 'GOPAY' AS provider_code, 'GoPay' AS provider_name, 'gopay' AS aliases_csv, 1 AS is_active FROM DUAL
     UNION ALL
-    SELECT 'OVO', 'OVO', 'ovo' FROM DUAL
+    SELECT 'OVO', 'OVO', 'ovo', 1 FROM DUAL
     UNION ALL
-    SELECT 'LINKAJA', 'LinkAja!', 'linkaja' FROM DUAL
+    SELECT 'LINKAJA', 'LinkAja!', 'linkaja', 1 FROM DUAL
+    -- Known but not supported yet: chat answers "belum didukung" instead of opening the wallet picker.
+    UNION ALL
+    SELECT 'DANA', 'DANA', 'dana', 0 FROM DUAL
+    UNION ALL
+    SELECT 'SHOPEEPAY', 'ShopeePay', 'shopeepay,shopee pay,spay', 0 FROM DUAL
 ) s
 ON (t.provider_code = s.provider_code)
 WHEN NOT MATCHED THEN
-    INSERT (provider_code, provider_name, aliases_csv)
-    VALUES (s.provider_code, s.provider_name, s.aliases_csv);
+    INSERT (provider_code, provider_name, aliases_csv, is_active)
+    VALUES (s.provider_code, s.provider_name, s.aliases_csv, s.is_active);
 
 -- 8. EWALLET_ACCOUNTS
 MERGE INTO EWALLET_ACCOUNTS t
