@@ -1495,7 +1495,7 @@ flowchart LR
     P --> T["train_and_export_onnx.py<br/>--calibrate --cv"]
     T --> O["model.quant.onnx + tokenizer + labels.json (temperature)<br/>+ eval_report.json + model.sha256"]
     T --> K["export_known_words.py → nlu/known-words.txt"]
-    O --> GR["GitHub Release (1.0)"]
+    O --> GR["GitHub Release (2.0)"]
     GR --> F["scripts/fetch-model.sh / fetch-model.ps1 → models/nara-intent-onnx/"]
     F --> RT["OnnxLocalNluProvider (runtime)"]
 ```

@@ -873,10 +873,12 @@ Eksekusi pembayaran terjadi di layar PIN melalui `POST /qris/pay` ([§8.5](#85-m
 
 - menyiapkan draf **transfer** ("transfer ke Andi 50rb"),
 - menyiapkan draf **isi e-wallet** ("isi GoPay 100rb"),
-- menjawab **pertanyaan mutasi** ("bulan ini aku habis berapa buat makan?"),
+- menjawab **pertanyaan mutasi** ("bulan ini aku habis berapa buat makan?", "pengeluaran minggu lalu", "pengeluaran tahun ini"),
 - menganalisis **pengeluaran yang membengkak** ("kenapa pengeluaran bulan ini bengkak?"),
 - menampilkan **progres quest** ("cek progres quest aku"),
 - **mencarikan menu** yang letaknya tidak kamu tahu ("kartu kreditku di mana?", "mau lihat portofolio"). NARA membalas dengan maksimal 3 tombol **Buka …** dan tidak pindah layar sendiri. Ketik "menu" atau ketuk chip **Lihat semua menu** untuk melihat semua 13 menu yang bisa dibuka.
+
+Kalau penerima tidak ditemukan, cukup balas nama yang benar ("siti" atau "maksudnya siti"); nominal yang sudah disebut tetap dipakai. Draf isi e-wallet bisa diubah nominalnya dengan membalas "jadi 70rb". E-wallet yang belum didukung (DANA, ShopeePay) dan pindah dana antar rekening sendiri dijawab "belum bisa", bukan dibuatkan draf.
 
 Menu yang masih "Segera hadir" di aplikasi (TapCash, Bayar & Beli, Virtual Account, Transfer Luar Negeri, Lifestyle) dijawab jujur "belum tersedia", tanpa tombol.
 

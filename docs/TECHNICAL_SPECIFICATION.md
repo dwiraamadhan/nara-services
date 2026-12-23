@@ -1877,20 +1877,20 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 
 ### 12.1 Kondisi baseline
 
-388 test (373 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
+401 test (386 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
 
 | Kelas | Jenis | Jumlah | Yang diuji |
 |---|---|---|---|
-| `AccountsServiceUnitTest` | Unit | 4 | Rekening aktif via `AccountMapper`; e-wallet tertaut/tidak; promo per placement; Growth 5 produk |
-| `AssistantEwalletTopupServiceUnitTest` | Unit | 10 | Draf dan eksekusi top-up: kebijakan provider (aktif, min/max), fee, kecocokan draf, idempotensi |
+| `AccountsServiceUnitTest` | Unit | 15 | Rekening aktif via `AccountMapper`; e-wallet tertaut/tidak; promo per placement; Growth 5 produk |
+| `AssistantEwalletTopupServiceUnitTest` | Unit | 18 | Draf dan eksekusi top-up: kebijakan provider (aktif, min/max), fee, kecocokan draf, idempotensi |
 | `AssistantInputLimitsTest` | Unit | 2 | Pesan chat > 500 karakter dan `sessionId` > 64 ditolak; chat ke-31 dan voice ke-11 per menit → 429 |
 | `AssistantMenuShortcutEnumTest` | Unit | 26 | Kata kunci menu → id shortcut (termasuk akhiran -ku), menu "Segera hadir", pesan acak tidak cocok, urutan menu spesifik sebelum umum |
-| `AssistantServiceUnitTest` | Unit | 19 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, model fallback (provider di-mock), konfirmasi saran, revisi draf; output model rusak/karangan dibuang; pencari menu tanpa model dan tidak mencuri perintah transfer; resolusi di luar transaksi; error STT; lanjutan "200rb"/nama setelah NARA menanyakan nominal/penerima |
+| `AssistantServiceUnitTest` | Unit | 23 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, model fallback (provider di-mock), konfirmasi saran, revisi draf; output model rusak/karangan dibuang; pencari menu tanpa model dan tidak mencuri perintah transfer; resolusi di luar transaksi; error STT; lanjutan "200rb"/nama setelah NARA menanyakan nominal/penerima |
 | `AssistantTransferAndAnalyticsUnitTest` | Unit | 15 | 4 pengaman transfer chat, penerima tak dikenal tanpa nominal (kontak menang atas model), nominal ekstrem, mutasi, anomali (baseline 4 bulan), quest; klarifikasi hanya slot yang kurang |
 | `AuthSecurityHardeningUnitTest` | Unit | 8 | Filter JWT dan status sesi/pengguna; refresh dengan row lock; biometrik; JSON audit aman |
 | `BackendAuditFixesUnitTest` | Unit | 5 | CORS `X-Request-Id`; pemetaan 404/405/format tanggal/type mismatch; nominal beda dari draf ditolak sebelum PIN |
-| `EdgeCaseTest` | Unit | 120 | Klasifikasi edge case percakapan (objek bukan uang, PIN di chat, judi/pinjol, minta/tagih uang, nominal minus, nomor rekening, periode), konflik nominal, revisi relatif, varian injection, pesan biasa tidak terblokir; balasan berisi nominal saja lolos guardrail |
-| `IndonesianNumberParserTest` | Unit | 53 | Nominal angka, singkatan, dan kata bilangan bahasa Indonesia |
+| `EdgeCaseTest` | Unit | 128 | Klasifikasi edge case percakapan (objek bukan uang, PIN di chat, judi/pinjol, minta/tagih uang, nominal minus, nomor rekening, periode), konflik nominal, revisi relatif, varian injection, pesan biasa tidak terblokir; balasan berisi nominal saja lolos guardrail |
+| `IndonesianNumberParserTest` | Unit | 54 | Nominal angka, singkatan, dan kata bilangan bahasa Indonesia |
 | `NluRoutingPolicyTest` | Unit | 8 | Keputusan KEEP_TIER0 / OVERRIDE_ACTION / REJECT_OUT_OF_SCOPE (skip bila model tidak ada) |
 | `OnnxLocalNluProviderTest` | Unit | 4 | Model INT8, OOS untuk pertanyaan jauh/gibberish/injection, nonaktif aman tanpa folder model |
 | `OnnxTemperatureTest` | Unit | 4 | Temperature scaling dan gerbang terkalibrasi (skip bila model tidak ada) |
@@ -1898,18 +1898,18 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `PluggableAiProviderTest` | Unit | 4 | Provider OpenAI-compatible, Gemini, `onnx-local` + fallback cloud; PII diredaksi sebelum prompt dikirim |
 | `RecipientSlotResolverTest` | Unit | 5 | Nama tanpa kata "ke", disambiguasi, typo ringan, tidak ada kandidat |
 | `RoutingReplayTest` | Unit | 1 | Replay kalimat berlabel lewat Tier-0 + ONNX (skip bila `val.jsonl` atau model tidak ada) |
-| `Tier0IndonesianParserTest` | Unit | 13 | Nominal informal, deteksi intent dan slot, nama bulan; kosakata sehari-hari (rebu/jeti, "1jt 500rb", "tf moci", ngirim, misi) |
+| `Tier0IndonesianParserTest` | Unit | 14 | Nominal informal, deteksi intent dan slot, nama bulan; kosakata sehari-hari (rebu/jeti, "1jt 500rb", "tf moci", ngirim, misi) |
 | `GamificationServiceUnitTest` | Unit | 10 | Periode quest: `SPEND_CAP` tidak bisa diklaim sebelum periode selesai, dihitung ulang dari ledger (terima terlambat tidak membantu), quest kedaluwarsa tidak bisa diterima, `ACTION_COUNT` selesai tetap bisa diklaim, `claimable`/`EXPIRED`, voucher kedaluwarsa |
 | `TransactionsServiceUnitTest` | Unit | 8 | Riwayat transaksi, filter, dan periode |
-| `TransferFollowUpServiceTest` | Unit | 12 | Draf aktif per sesi, saran penerima tertunda, ekstraksi slot revisi |
+| `TransferFollowUpServiceTest` | Unit | 13 | Draf aktif per sesi, saran penerima tertunda, ekstraksi slot revisi |
 | `TransfersServiceUnitTest` | Unit | 12 | Inquiry/execute transfer, fee metode, idempotensi, validasi draf |
 | `UtilAndJwtTest` | Unit | 2 | JWT tanda tangan/verifikasi; format IDR, masking rekening |
 | `AuthAndRbacIntegrationTest` | Integrasi | 2 | Login, rotasi refresh, logout, RBAC, Swagger; kunci PIN 3× salah, buka kunci admin, enroll biometrik |
 | `SchemaMigrationIntegrationTest` | Integrasi | 3 | 27 tabel, 48 FK, 3 view; seed sintetis; trigger append-only menolak `UPDATE`/`DELETE` |
-| `TransferAndEwalletIntegrationTest` | Integrasi | 7 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
+| `TransferAndEwalletIntegrationTest` | Integrasi | 8 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
 | `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi (kosong dan dengan data; tanggal dicocokkan dengan Oracle), anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track (klaim `SPEND_CAP` sebelum periode → 422, sesudah periode → naik level) |
 
-**Status eksekusi (23 Desember 2026):** `./mvnw test` hijau, 388 test, 0 gagal, 1 skip (`RoutingReplayTest`, butuh `nlp-training/data/val.jsonl`). Test integrasi butuh Oracle lokal menyala.
+**Status eksekusi (23 Desember 2026, model NLU `2.0`):** `./mvnw test` hijau, 401 test, 0 gagal, 0 skip (`RoutingReplayTest` ikut jalan bila `nlp-training/data/val.jsonl` dan model tersedia). Test integrasi butuh Oracle lokal menyala.
 
 **Gap:** tidak ada pengukuran cakupan (JaCoCo); tidak ada test negatif BOLA sistematis; skenario dua eksekusi paralel dengan **draf yang sama** (`TC-01`) belum diuji eksplisit (yang ada: draf berbeda); tidak ada contract test, uji beban, atau uji keamanan otomatis; integrasi butuh database yang dinyalakan manual.
 
