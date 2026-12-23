@@ -3,11 +3,11 @@
 # from a GitHub Release into models/nara-intent-onnx/ and verifies it against the committed checksum.
 #
 # Usage: scripts/fetch-model.sh            # default tag
-#        NARA_MODEL_TAG=1.0 scripts/fetch-model.sh
+#        NARA_MODEL_TAG=2.0 scripts/fetch-model.sh
 set -euo pipefail
 
 REPO="${NARA_MODEL_REPO:-dwiraamadhan/nara-services}"
-TAG="${NARA_MODEL_TAG:-1.0}"
+TAG="${NARA_MODEL_TAG:-2.0}"
 ASSET="model.quant.onnx"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

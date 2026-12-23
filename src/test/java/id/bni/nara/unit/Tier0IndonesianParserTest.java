@@ -187,7 +187,9 @@ class Tier0IndonesianParserTest {
     void typoNormalizationOnlyTouchesIntentedTyposAcrossTheWholeDataset() throws Exception {
         // Intentional, meaning-preserving rewrites: a typo of "transfer" and "-ku" possessive forms of keywords.
         java.util.Set<String> allowed = java.util.Set.of("trnsfer->transfer", "ewalletku->ewallet",
-                "pengeluaranku->pengeluaran", "tantanganku->tantangan", "pemasukanku->pemasukan");
+                "pengeluaranku->pengeluaran", "tantanganku->tantangan", "pemasukanku->pemasukan",
+                // Speech-style typos added from the Dec 2026 chat probe (eval/candidates_probe.csv).
+                "transfre->transfer", "trasnfer->transfer", "mutsi->mutasi");
         var mapper = new tools.jackson.databind.ObjectMapper();
         java.util.Set<String> unexpected = new java.util.TreeSet<>();
         for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("nlp-training/dataset_nara_nlu.jsonl"))) {

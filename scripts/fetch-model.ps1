@@ -5,12 +5,12 @@
 #
 # Usage (from the repo root):
 #   powershell -ExecutionPolicy Bypass -File scripts\fetch-model.ps1
-#   $env:NARA_MODEL_TAG = "1.0"; powershell -ExecutionPolicy Bypass -File scripts\fetch-model.ps1
+#   $env:NARA_MODEL_TAG = "2.0"; powershell -ExecutionPolicy Bypass -File scripts\fetch-model.ps1
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # the PS 5.1 progress bar makes Invoke-WebRequest very slow
 
 $Repo = if ($env:NARA_MODEL_REPO) { $env:NARA_MODEL_REPO } else { "dwiraamadhan/nara-services" }
-$Tag = if ($env:NARA_MODEL_TAG) { $env:NARA_MODEL_TAG } else { "1.0" }
+$Tag = if ($env:NARA_MODEL_TAG) { $env:NARA_MODEL_TAG } else { "2.0" }
 $Asset = "model.quant.onnx"
 
 $Root = Split-Path -Parent $PSScriptRoot

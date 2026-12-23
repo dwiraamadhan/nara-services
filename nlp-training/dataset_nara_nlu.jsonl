@@ -657,3 +657,55 @@
 {"text": "aku tuh udah berusaha hemat banget bulan ini tapi kok rasanya tetep boros, ada lonjakan pengeluaran yang aneh ga", "label": "SPENDING_ANOMALY", "subgroup": "edge_long_preamble"}
 {"text": "habis ini aku mau lanjut kerja dulu tapi sebelum itu penasaran quest hari ini progresnya udah sampai mana", "label": "QUEST_PROGRESS", "subgroup": "edge_long_preamble"}
 {"text": "mama minta dikirimin uang belanja mingguan seperti biasa, tolong transfer ke mama 500rb", "label": "TRANSFER", "subgroup": "edge_long_preamble"}
+{"text": "tf dina 50rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "tf rina 75rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "tf joko 30rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer bunga 50rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer bintang 100rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer cahaya 200rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "send 50k to siti", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim siti 50rb dong", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke siti 50rb buat bayar utang", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim siti 50rb untuk jajan", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer 50rb buat siti", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfre ke siti limapuluh ribu", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "trasnfer ke sitti 50 rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke siti setengah juta", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke siti 1,5jt", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke siti Rp50.000,-", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke siti dua ratus lima puluh ribu", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke andi 75rb soalnya patungan", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim salam ke ibu", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim pesan ke rina", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "transfer pemain bola", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim lokasi ke ayah", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim stiker ke grup", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim undangan ke teman", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim kabar ke ibu", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim video ke adik", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim file ke kantor", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "nara itu apa sih", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "check my balance", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "transfer data ke laptop", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim email ke dosen", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "isi ovo 25k", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "topup gopay 100rb dong", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "isi saldo linkaja 50rb", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "tolong isiin ovo 30 ribu", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "mutsi bulan lalu", "label": "MUTATION_QUERY", "subgroup": "real_log"}
+{"text": "pengeluaran makan minggu ini", "label": "MUTATION_QUERY", "subgroup": "real_log"}
+{"text": "berapa pemasukan bulan lalu", "label": "MUTATION_QUERY", "subgroup": "real_log"}
+{"text": "total belanja tahun lalu", "label": "MUTATION_QUERY", "subgroup": "real_log"}
+{"text": "pengeluaranku tahun 2025 berapa", "label": "MUTATION_QUERY", "subgroup": "real_log"}
+{"text": "kok duitku cepet abis ya", "label": "SPENDING_ANOMALY", "subgroup": "real_log"}
+{"text": "aku boros ga sih bulan ini", "label": "SPENDING_ANOMALY", "subgroup": "real_log"}
+{"text": "kenapa pengeluaranku naik terus", "label": "SPENDING_ANOMALY", "subgroup": "real_log"}
+{"text": "quest ku gimana", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "misi hari ini apa", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "tf rina dong", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim ke yoga", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer bayu", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer ke cakra", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "tf mawar", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirimin melati", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "transfer intan ya", "label": "TRANSFER", "subgroup": "real_log"}

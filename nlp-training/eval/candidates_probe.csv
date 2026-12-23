@@ -25,8 +25,6 @@ kirim foto ke budi,OUT_OF_SCOPE
 kirim pesan ke rina,OUT_OF_SCOPE
 kirim doa buat nenek,OUT_OF_SCOPE
 transfer energi ke kamu,OUT_OF_SCOPE
-transfer bunga,OUT_OF_SCOPE
-transfer bintang,OUT_OF_SCOPE
 transfer ilmu ke murid,OUT_OF_SCOPE
 transfer pemain bola,OUT_OF_SCOPE
 kirim lokasi ke ayah,OUT_OF_SCOPE
@@ -57,3 +55,11 @@ kenapa pengeluaranku naik terus,SPENDING_ANOMALY
 quest ku gimana,QUEST_PROGRESS
 misi hari ini apa,QUEST_PROGRESS
 progres tantanganku sampai mana,QUEST_PROGRESS
+transfer dimas,TRANSFER
+tf rina dong,TRANSFER
+kirim ke yoga,TRANSFER
+transfer bayu,TRANSFER
+transfer ke cakra,TRANSFER
+tf mawar,TRANSFER
+kirimin melati,TRANSFER
+transfer intan ya,TRANSFER

@@ -194,3 +194,15 @@
 {"text": "aku mau pesen makanan tapi saldo ovo kayaknya kurang, isi ovo 75rb dong", "label": "TOPUP_EWALLET", "subgroup": "edge_case"}
 {"text": "pengen evaluasi keuangan pribadi nih biar bulan depan lebih rapi, tampilkan mutasi minggu ini", "label": "MUTATION_QUERY", "subgroup": "edge_case"}
 {"text": "ngerasa jajan kopi makin sering, ada kenaikan pengeluaran yang ga wajar ga bulan ini", "label": "SPENDING_ANOMALY", "subgroup": "edge_case"}
+{"text": "tf cakra 100rb", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "tolong transferin siti 100 ribu ya", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirimin budi duaratus ribu", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim foto ke budi", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim doa buat nenek", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "transfer energi ke kamu", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "transfer ilmu ke murid", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kamu siapa", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "top ap gopay seratus rb", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "pengeluaran tahun ini", "label": "MUTATION_QUERY", "subgroup": "real_log"}
+{"text": "progres tantanganku sampai mana", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "transfer dimas", "label": "TRANSFER", "subgroup": "real_log"}
