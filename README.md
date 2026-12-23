@@ -26,6 +26,7 @@ git clone https://github.com/dwiraamadhan/nara-services.git
 cd nara-services
 cp .env.example .env      # isi ORACLE_SYS_PASSWORD, ORACLE_PASSWORD, NARA_JWT_SECRET (min. 32 karakter)
 docker compose up -d      # Oracle 23ai; tunggu `docker compose ps` = healthy (pertama kali 1–3 menit)
+./scripts/fetch-model.sh  # model NLU ONNX ~125 MB dari GitHub Release, dicek sha256 (Windows: lihat di bawah)
 ./mvnw spring-boot:run    # profile dev: Flyway membuat skema + data demo
 ```
 
@@ -35,8 +36,8 @@ docker compose up -d      # Oracle 23ai; tunggu `docker compose ps` = healthy (p
 | Swagger UI | `http://localhost:8080/swagger-ui.html` |
 | Akun demo | `nara.demo@example.com` / PIN `123456` |
 
-- **Model NLU ONNX** tidak ikut di Git (`models/**/*.onnx` di-ignore). Tanpa model, chat tetap jalan lewat parser Tier-0. Cara menyiapkan model ada di [nlp-training/README.md](./nlp-training/README.md).
-- **Aplikasi mobile:** di `nara/.env` isi `EXPO_PUBLIC_USE_MOCK_API=false` dan `EXPO_PUBLIC_API_BASE_URL=auto`. HP dan laptop harus satu jaringan. Detail di README repo mobile.
+- **Model NLU ONNX** tidak ikut di Git (`models/**/*.onnx` di-ignore, di atas batas 100 MB GitHub). `scripts/fetch-model.sh` mengunduhnya dari release [`1.0`](https://github.com/dwiraamadhan/nara-services/releases/tag/1.0); di Windows tanpa Git Bash: `powershell -ExecutionPolicy Bypass -File scripts\fetch-model.ps1`. Tanpa model, backend tetap jalan tetapi hanya memakai parser Tier-0: log startup menulis `OnnxLocalNluProvider disabled`, dan kalimat santai yang tidak dikenali parser dijawab "di luar cakupan". Melatih ulang model: [nlp-training/README.md](./nlp-training/README.md).
+- **Aplikasi mobile:** `cd nara && cp .env.example .env` sudah memakai backend ini (`EXPO_PUBLIC_USE_MOCK_API=false`, `EXPO_PUBLIC_API_BASE_URL=auto`). HP dan laptop harus satu jaringan. Detail di README repo mobile.
 - **Test:** `./mvnw -Dtest='!*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test` (unit saja). Suite penuh mengubah data demo, lihat [§9.5](#95-testing).
 - **Reset data demo:** `docker compose down -v && docker compose up -d`, lalu jalankan backend lagi. Login biometrik di HP perlu didaftarkan ulang setelahnya.
 
@@ -1520,7 +1521,7 @@ flowchart LR
     P --> T["train_and_export_onnx.py<br/>--calibrate --cv"]
     T --> O["model.quant.onnx + tokenizer + labels.json (temperature)<br/>+ eval_report.json + model.sha256"]
     T --> K["export_known_words.py → nlu/known-words.txt"]
-    O --> GR["GitHub Release (nlu-model-v3)"]
+    O --> GR["GitHub Release (1.0)"]
     GR --> F["scripts/fetch-model.sh / fetch-model.ps1 → models/nara-intent-onnx/"]
     F --> RT["OnnxLocalNluProvider (runtime)"]
 ```

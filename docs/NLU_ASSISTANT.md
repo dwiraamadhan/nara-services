@@ -112,7 +112,7 @@ uv run export_known_words.py              # segarkan known-words.txt bila vocab 
 
 ## 8. Distribusi model
 
-`model.quant.onnx` (~125 MB) tidak masuk git (batas GitHub 100 MB). Tim mengunduhnya dengan `scripts/fetch-model.sh` dari GitHub Release; integritas dicek dengan `models/nara-intent-onnx/model.sha256`. Setelah melatih ulang: unggah ke Release baru, perbarui tag di skrip dan `model.sha256`.
+`model.quant.onnx` (~125 MB) tidak masuk git (batas GitHub 100 MB). Tim mengunduhnya dengan `scripts/fetch-model.sh` (Windows: `scripts/fetch-model.ps1`) dari GitHub Release `1.0` (ganti tag lewat `NARA_MODEL_TAG`); integritas dicek dengan `models/nara-intent-onnx/model.sha256`. Setelah melatih ulang: unggah ke Release baru, perbarui tag di skrip dan `model.sha256`.
 
 ## 9. Variabel lingkungan
 
