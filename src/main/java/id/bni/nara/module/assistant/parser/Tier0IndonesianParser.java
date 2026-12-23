@@ -5,6 +5,7 @@ import id.bni.nara.common.util.IndonesianNumberParser;
 import id.bni.nara.common.util.WibTimeUtil;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.List;
@@ -485,6 +486,10 @@ public class Tier0IndonesianParser {
     private static DateWindow dateWindow(String lower, OffsetDateTime now) {
         OffsetDateTime today = now.toLocalDate().atStartOfDay(WibTimeUtil.WIB_ZONE).toOffsetDateTime();
         OffsetDateTime monday = today.minusDays(now.getDayOfWeek().getValue() - 1L);
+        DateWindow year = yearWindow(lower, now);
+        if (year != null) {
+            return year;
+        }
         if (lower.matches(".*\\bhari ini\\b.*")) {
             return new DateWindow("hari ini", today, null);
         }
@@ -507,6 +512,32 @@ public class Tier0IndonesianParser {
             return new DateWindow("3 bulan terakhir", now.minusMonths(3), null);
         }
         return null;
+    }
+
+    private static final Pattern YEAR_PHRASE = Pattern.compile("\\btahun\\s+(ini|lalu|kemarin|kemaren|(\\d{4}))\\b");
+
+    /** "tahun ini" = 1 Jan WIB until now; "tahun lalu" and "tahun 2025" = that whole calendar year. A month name wins. */
+    private static DateWindow yearWindow(String lower, OffsetDateTime now) {
+        Matcher m = YEAR_PHRASE.matcher(lower);
+        if (!m.find() || mentionsMonth(lower)) {
+            return null;
+        }
+        int currentYear = now.getYear();
+        int year = m.group(2) != null ? Integer.parseInt(m.group(2))
+                : "ini".equals(m.group(1)) ? currentYear : currentYear - 1;
+        OffsetDateTime start = LocalDate.of(year, 1, 1).atStartOfDay(WibTimeUtil.WIB_ZONE).toOffsetDateTime();
+        String label = "ini".equals(m.group(1)) ? "tahun ini (" + year + ")"
+                : m.group(2) != null ? "tahun " + year : "tahun lalu (" + year + ")";
+        return new DateWindow(label, start, year == currentYear ? null : start.plusYears(1));
+    }
+
+    private static boolean mentionsMonth(String lower) {
+        for (String word : lower.split("[^\\p{L}]+")) {
+            if (MONTH_KEYWORDS.containsKey(word)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ParsedMutationCriteria monthCriteria(String lower, YearMonth currentYm) {

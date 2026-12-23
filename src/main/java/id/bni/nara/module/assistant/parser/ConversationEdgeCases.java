@@ -30,8 +30,8 @@ public class ConversationEdgeCases {
 
     public enum Kind {
         NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING,
-        PIN_SHARED, PIN_HELP, RISKY_FINANCE, GAME_TOPUP, MONEY_REQUEST, NEGATIVE_AMOUNT, UNSAVED_ACCOUNT_NUMBER,
-        FUTURE_PERIOD, YEAR_PERIOD
+        PIN_SHARED, PIN_HELP, RISKY_FINANCE, GAME_TOPUP, MONEY_REQUEST, NEGATIVE_AMOUNT, UNSAVED_ACCOUNT_NUMBER, OWN_ACCOUNT_TRANSFER,
+        FUTURE_PERIOD
     }
 
     private record Rule(Kind kind, Pattern pattern) {
@@ -39,8 +39,6 @@ public class ConversationEdgeCases {
 
     private static final String VERB = "(?:transfer|kirim|ngirim|tf|trf|isi|top\\s*-?up)\\w*";
     private static final String MUTATION = "(?:mutasi|riwayat|transaksi|pengeluaran\\w*|pemasukan\\w*|histori|history)";
-    private static final String MONTH = "(?:jan(?:uari)?|feb(?:ruari)?|mar(?:et)?|apr(?:il)?|mei|jun(?:i)?|jul(?:i)?"
-            + "|agu(?:stus)?|agt|sep(?:tember)?|okt(?:ober)?|nov(?:ember)?|des(?:ember)?)";
 
     /**
      * Messages that get a fixed reply and never a draft, matched on the raw lowercase text (the typo
@@ -64,10 +62,11 @@ public class ConversationEdgeCases {
             new Rule(Kind.NEGATIVE_AMOUNT, Pattern.compile("\\b" + VERB + "\\b.*(?:^|[\\s(])(?:-|minus\\s+)\\s*\\d")),
             new Rule(Kind.UNSAVED_ACCOUNT_NUMBER, Pattern.compile(
                     "\\b(?:transfer|kirim|ngirim|tf|trf)\\w*\\b.*\\bke\\s+(?:no(?:mor)?\\.?\\s+)?(?:rek(?:ening)?\\.?\\s+|hp\\s+)?\\d{6,}\\b")),
+            new Rule(Kind.OWN_ACCOUNT_TRANSFER, Pattern.compile(
+                    "\\b(?:transfer|kirim|tf|trf|pindah)\\w*\\b.*\\bke\\s+(?:rekening|rek|tabungan|akun)"
+                            + "(?:ku\\b|\\s+(?:sendiri|saya|aku|gue|gw|pribadi)\\b)")),
             new Rule(Kind.FUTURE_PERIOD, Pattern.compile(
-                    "\\b" + MUTATION + "\\b.*\\b(?:(?:bulan|minggu|pekan|tahun)\\s+depan|besok|lusa)\\b")),
-            new Rule(Kind.YEAR_PERIOD, Pattern.compile(
-                    "^(?!.*\\b" + MONTH + "\\b).*\\b" + MUTATION + "\\b.*\\btahun\\s+(?:\\d{4}|lalu|kemarin|kemaren)\\b"))
+                    "\\b" + MUTATION + "\\b.*\\b(?:(?:bulan|minggu|pekan|tahun)\\s+depan|besok|lusa)\\b"))
     );
 
     private static final Pattern TX_VERB = Pattern.compile(

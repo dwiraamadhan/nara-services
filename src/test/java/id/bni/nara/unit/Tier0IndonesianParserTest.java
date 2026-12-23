@@ -224,7 +224,11 @@ class Tier0IndonesianParserTest {
                 new Case("pengeluaran 7 hari terakhir", "7 hari terakhir", now.minusDays(7), null),
                 new Case("total jajan seminggu terakhir", "7 hari terakhir", now.minusDays(7), null),
                 new Case("mutasi 30 hari terakhir", "30 hari terakhir", now.minusDays(30), null),
-                new Case("riwayat transaksi 3 bulan terakhir", "3 bulan terakhir", now.minusMonths(3), null))) {
+                new Case("riwayat transaksi 3 bulan terakhir", "3 bulan terakhir", now.minusMonths(3), null),
+                new Case("pengeluaran tahun ini", "tahun ini (2026)", jan1(2026), null),
+                new Case("total belanja tahun lalu", "tahun lalu (2025)", jan1(2025), jan1(2026)),
+                new Case("pemasukan tahun kemarin", "tahun lalu (2025)", jan1(2025), jan1(2026)),
+                new Case("mutasi tahun 2024", "tahun 2024", jan1(2024), jan1(2025)))) {
             var crit = parser.parseMutationCriteria(c.text(), now);
             assertThat(crit.hasDateRange()).as(c.text()).isTrue();
             assertThat(crit.periodLabel()).as(c.text()).isEqualTo(c.label());
@@ -247,5 +251,11 @@ class Tier0IndonesianParserTest {
         assertThat(lastMonth.hasDateRange()).isFalse();
         assertThat(lastMonth.period()).isEqualTo("2026-11");
         assertThat(parser.parseMutationCriteria("rekap pengeluaran bulan september", now).period()).isEqualTo("2026-09");
+        // A month name wins over the year phrase.
+        assertThat(parser.parseMutationCriteria("pengeluaran november tahun ini", now).hasDateRange()).isFalse();
+    }
+
+    private static java.time.OffsetDateTime jan1(int year) {
+        return java.time.OffsetDateTime.parse(year + "-01-01T00:00:00+07:00");
     }
 }

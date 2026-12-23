@@ -11,14 +11,13 @@ import lombok.RequiredArgsConstructor;
 public enum AssistantReplyMessageEnum {
 
     OUT_OF_SCOPE(
-            "Maaf, pertanyaan tersebut berada di luar layanan perbankan NARA. "
-                    + "Saya bisa membantu transfer, isi e-wallet, cek mutasi, deteksi pengeluaran boros, progres Quest harianmu, atau carikan menu di aplikasi."),
+            "Itu di luar layanan NARA. Aku bisa bantu transfer, isi e-wallet, cek mutasi, cek pengeluaran boros, Quest, atau carikan menu."),
     SPLIT_BILL_PROTOTYPE(
             "Split Bill hadir sebagai fitur prototype tambahan; untuk MVP NARA saat ini fokus pada Transfer, Top-Up E-Wallet, Mutasi, Anomali, & Quest."),
     RECURRING_CONCEPT(
             "Penjadwalan rutin otomatis masih dalam tahap konsep; kamu bisa langsung kirim transfer sekarang lewat chat atau suara dengan aman (wajib Konfirmasi + PIN)."),
     GENERAL_HELP_DEFAULT(
-            "Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, deteksi lonjakan >= 20%, cek Quest harianmu, atau carikan menu (mis. \"Kartu kreditku di mana?\")!"),
+            "Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi e-wallet, cek mutasi pengeluaran, deteksi lonjakan >= 20%, cek Quest harianmu, atau carikan menu (mis. \"Kartu kreditku di mana?\")!"),
     SUGGESTION_REJECTED_CLARIFICATION(
             "Oke, bukan itu. Siapa nama penerimanya? Sebutkan nama dan nominalnya ya, misalnya \"Transfer ke Rina 200rb\"."),
     SUGGESTION_MULTIPLE_DISAMBIGUATION(
@@ -40,7 +39,7 @@ public enum AssistantReplyMessageEnum {
     MULTI_AMOUNT_CLARIFICATION(
             "Ada lebih dari satu nominal di pesanmu. Biar tidak salah kirim, aku proses satu per satu ya. Kirim perintah pertama dulu, misalnya \"Transfer ke Andi 50rb\"."),
     GREETING_WELCOME(
-            "Halo! Aku NARA. Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi GoPay/OVO, cek mutasi pengeluaran, cek Quest harianmu, atau carikan menu yang kamu cari."),
+            "Halo! Aku NARA. Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi e-wallet, cek mutasi pengeluaran, cek Quest harianmu, atau carikan menu yang kamu cari."),
     ACKNOWLEDGEMENT_PENDING_DRAFT(
             "Siap! Draf transfer ke %s masih menunggu. Kalau sudah sesuai, tekan Konfirmasi lalu masukkan PIN ya."),
     ACKNOWLEDGEMENT_IDLE(
@@ -98,10 +97,10 @@ public enum AssistantReplyMessageEnum {
             "Nominalnya harus lebih dari Rp0 ya. Tulis tanpa tanda minus, misalnya \"50rb\"."),
     UNSAVED_ACCOUNT_NUMBER(
             "Transfer ke nomor rekening atau nomor HP yang belum tersimpan belum bisa lewat chat. Pakai menu Transfer untuk rekening baru dan simpan sebagai kontak, setelah itu kamu bisa kirim lewat NARA dengan menyebut namanya."),
+    OWN_ACCOUNT_TRANSFER_UNAVAILABLE(
+            "Pindah dana antar rekeningmu sendiri belum bisa lewat NARA. Aku bisa bantu transfer ke kontak tersimpan atau isi e-wallet."),
     MUTATION_FUTURE_PERIOD(
             "Periode itu belum terjadi, jadi belum ada transaksinya. Coba \"pengeluaran bulan ini\" atau \"mutasi 7 hari terakhir\"."),
-    MUTATION_YEAR_PERIOD(
-            "Aku bisa cek mutasi per bulan (misalnya \"pengeluaran November\") atau sampai 3 bulan terakhir. Rekap setahun penuh belum tersedia lewat chat."),
     TRANSFER_NON_MONEY_OBJECT(
             "Aku cuma bisa kirim uang, bukan %s 😄 Kalau mau transfer, sebutkan nama kontak dan nominalnya, misalnya \"transfer ke Siti 50rb\"."),
     TRANSFER_RECIPIENT_UNKNOWN_NO_AMOUNT(

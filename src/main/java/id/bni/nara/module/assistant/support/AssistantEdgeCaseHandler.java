@@ -54,8 +54,8 @@ public class AssistantEdgeCaseHandler {
             case MONEY_REQUEST -> fixed(AssistantReplyMessageEnum.MONEY_REQUEST_UNAVAILABLE);
             case NEGATIVE_AMOUNT -> fixed(AssistantReplyMessageEnum.NEGATIVE_AMOUNT);
             case UNSAVED_ACCOUNT_NUMBER -> fixed(AssistantReplyMessageEnum.UNSAVED_ACCOUNT_NUMBER);
+            case OWN_ACCOUNT_TRANSFER -> fixed(AssistantReplyMessageEnum.OWN_ACCOUNT_TRANSFER_UNAVAILABLE);
             case FUTURE_PERIOD -> fixed(AssistantReplyMessageEnum.MUTATION_FUTURE_PERIOD);
-            case YEAR_PERIOD -> fixed(AssistantReplyMessageEnum.MUTATION_YEAR_PERIOD);
             case GREETING -> Optional.of(generalHelpReply(
                     ParsedAction.UNKNOWN, AssistantReplyMessageEnum.GREETING_WELCOME));
             case ACKNOWLEDGEMENT -> handleAcknowledgement(userId, req.sessionId());
