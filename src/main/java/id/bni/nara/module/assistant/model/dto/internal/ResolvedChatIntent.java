@@ -26,7 +26,7 @@ public record ResolvedChatIntent(
         ActiveDraft followUpDraft,
         FollowUpSlots followUpSlots,
         AssistantChatResponse confirmationResponse,
-        boolean confirmationIsSuggestion
+        AssistantIntentOutcomeEnum confirmationOutcome
 ) {
 
     public String parentIntentId() {
@@ -34,8 +34,6 @@ public record ResolvedChatIntent(
     }
 
     public String resolveOutcome(AssistantChatResponse response) {
-        return confirmationIsSuggestion
-                ? AssistantIntentOutcomeEnum.RECIPIENT_SUGGESTION.name()
-                : response.intentType();
+        return confirmationOutcome != null ? confirmationOutcome.name() : response.intentType();
     }
 }

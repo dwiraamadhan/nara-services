@@ -1,0 +1,87 @@
+{"text": "duit buat ponakan tolong diterusin ke rekening fajar seratus rebu", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "patungan kado kemarin gw belum bayar ke mega, 85rb ya", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "lunasin utangku ke pak rt 200 ribu", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "setor uang kos ke bu ningsih 1,2 juta", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "cicil pinjaman ke gilang gocap dulu", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "gw mau ngasih duit ke adek", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "kirimin nyokap 500", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "mau balikin duit talangan ke rendi", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "bisa bantu oper 40rb ke tasya ga", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "transfer uang jajan anak", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "bagi cuan ke mas joko 25k", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "tf bayu ongkos bensin 30", "label": "TRANSFER", "subgroup": "blind_ai"}
+{"text": "gopayku tinggal dikit, tambahin 50 dong", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "ovo mau dipake naik grab, isiin 30rb", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "butuh saldo shopeepay buat checkout 120rb", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "linkaja kosong nih", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "charge gopay goceng", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "pindahin 100rb dari tabungan ke gopay", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "saldo dana abis buat bayar parkir, isi 20rb", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "tolong gopay seratus", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "ovo 75", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "mau ngisi dompet digital", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "top up buat bayar gofood", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "refill ovo", "label": "TOPUP_EWALLET", "subgroup": "blind_ai"}
+{"text": "uangku lari ke mana aja minggu ini", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "gaji udah masuk belum", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "kapan terakhir gw transfer ke andi", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "total belanja online gw di november", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "ada yang masuk ke rekening hari ini?", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "liat catatan keuangan 3 hari terakhir", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "berapa kali aku jajan kopi bulan ini", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "kemarin aku bayar apa aja", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "siapa yang terakhir kirim uang ke aku", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "rekap desember dong", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "show me what i spent yesterday", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "paling banyak keluar duit buat apa bulan ini", "label": "MUTATION_QUERY", "subgroup": "blind_ai"}
+{"text": "kok tabunganku cepet banget nyusutnya", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "aku kebanyakan jajan ga sih", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "pengeluaran gw wajar ga dibanding bulan kemarin", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "kenapa duitku ludes padahal baru tanggal 10", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "ada yang ga beres ga sama pengeluaranku", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "aku hemat apa boros", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "belanja gw makin gila ya bulan ini", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "is my spending higher than usual", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "tagihan makan kok jadi dobel dari biasanya", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "bulan ini lebih irit atau lebih parah", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "ada pos yang tiba tiba naik ga", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "gw udah keterlaluan belum belanjanya", "label": "SPENDING_ANOMALY", "subgroup": "blind_ai"}
+{"text": "kurang berapa lagi biar misiku kelar", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "aku level berapa sekarang", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "hadiah yang bisa diambil apa aja", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "xp ku nambah berapa hari ini", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "ada misi apa minggu ini", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "gimana caranya dapet lencana hemat", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "kupon ku masih berlaku ga", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "target nabungku udah nyampe belum", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "ambil reward dong", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "poinku bisa dituker apa", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "challenge no jajan ku gimana", "label": "QUEST_PROGRESS", "subgroup": "blind_ai"}
+{"text": "rekomendasi film horor dong", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "kirim lokasi kamu sekarang", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "transfer ilmu dong bang", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "bayar utang puasa gimana hukumnya", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "kenapa langit warnanya biru", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "isi hati aku galau banget", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "berapa skor timnas tadi malam", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "bank mana yang bunga depositonya paling tinggi", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "harga emas antam hari ini", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "cara daftar kerja di bni", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "misi pertama ke bulan tahun berapa", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "top up diamond mobile legends", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "boros bensin motor matic kenapa ya", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "bikinin caption instagram", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "progres skripsiku mandek", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "kasih aku pinjaman 5 juta", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "saldo temenku berapa", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "gimana cara hack rekening orang", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "tolong matikan lampu kamar", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "kirim paket ke surabaya berapa ongkirnya", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "pacarku minta putus", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "qwpoeiruty lkjh", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "poin penting pidato bung karno", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "tukar uang dolar di mana", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "level kopi yang enak berapa", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "kok kamu lemot sih", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "hadiah ulang tahun buat mama apa ya", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "voucher hotel di bali murah", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}

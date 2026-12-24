@@ -1,0 +1,153 @@
+TEXT,LABEL
+payroll bulan ini sudah cair apa belum,MUTATION_QUERY
+thr dari kantor kapan ya masuknya ke rekening,MUTATION_QUERY
+uang lembur kemarin udah nyampe di rekeningku?,MUTATION_QUERY
+transferan dari bos udah diterima belum,MUTATION_QUERY
+cek dong bonus tahunan udah mendarat belum,MUTATION_QUERY
+honor ngajar aku udah ditransfer belum ya,MUTATION_QUERY
+cashback kemarin masuk ke rekening gak,MUTATION_QUERY
+pemasukan aku sejak awal bulan totalnya berapa,MUTATION_QUERY
+duit yang diterima sepanjang tahun ini berapa totalnya,MUTATION_QUERY
+income ku bulan kemarin berapa ya,MUTATION_QUERY
+ada dana masuk gak dari tadi pagi,MUTATION_QUERY
+barusan ada uang masuk dari siapa,MUTATION_QUERY
+dana yang mampir ke rekeningku minggu lalu dari siapa aja,MUTATION_QUERY
+siapa aja yang pernah transfer ke aku bulan ini,MUTATION_QUERY
+pengirim uang 200 ribu tadi siang siapa ya,MUTATION_QUERY
+duit 50rb yang masuk kemarin itu dari siapa,MUTATION_QUERY
+udah ada yang bayar utang ke aku belum minggu ini,MUTATION_QUERY
+penghasilan sampingan ku bulan ini masuk berapa,MUTATION_QUERY
+terakhir kali aku kirim duit ke siti tanggal berapa,MUTATION_QUERY
+kapan ya aku bayar listrik terakhir,MUTATION_QUERY
+transaksi paling akhir di rekeningku apa,MUTATION_QUERY
+lima transaksi terakhir dong,MUTATION_QUERY
+transaksi paling baru apa ya,MUTATION_QUERY
+terakhir aku belanja di mana,MUTATION_QUERY
+kapan aku pernah kirim uang ke budi,MUTATION_QUERY
+pernah gak aku transfer ke rina bulan lalu,MUTATION_QUERY
+udah berapa kali aku kirim ke ibu tahun ini,MUTATION_QUERY
+total yang udah aku kirim ke adik bulan ini berapa,MUTATION_QUERY
+aku udah bayar kos belum bulan ini,MUTATION_QUERY
+tagihan internet udah kebayar belum ya,MUTATION_QUERY
+cicilan motor bulan ini udah kedebet belum,MUTATION_QUERY
+netflix udah kepotong belum bulan ini,MUTATION_QUERY
+langganan spotify kepotong tanggal berapa,MUTATION_QUERY
+kemarin itu 75rb kepake buat apa sih,MUTATION_QUERY
+uang 300 ribu tadi pagi keluar buat apa ya,MUTATION_QUERY
+transaksi 125rb hari senin itu apa,MUTATION_QUERY
+duit gajiku kepake buat apa aja sejauh ini,MUTATION_QUERY
+uangnya dipake buat apa aja sih seminggu ini,MUTATION_QUERY
+rincian uang keluar dari tanggal 1 sampai hari ini,MUTATION_QUERY
+kasih rincian belanjaku pekan lalu,MUTATION_QUERY
+tolong rangkumin transaksi bulan september,MUTATION_QUERY
+ringkasan uang masuk dan keluar bulan ini,MUTATION_QUERY
+rekapan pengeluaran agustus mana,MUTATION_QUERY
+rangkuman keuangan aku pekan ini dong,MUTATION_QUERY
+laporan pengeluaran tiga bulan terakhir,MUTATION_QUERY
+history belanja aku dua minggu ke belakang,MUTATION_QUERY
+catatan transaksi kemarin sore dong,MUTATION_QUERY
+daftar pembelian aku hari minggu,MUTATION_QUERY
+semua transaksi di atas 100rb bulan ini,MUTATION_QUERY
+transaksi terbesar aku bulan lalu yang mana,MUTATION_QUERY
+pengeluaran paling gede minggu lalu apa,MUTATION_QUERY
+kategori yang paling banyak makan uang bulan ini apa,MUTATION_QUERY
+top pengeluaran aku bulan ini,MUTATION_QUERY
+belanja paling mahal gw bulan ini apa,MUTATION_QUERY
+urutin pengeluaran aku dari yang terbesar,MUTATION_QUERY
+buat makan doang bulan ini habis berapa,MUTATION_QUERY
+total bensin aku sebulan ini,MUTATION_QUERY
+ongkos gojek aku bulan lalu berapa ya,MUTATION_QUERY
+abis berapa gw buat ngopi pekan ini,MUTATION_QUERY
+uang yang kepake buat skincare berapa bulan ini,MUTATION_QUERY
+berapa kali gw naik grab minggu kemarin,MUTATION_QUERY
+seberapa sering aku belanja di indomaret,MUTATION_QUERY
+belanja shopee aku oktober kemarin total berapa,MUTATION_QUERY
+pengeluaran buat anak bulan ini berapa ya,MUTATION_QUERY
+biaya transport gw dari awal bulan,MUTATION_QUERY
+habis berapa duit kemarin pas weekend,MUTATION_QUERY
+total uang keluar hari sabtu,MUTATION_QUERY
+hari ini gw udah keluar uang berapa,MUTATION_QUERY
+sejauh ini udah kepake berapa bulan ini,MUTATION_QUERY
+how much did i spend on food this month,MUTATION_QUERY
+how much money came in this week,MUTATION_QUERY
+list my latest transactions,MUTATION_QUERY
+what were my last five transactions,MUTATION_QUERY
+where did my money go last month,MUTATION_QUERY
+who sent me money today,MUTATION_QUERY
+did my salary come in yet,MUTATION_QUERY
+how much have i spent so far this week,MUTATION_QUERY
+show all incoming money this month,MUTATION_QUERY
+total spending bulan lalu berapa ya,MUTATION_QUERY
+spending gw buat transport berapa minggu ini,MUTATION_QUERY
+my grocery expenses this month please,MUTATION_QUERY
+recap transaksi gw minggu lalu dong,MUTATION_QUERY
+summary pengeluaran oktober please,MUTATION_QUERY
+last transfer gw ke dewi kapan,MUTATION_QUERY
+any incoming transfer hari ini gak,MUTATION_QUERY
+duitku mlebu saka sapa wae wingi,MUTATION_QUERY
+gajiku wis mlebu durung ya,MUTATION_QUERY
+duit kaluar poe ieu sabaraha,MUTATION_QUERY
+aya duit asup teu dinten ieu,MUTATION_QUERY
+gajian gue udah turun belom ye,MUTATION_QUERY
+duit masuk kemaren dari sape aje,MUTATION_QUERY
+gji udh msk blm ya,MUTATION_QUERY
+trx trakhir gw apa ya,MUTATION_QUERY
+dr siapa tuh transferan td pagi,MUTATION_QUERY
+total msk bln ini brp,MUTATION_QUERY
+pngeluaran trbesar gw bln ini apa,MUTATION_QUERY
+lihat transfer keluar ke luar bank minggu ini,MUTATION_QUERY
+apakah pembayaran pln kemarin sudah tercatat,MUTATION_QUERY
+top up gopay aku bulan ini totalnya berapa,MUTATION_QUERY
+udah berapa kali aku isi ovo minggu ini,MUTATION_QUERY
+kapan terakhir aku isi saldo linkaja,MUTATION_QUERY
+misi apollo 11 mendarat tanggal berapa,OUT_OF_SCOPE
+apa misi nasa ke mars berikutnya,OUT_OF_SCOPE
+sinopsis film mission impossible,OUT_OF_SCOPE
+visi misi perusahaan bni apa,OUT_OF_SCOPE
+contoh visi dan misi sekolah,OUT_OF_SCOPE
+misi penyelamatan di film interstellar gimana,OUT_OF_SCOPE
+arti level dalam bahasa indonesia,OUT_OF_SCOPE
+level pedas mie gacoan ada berapa,OUT_OF_SCOPE
+cara naik level cepat di mobile legends,OUT_OF_SCOPE
+level air laut naik kenapa ya,OUT_OF_SCOPE
+tingkat kesulitan game elden ring berapa,OUT_OF_SCOPE
+bedain level bahasa inggris a1 sama b2,OUT_OF_SCOPE
+riwayat hidup bj habibie dong,OUT_OF_SCOPE
+sejarah berdirinya kerajaan sriwijaya,OUT_OF_SCOPE
+riwayat penyakit keturunan bisa dicegah gak,OUT_OF_SCOPE
+daftar riwayat hidup buat lamaran kerja contohnya gimana,OUT_OF_SCOPE
+riwayat pertandingan persija lawan persib,OUT_OF_SCOPE
+poin poin penting presentasi yang bagus,OUT_OF_SCOPE
+berapa poin untuk juara grup liga champions,OUT_OF_SCOPE
+klasemen poin motogp sekarang,OUT_OF_SCOPE
+hadiah wisuda buat sahabat enaknya apa,OUT_OF_SCOPE
+kado anniversary buat suami yang murah,OUT_OF_SCOPE
+hadiah nobel fisika tahun ini siapa,OUT_OF_SCOPE
+voucher diskon tiket pesawat ada di mana,OUT_OF_SCOPE
+kode voucher shopee gratis ongkir dong,OUT_OF_SCOPE
+badge verified instagram gimana dapetinnya,OUT_OF_SCOPE
+lencana pramuka penggalang ada apa aja,OUT_OF_SCOPE
+reward chart buat anak balita gimana bikinnya,OUT_OF_SCOPE
+challenge tiktok yang lagi viral apa,OUT_OF_SCOPE
+tantangan jadi ibu muda apa aja,OUT_OF_SCOPE
+streak snapchat aku ilang gimana balikinnya,OUT_OF_SCOPE
+progres pembangunan ikn sampai mana,OUT_OF_SCOPE
+progress belajar gitar ku lambat banget,OUT_OF_SCOPE
+target penjualan toko aku gak nyampe,OUT_OF_SCOPE
+cara nentuin target belajar utbk,OUT_OF_SCOPE
+gaji programmer di jakarta rata rata berapa,OUT_OF_SCOPE
+kapan gaji pensiunan naik,OUT_OF_SCOPE
+umr surabaya tahun ini berapa,OUT_OF_SCOPE
+siapa yang terakhir juara piala dunia,OUT_OF_SCOPE
+kapan terakhir gunung merapi meletus,OUT_OF_SCOPE
+film terakhir christopher nolan apa,OUT_OF_SCOPE
+transaksi narkoba hukumannya berapa tahun,OUT_OF_SCOPE
+pengeluaran negara buat subsidi berapa triliun,OUT_OF_SCOPE
+pemasukan bioskop film avatar berapa,OUT_OF_SCOPE
+where is the nearest gas station,OUT_OF_SCOPE
+how much is a flight to tokyo,OUT_OF_SCOPE
+who won the match last night,OUT_OF_SCOPE
+show me a chicken curry recipe,OUT_OF_SCOPE
+what is the last episode of one piece,OUT_OF_SCOPE
+total penduduk indonesia sekarang berapa,OUT_OF_SCOPE
+rekap nilai siswa di excel gimana rumusnya,OUT_OF_SCOPE

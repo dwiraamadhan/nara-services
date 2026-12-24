@@ -1,6 +1,7 @@
 package id.bni.nara.module.assistant.model.dto.internal;
 
 import id.bni.nara.module.assistant.ai.ExtractedNluIntent;
+import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantModelVersionEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantRoutingTierEnum;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
@@ -35,8 +36,11 @@ public class ChatResolutionContext {
     private FollowUpSlots followUpSlots;
     private AssistantChatRequest effectiveRequest;
     private AssistantChatResponse confirmationResponse;
-    private boolean confirmationIsSuggestion;
+    /** Log outcome when it differs from the reply's intent type; null otherwise. */
+    private AssistantIntentOutcomeEnum confirmationOutcome;
     private boolean confirmationHandled;
+    /** Intent the model read instead of Tier-0's, when the user should be asked which one is right. */
+    private ParsedAction routingAlternative;
 
     private String cachedLlmProviderId;
     private Optional<ExtractedNluIntent> cachedLlmIntent;
@@ -78,6 +82,12 @@ public class ChatResolutionContext {
         this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
     }
 
+    public void applyMutationFollowUp(ParsedMutationCriteria criteria) {
+        this.resolvedAction = ParsedAction.MUTATION_QUERY;
+        this.mutationCriteria = criteria;
+        this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
+    }
+
     public void applyMenuShortcut(AssistantChatResponse response) {
         this.routingTier = AssistantRoutingTierEnum.TIER_0_GATEWAY.name();
         this.resolvedAction = ParsedAction.NAVIGATE;
@@ -91,6 +101,25 @@ public class ChatResolutionContext {
         this.ewalletProvider = tier0.ewalletProvider();
         this.ewalletHint = tier0.ewalletHint();
         this.mutationCriteria = tier0.mutationCriteria();
+    }
+
+    /** The user picked an intent for their earlier message, whose slots were re-read for it. */
+    public void applyRoutingChoice(Tier0Result slots, String resolvedAlias) {
+        applyTier0(slots);
+        this.recipientAlias = resolvedAlias;
+        this.modelVersion = AssistantModelVersionEnum.TIER0_CONTEXT.getVersion();
+    }
+
+    public void proposeRoutingAlternative(ParsedAction alternative) {
+        this.routingAlternative = alternative;
+    }
+
+    public void applyRoutingClarification(AssistantChatResponse question) {
+        this.routingTier = AssistantRoutingTierEnum.TIER_1_SLM.name();
+        this.modelVersion = AssistantModelVersionEnum.ONNX_BERT.getVersion();
+        this.confirmationHandled = true;
+        this.confirmationOutcome = AssistantIntentOutcomeEnum.ROUTING_CLARIFICATION;
+        this.confirmationResponse = question;
     }
 
     public void applyOnnxOutOfScope() {
@@ -137,7 +166,7 @@ public class ChatResolutionContext {
 
     public void applyConfirmationDisambiguation(Long amount, String queryName, AssistantChatResponse response) {
         this.confirmationHandled = true;
-        this.confirmationIsSuggestion = true;
+        this.confirmationOutcome = AssistantIntentOutcomeEnum.RECIPIENT_SUGGESTION;
         this.resolvedAction = ParsedAction.TRANSFER;
         this.resolvedAmount = amount;
         this.recipientAlias = queryName;
@@ -223,6 +252,11 @@ public class ChatResolutionContext {
                 && followUpDraft == null;
     }
 
+    /** A reply that already continued a suggestion or an active draft needs no question. */
+    public boolean canAskRoutingClarification() {
+        return routingAlternative != null && !confirmationHandled && followUpDraft == null;
+    }
+
     public boolean canAttemptLlmFallback() {
         return !outOfScopeDetected
                 && !confirmationHandled
@@ -248,7 +282,7 @@ public class ChatResolutionContext {
                 followUpDraft,
                 followUpSlots,
                 confirmationResponse,
-                confirmationIsSuggestion
+                confirmationOutcome
         );
     }
 

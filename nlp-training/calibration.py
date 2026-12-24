@@ -28,6 +28,57 @@ def softmax_t(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
     return exp / exp.sum(axis=-1, keepdims=True)
 
 
+def energy_score(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+    """Helmholtz free energy E(x; T) = -T * logsumexp(logits / T) (Liu et al., NeurIPS 2020).
+
+    Lower (more negative) energy = confident in-domain activation; higher (less negative) energy =
+    flat/uncertain out-of-distribution activation that softmax normalization can otherwise mask.
+    Default T=1.0 operates directly on raw logits, decoupled from softmax calibration temperature.
+    """
+    t = float(temperature)
+    scaled = np.asarray(logits, dtype=np.float64) / t
+    max_val = scaled.max(axis=-1)
+    lse = max_val + np.log(np.exp(scaled - max_val[..., None]).sum(axis=-1))
+    return -t * lse
+
+
+def fit_energy_threshold(
+    logits: np.ndarray,
+    labels: np.ndarray,
+    oos_id: int,
+    quantile: float = 1.0,
+    margin: float = 0.25,
+    temperature: float = 1.0,
+) -> float:
+    """Fit a conservative upper energy bound on correctly classified in-domain validation samples.
+
+    Samples with energy > threshold are rejected as HIGH_ENERGY_OOS. Sets the bound at the high
+    in-domain quantile plus a small safety buffer (tightened to the midpoint if a validation OOS
+    sample sits inside the buffer) so in-domain recall is preserved while flat/OOD inputs are caught.
+    """
+    energies = energy_score(logits, temperature)
+    preds = np.asarray(logits).argmax(axis=1)
+    in_ok = (labels != oos_id) & (preds == labels)
+    if not in_ok.any():
+        in_ok = labels != oos_id
+    if not in_ok.any():
+        return float("inf")
+
+    in_energies = energies[in_ok]
+    q_val = float(np.quantile(in_energies, quantile))
+    upper = q_val + float(margin)
+
+    # If any validation OOS row was misclassified as in-domain and lies in (q_val, upper), split the gap.
+    oos_mis = (labels == oos_id) & (preds != oos_id)
+    if oos_mis.any():
+        candidate_oos = energies[oos_mis]
+        in_band = candidate_oos[(candidate_oos > q_val) & (candidate_oos < upper)]
+        if in_band.size > 0:
+            upper = 0.5 * (q_val + float(in_band.min()))
+
+    return round(float(upper), 4)
+
+
 def nll(logits: np.ndarray, labels: np.ndarray, temperature: float = 1.0) -> float:
     probs = softmax_t(logits, temperature)
     return float(-np.mean(np.log(probs[np.arange(len(labels)), labels] + 1e-12)))
@@ -62,10 +113,20 @@ class GateScore:
     oos_total: int
 
 
-def gate_score(probs: np.ndarray, labels: np.ndarray, oos_id: int, confidence: float, margin: float) -> GateScore:
+def gate_score(
+    probs: np.ndarray,
+    labels: np.ndarray,
+    oos_id: int,
+    confidence: float,
+    margin: float,
+    energies: np.ndarray | None = None,
+    energy_threshold: float | None = None,
+) -> GateScore:
     order = np.sort(probs, axis=1)[:, ::-1]
     pred = probs.argmax(axis=1)
     rejected = (pred == oos_id) | (order[:, 0] < confidence) | (order[:, 0] - order[:, 1] < margin)
+    if energies is not None and energy_threshold is not None and np.isfinite(energy_threshold):
+        rejected = rejected | (energies > energy_threshold)
     gated = np.where(rejected, oos_id, pred)
     in_domain = labels != oos_id
     accuracy = float((gated[in_domain] == labels[in_domain]).mean()) if in_domain.any() else 0.0

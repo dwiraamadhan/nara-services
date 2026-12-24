@@ -21,7 +21,7 @@ pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing mode
 
 Apa pun modelnya (ONNX atau LLM), outputnya tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
 
-**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `shadow`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 membuat NARA bertanya balik bila pendapatnya berbeda (bagian 6), dan perbedaannya dicatat di log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
 
 Urutan ini diimplementasikan di `AssistantIntentResolver`; `AssistantService` hanya mengorkestrasi dan membuka transaksi DB pendek **setelah** intent selesai di-resolve (tidak ada panggilan model di dalam transaksi).
 
@@ -79,11 +79,19 @@ Tier-0 diperketat: `berapa` atau `cek` saja tidak lagi memicu kueri mutasi; haru
 | Model ragu / error / tidak tersedia | Pakai Tier-0 |
 | Tier-0 = SPLIT_BILL atau RECURRING | Hanya boleh ditolak, tidak diganti |
 
-Mode (`NARA_AI_ONNX_ROUTING_MODE`, default **`shadow`**):
+Mode (`NARA_AI_ONNX_ROUTING_MODE`, default **`ask`**; nilai yang tidak dikenal dibaca `shadow`):
 
 - `off`: perilaku lama (model hanya saat Tier-0 `UNKNOWN`).
 - `shadow`: perbedaan hanya di-log (`NLU_ROUTING_DISAGREEMENT`, WARN, pesan tersensor); jawaban tidak berubah.
+- `ask`: bila model yakin pada label domain lain, NARA bertanya. Pendapat OUT_OF_SCOPE hanya di-log, seperti `shadow`.
 - `enforce`: keputusan dijalankan.
+
+**Tanya balik (`ask`).** "riwayat transfer minggu lalu" dibaca Tier-0 sebagai transfer dan oleh model sebagai mutasi, jadi NARA membalas "Maksud kamu mau transfer uang atau lihat mutasi?" (`CLARIFICATION`, dicatat dengan `outcome_code = ROUTING_CLARIFICATION`, tanpa migrasi). Pilihan dan kata jawabannya ada di `RoutingChoiceEnum`.
+
+- Jawaban harus berupa pilihannya saja ("mutasi", "mutasi aja", "transfer") dan datang dalam 5 menit. Pesan asal diambil dari `message_redacted` lalu slotnya dibaca ulang untuk intent yang dipilih.
+- Pesan lain, termasuk "mutasi bulan lalu", diproses sebagai pesan baru.
+- Perintah lengkap dan lanjutan draf aktif tidak pernah ditanya. Transfer dan top-up tetap berhenti di draf + Konfirmasi + PIN.
+- Alasannya: skor model tidak menandai kesalahan (di ujian buta, hampir semua tebakan yang salah punya p1 >= 0.90), sedangkan perbedaan pendapat parser dan model menandainya.
 
 Hasil replay 143 kalimat validasi dengan model `2.0` (`RoutingReplayTest`, laporan di `target/routing-replay.txt`): in-domain benar regex-saja 70/94, `off` 89/94, `enforce` 93/94; OOS yang bocor menjadi aksi 9/49 (off) menjadi 4/49 (enforce). Ubah default ke `enforce` setelah satu putaran pengamatan log shadow.
 
@@ -125,7 +133,7 @@ Yang membaik: "kirim salam/foto/pesan ke X" kini OOS (dulu TRANSFER ~1.00), "tf 
 
    `TIER_1_SLM` / `onnx-bert-v1` berarti model yang memutuskan; `TIER_0_GATEWAY` / `tier0-regex-v1` berarti parser. Pakai kalimat santai tanpa kata kunci regex ("transfer", "mutasi", "isi gopay"), karena kata kunci membuat Tier-0 menang lebih dulu. Contoh yang diputuskan model (22 Des 2026): "kemarin aku abis duit buat apa aja" → `MUTATION_QUERY`, "saldo dompet digital ku tipis nih" → `TOPUP_EWALLET`, "pinjem dulu seratus" → `TRANSFER`, "resep nasi goreng enak gimana" → `OUT_OF_SCOPE`.
 2. **Unit test model saja** (tanpa server dan Oracle): `./mvnw -Dtest=OnnxLocalNluProviderTest test`. Test memuat `model.quant.onnx` sungguhan; tambahkan `provider.extractIntent("...")` untuk mencoba kalimat lain.
-3. **Penilaian saat Tier-0 menang.** Cari `NLU_ROUTING_DISAGREEMENT` di log backend (mode `shadow`). Untuk melihat model benar-benar mengoreksi Tier-0, jalankan dengan `NARA_AI_ONNX_ROUTING_MODE=enforce` lalu kembalikan ke `shadow`. Ringkasan per tier: `GET /api/v1/admin/ai/routing-metrics`.
+3. **Penilaian saat Tier-0 menang.** Cari `NLU_ROUTING_DISAGREEMENT` di log backend (semua mode kecuali `off`). Untuk melihat model benar-benar mengoreksi Tier-0, jalankan dengan `NARA_AI_ONNX_ROUTING_MODE=enforce` lalu kembalikan ke `ask`. Ringkasan per tier: `GET /api/v1/admin/ai/routing-metrics`.
 
 ## 8. Distribusi model
 
@@ -136,7 +144,7 @@ Yang membaik: "kirim salam/foto/pesan ke X" kini OOS (dulu TRANSFER ~1.00), "tf 
 | Variabel | Default | Fungsi |
 |---|---|---|
 | `NARA_AI_PROVIDER` | `onnx-local` | Penyedia NLU |
-| `NARA_AI_ONNX_ROUTING_MODE` | `shadow` | `off` / `shadow` / `enforce` |
+| `NARA_AI_ONNX_ROUTING_MODE` | `ask` | `off` / `shadow` / `ask` / `enforce` |
 | `NARA_AI_ONNX_CONFIDENCE_THRESHOLD` | `0.60` | Gerbang confidence model (dulu 0.78) |
 | `NARA_AI_ONNX_MARGIN_THRESHOLD` | `0.20` | Gerbang margin top-1 vs top-2 (dulu 0.25) |
 

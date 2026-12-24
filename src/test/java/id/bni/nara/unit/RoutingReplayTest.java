@@ -40,7 +40,16 @@ class RoutingReplayTest {
 
     @Test
     void enforceModeIsAtLeastAsAccurateAsTier0OnlyOnHeldOutSentences() throws Exception {
-        Path valPath = Path.of("nlp-training/data/val.jsonl");
+        replay(Path.of("nlp-training/data/val.jsonl"), Path.of("target/routing-replay.txt"), true);
+    }
+
+    /** Hand-written sentences whose misses are never copied into the training data: a report, not a gate. */
+    @Test
+    void reportsRoutingModesOnTheBlindHoldout() throws Exception {
+        replay(Path.of("nlp-training/eval/holdout_blind.jsonl"), Path.of("target/routing-replay-blind.txt"), false);
+    }
+
+    private static void replay(Path valPath, Path reportPath, boolean gate) throws Exception {
         assumeTrue(Files.isRegularFile(valPath), "run `uv run prepare_dataset.py` in nlp-training first");
 
         ObjectMapper mapper = new ObjectMapper();
@@ -67,6 +76,9 @@ class RoutingReplayTest {
             int regexOnlyLeak = 0;
             int offLeak = 0;
             int enforceLeak = 0;
+            int askedNeeded = 0;
+            int askedNeedlessly = 0;
+            int askedOos = 0;
             StringBuilder report = new StringBuilder();
 
             for (Row r : rows) {
@@ -88,6 +100,19 @@ class RoutingReplayTest {
                     enforce = decision.outcome() == Outcome.REJECT_OUT_OF_SCOPE ? Final.OUT_OF_SCOPE
                             : decision.outcome() == Outcome.OVERRIDE_ACTION ? of(decision.action())
                             : of(t0.action());
+                }
+
+                // ASK: the user is asked exactly when ENFORCE would replace the action.
+                boolean asks = t0.action() != ParsedAction.UNKNOWN
+                        && NluRoutingPolicy.decide(t0, analysis.detail()).outcome() == Outcome.OVERRIDE_ACTION;
+                if (asks) {
+                    if ("OUT_OF_SCOPE".equals(r.label())) {
+                        askedOos++;
+                    } else if (off.name().equals(r.label())) {
+                        askedNeedlessly++;
+                    } else {
+                        askedNeeded++;
+                    }
                 }
 
                 boolean isOos = "OUT_OF_SCOPE".equals(r.label());
@@ -112,14 +137,19 @@ class RoutingReplayTest {
                     "Held-out sentences: %d (%d in-domain, %d out-of-scope)%n"
                             + "In-domain routed correctly : regex-only %d/%d | off %d/%d | enforce %d/%d%n"
                             + "Out-of-scope leaked as action: regex-only %d/%d | off %d/%d | enforce %d/%d%n"
+                            + "ASK mode questions: %d on misread in-domain, %d on correctly read in-domain (of %d), %d on out-of-scope%n"
                             + "Rows where a mode differs from the label or from OFF:%n%s",
                     rows.size(), inDomain, oos,
                     regexOnlyCorrect, inDomain, offCorrect, inDomain, enforceCorrect, inDomain,
-                    regexOnlyLeak, oos, offLeak, oos, enforceLeak, oos, report);
+                    regexOnlyLeak, oos, offLeak, oos, enforceLeak, oos,
+                    askedNeeded, askedNeedlessly, offCorrect, askedOos, report);
             Files.createDirectories(Path.of("target"));
-            Files.writeString(Path.of("target/routing-replay.txt"), summary);
+            Files.writeString(reportPath, summary);
             System.out.println(summary);
 
+            if (!gate) {
+                return;
+            }
             assertThat(enforceCorrect).as("enforce in-domain correct").isGreaterThanOrEqualTo(offCorrect);
             assertThat(enforceLeak).as("enforce out-of-scope leaks").isLessThanOrEqualTo(offLeak);
         }

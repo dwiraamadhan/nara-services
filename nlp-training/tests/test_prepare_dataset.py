@@ -59,6 +59,12 @@ class HashSplitTest(unittest.TestCase):
         self.assertEqual(prep.normalize_alnum("Apa kabar, NARA?!"), "apa kabar nara")
         self.assertEqual(prep.normalize_alnum("??? !!!"), "")
 
+    def test_near_duplicates_flags_reworded_rows_only(self):
+        data = ["cek mutasi rekening minggu lalu dong", "isi gopay 50rb"]
+        hits = prep.near_duplicates(["cek mutasi rekening minggu lalu", "resep nasi goreng"], data)
+        self.assertEqual([(h[1], h[2]) for h in hits], [("cek mutasi rekening minggu lalu", data[0])])
+        self.assertEqual(prep.near_duplicates([], data), [])
+
 
 if __name__ == "__main__":
     unittest.main()

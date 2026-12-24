@@ -157,6 +157,7 @@ public class Tier0IndonesianParser {
     );
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
     private static final Pattern ELONGATED_LETTERS = Pattern.compile("([\\p{L}])\\1{2,}");
+    private static final Pattern ANY_REPEATED_LETTERS = Pattern.compile("([\\p{L}])\\1+");
     /** Safe, unambiguous Indonesian chat shorthand expanded outside recipient slots. */
     private static final Map<String, String> CHAT_ABBREVIATIONS = Map.ofEntries(
             Map.entry("brp", "berapa"),
@@ -288,6 +289,10 @@ public class Tier0IndonesianParser {
         String doubled = ELONGATED_LETTERS.matcher(word).replaceAll("$1$1");
         if (doubled.length() >= 2 && (TYPO_LEXICON.contains(doubled) || KNOWN_WORDS.contains(doubled))) {
             return doubled;
+        }
+        String squeezed = ANY_REPEATED_LETTERS.matcher(word).replaceAll("$1");
+        if (squeezed.length() >= 2 && TYPO_LEXICON.contains(squeezed)) {
+            return squeezed;
         }
         return word;
     }

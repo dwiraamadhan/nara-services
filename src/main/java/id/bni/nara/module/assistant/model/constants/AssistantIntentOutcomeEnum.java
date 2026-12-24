@@ -10,5 +10,7 @@ public enum AssistantIntentOutcomeEnum {
     /** Amount known, NARA asked for the recipient. */
     TRANSFER_AWAITING_RECIPIENT,
     /** E-wallet known (provider code in extracted_alias), NARA asked for the top-up amount. */
-    TOPUP_AWAITING_AMOUNT
+    TOPUP_AWAITING_AMOUNT,
+    /** Parser and model disagreed, NARA asked which intent was meant ({@link RoutingChoiceEnum}). */
+    ROUTING_CLARIFICATION
 }

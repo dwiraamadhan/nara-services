@@ -101,5 +101,35 @@ class ThresholdTest(unittest.TestCase):
         self.assertEqual(min(cal.MARGIN_GRID), cal.MIN_MARGIN)
 
 
+class EnergyGateTest(unittest.TestCase):
+    def test_energy_separates_strong_in_domain_from_flat_ood_logits(self):
+        strong = np.array([[5.0, -1.0, -1.0]])
+        flat_ood = np.array([[1.4, -0.3, -0.4]])
+        e_strong = float(cal.energy_score(strong)[0])
+        e_flat = float(cal.energy_score(flat_ood)[0])
+        self.assertLess(e_strong, e_flat)
+        self.assertAlmostEqual(e_strong, -np.log(np.exp(5.0) + 2 * np.exp(-1.0)), places=6)
+
+    def test_fit_energy_threshold_catches_flat_oos_without_hurting_in_domain(self):
+        logits = np.array([
+            [4.8, -1.0, -1.0],   # class 0, strong in-domain
+            [4.5, -0.8, -1.1],   # class 0, strong in-domain
+            [-1.0, 4.6, -0.9],   # class 1, strong in-domain
+            [-1.2, -1.0, 4.4],   # OOS, correct
+            [1.6, -0.3, -0.4],   # flat OOS mispredicted as class 0 with ~0.77 softmax prob
+        ])
+        labels = np.array([0, 0, 1, OOS, OOS])
+        probs = cal.softmax_t(logits, 1.0)
+        energies = cal.energy_score(logits)
+        thresh = cal.fit_energy_threshold(logits, labels, OOS, quantile=1.0, margin=0.20)
+
+        without_energy = cal.gate_score(probs, labels, OOS, 0.60, 0.20)
+        with_energy = cal.gate_score(probs, labels, OOS, 0.60, 0.20, energies=energies, energy_threshold=thresh)
+
+        self.assertEqual(without_energy.oos_false_positives, 1)
+        self.assertEqual(with_energy.oos_false_positives, 0)
+        self.assertEqual(with_energy.in_domain_accuracy, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -898,10 +898,10 @@ flowchart TD
 | Tier | Arti | Model version | Status konfigurasi aktif |
 |---|---|---|---|
 | `TIER_0_GATEWAY` | Guardrail, edge case, parser rule-based, konteks sesi, pencari menu (tanpa biaya AI) | `guardrail-pre-v1`, `tier0-regex-v1`, `tier0-edge-v1`, `tier0-context-v1` | Aktif, dijalankan pertama |
-| `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; koreksi Tier-0 hanya di mode `enforce`) | `onnx-bert-v1` | Aktif; routing mode `shadow` |
+| `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; bertanya balik bila berbeda dengan Tier-0 di mode `ask`; koreksi langsung hanya di mode `enforce`) | `onnx-bert-v1` | Aktif; routing mode `ask` |
 | `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat | **Nonaktif** (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`) |
 
-**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `shadow`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
 
 **Validasi output model fallback** (`AssistantIntentResolver`): output model (ONNX, atau LLM bila dinyalakan) dianggap tidak tepercaya. `period` yang bukan `YYYY-MM` dibuang (dipakai bulan berjalan), `categoryCode` di luar `CategoryMetaCatalog` dibuang, dan `amount` dibuang bila pesan pengguna tidak mengandung nominal, sehingga angka karangan model tidak masuk draf. Balasan ke pengguna selalu dari template, bukan teks model.
 
@@ -1533,7 +1533,7 @@ flowchart LR
 | `nara.ai.onnx.confidence-threshold` | `NARA_AI_ONNX_CONFIDENCE_THRESHOLD` | 0.60 |
 | `nara.ai.onnx.margin-threshold` | `NARA_AI_ONNX_MARGIN_THRESHOLD` | 0.20 |
 | `nara.ai.onnx.max-length` | `NARA_AI_ONNX_MAX_LENGTH` | 64 |
-| `nara.ai.onnx.routing-mode` | `NARA_AI_ONNX_ROUTING_MODE` | `shadow` (`off` \| `enforce`) |
+| `nara.ai.onnx.routing-mode` | `NARA_AI_ONNX_ROUTING_MODE` | `ask` (`off` \| `shadow` \| `enforce`) |
 | `nara.ai.stt.provider` | `NARA_AI_STT_PROVIDER` | `openai-compatible` |
 | `nara.ai.stt.base-url` / `api-key` | `NARA_AI_STT_BASE_URL` / `NARA_AI_STT_API_KEY` | `https://api.groq.com/openai/v1` (Groq Whisper, free tier) / wajib diisi sendiri; key chat hanya dipakai jika base-url STT dikosongkan (host sama dengan chat) |
 | `nara.ai.stt.model` | `NARA_AI_STT_MODEL` | `whisper-large-v3-turbo` |

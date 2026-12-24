@@ -198,7 +198,7 @@ class Tier0IndonesianParserTest {
                 "tntangan->tantangan", "topap->topup", "toup->topup", "tpup->topup",
                 "trnsaksi->transaksi", "vouchers->voucher",
                 // Intentional shorthand, elongation, and hard-case typos added in the 3,800-row expansion.
-                "bengkakkk->bengkak", "bgt->banget", "blm->belum", "bln->bulan", "borosss->boros",
+                "bengkakkk->bengkak", "bgt->banget", "blm->belum", "bln->bulan", "boroossss->boros", "borosss->boros",
                 "brp->berapa", "bwt->buat", "cuacaaa->cuaca", "donggg->dong", "enakkk->enak",
                 "ewalet->ewallet", "gimanaaa->gimana", "gmn->gimana", "gopayyy->gopay", "gopey->gopay",
                 "hadiahhh->hadiah", "hadih->hadiah", "iyaaa->iyaa", "kebocran->kebocoran",

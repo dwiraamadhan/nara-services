@@ -51,6 +51,7 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
     private final double confidenceThreshold;
     private final double marginThreshold;
     private final double temperature;
+    private final double energyThreshold;
     private final int maxLength;
     private final List<String> labels;
     private final OrtEnvironment ortEnv;
@@ -82,6 +83,7 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
         String onnxFilename = "model.quant.onnx";
         String tokenizerFilename = "tokenizer.json";
         double loadedTemperature = 1.0;
+        double loadedEnergyThreshold = Double.POSITIVE_INFINITY;
 
         if (modelDir != null) {
             Path labelsFile = modelDir.resolve("labels.json");
@@ -95,6 +97,7 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
                         tokenizerFilename = meta.path("tokenizerFile").asString("");
                     }
                     loadedTemperature = readTemperature(meta);
+                    loadedEnergyThreshold = readEnergyThreshold(meta);
                     if (meta.has("confidenceThreshold") && meta.has("marginThreshold")
                             && (meta.path("confidenceThreshold").asDouble(cfgConf) != cfgConf
                             || meta.path("marginThreshold").asDouble(cfgMargin) != cfgMargin)) {
@@ -121,6 +124,7 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
         this.confidenceThreshold = cfgConf;
         this.marginThreshold = cfgMargin;
         this.temperature = loadedTemperature;
+        this.energyThreshold = loadedEnergyThreshold;
         this.maxLength = cfgMaxLen;
         this.labels = loadedLabels;
 
@@ -148,8 +152,9 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
                         Map.of("maxLength", String.valueOf(cfgMaxLen), "truncation", "true")
                 );
                 ready = true;
-                log.info("OnnxLocalNluProvider loaded model from {} (labels={}, confThreshold={}, marginThreshold={}, temperature={})",
-                        onnxPath, loadedLabels.size(), cfgConf, cfgMargin, loadedTemperature);
+                log.info("OnnxLocalNluProvider loaded model from {} (labels={}, confThreshold={}, marginThreshold={}, temperature={}, energyThreshold={})",
+                        onnxPath, loadedLabels.size(), cfgConf, cfgMargin, loadedTemperature,
+                        Double.isFinite(loadedEnergyThreshold) ? loadedEnergyThreshold : "disabled");
             } catch (Exception ex) {
                 log.warn("Failed to initialize OnnxLocalNluProvider from {}: {}", modelDir, ex.getMessage());
                 closeQuietly(sessionRef);
@@ -256,9 +261,11 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
 
         try {
             Encoding enc = tokenizer.encode(message.trim());
-            long[] ids = padOrTruncate(enc.getIds(), maxLength, 0L);
-            long[] mask = padOrTruncate(enc.getAttentionMask(), maxLength, 0L);
-            long[] typeIds = padOrTruncate(enc.getTypeIds(), maxLength, 0L);
+            // Use actual sequence length (clamped to maxLength) via ONNX dynamic seq_len axis for 2-3x faster CPU inference.
+            int seqLen = Math.max(1, Math.min(enc.getIds().length, maxLength));
+            long[] ids = padOrTruncate(enc.getIds(), seqLen, 0L);
+            long[] mask = padOrTruncate(enc.getAttentionMask(), seqLen, 0L);
+            long[] typeIds = padOrTruncate(enc.getTypeIds(), seqLen, 0L);
 
             float[] logits = runOnnxSession(ids, mask, typeIds);
             double[] probs = softmax(logits, temperature);
@@ -292,6 +299,9 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
             }
             if (margin < marginThreshold) {
                 return new InferenceDetail(rawLabel, "OUT_OF_SCOPE", p1, p2, margin, "LOW_MARGIN");
+            }
+            if (Double.isFinite(energyThreshold) && energy(logits) > energyThreshold) {
+                return new InferenceDetail(rawLabel, "OUT_OF_SCOPE", p1, p2, margin, "HIGH_ENERGY_OOS");
             }
             return new InferenceDetail(rawLabel, rawLabel, p1, p2, margin, "ACCEPTED");
         } catch (Exception ex) {
@@ -377,8 +387,45 @@ public class OnnxLocalNluProvider implements LlmNluProvider, AutoCloseable {
         return t;
     }
 
+    /**
+     * Free energy score {@code E(x) = -log(sum(exp(logit_i)))} on raw logits (Liu et al., NeurIPS 2020).
+     * Lower (more negative) energy indicates confident in-domain activation; higher energy flags flat/OOD inputs.
+     */
+    public static double energy(float[] logits) {
+        if (logits == null || logits.length == 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double max = Double.NEGATIVE_INFINITY;
+        for (float v : logits) {
+            if (v > max) max = v;
+        }
+        double sum = 0.0;
+        for (float v : logits) {
+            sum += Math.exp(v - max);
+        }
+        return -(max + Math.log(sum));
+    }
+
+    /** "energyThreshold" from labels.json; +Infinity (disabled) when missing or not a finite number. */
+    public static double readEnergyThreshold(JsonNode meta) {
+        JsonNode node = meta.path("energyThreshold");
+        if (!node.isNumber()) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double thr = node.asDouble();
+        if (!Double.isFinite(thr)) {
+            log.warn("Ignoring non-finite energyThreshold {} in labels.json, disabling energy gate", thr);
+            return Double.POSITIVE_INFINITY;
+        }
+        return thr;
+    }
+
     public double temperature() {
         return temperature;
+    }
+
+    public double energyThreshold() {
+        return energyThreshold;
     }
 
     private static Path resolveModelDir(String configuredDir) {

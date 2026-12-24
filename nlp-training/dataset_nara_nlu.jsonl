@@ -3798,3 +3798,155 @@
 {"text": "berapa jauh jarak dari jakarta ke medan naik kereta", "label": "OUT_OF_SCOPE", "subgroup": "oos_general_distance"}
 {"text": "rekomendasi hotel murah dekat stasiun padang dong", "label": "OUT_OF_SCOPE", "subgroup": "oos_travel"}
 {"text": "jadwal prtndingan f1 grand prix mlm ini jm brp", "label": "OUT_OF_SCOPE", "subgroup": "oos_noisy_general"}
+{"text": "payroll bulan ini sudah cair apa belum", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "thr dari kantor kapan ya masuknya ke rekening", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "uang lembur kemarin udah nyampe di rekeningku?", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "transferan dari bos udah diterima belum", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "cek dong bonus tahunan udah mendarat belum", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "honor ngajar aku udah ditransfer belum ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "cashback kemarin masuk ke rekening gak", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "pemasukan aku sejak awal bulan totalnya berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "duit yang diterima sepanjang tahun ini berapa totalnya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "income ku bulan kemarin berapa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "ada dana masuk gak dari tadi pagi", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "barusan ada uang masuk dari siapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "dana yang mampir ke rekeningku minggu lalu dari siapa aja", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "siapa aja yang pernah transfer ke aku bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "pengirim uang 200 ribu tadi siang siapa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "duit 50rb yang masuk kemarin itu dari siapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "udah ada yang bayar utang ke aku belum minggu ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "penghasilan sampingan ku bulan ini masuk berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "terakhir kali aku kirim duit ke siti tanggal berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "kapan ya aku bayar listrik terakhir", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "transaksi paling akhir di rekeningku apa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "lima transaksi terakhir dong", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "transaksi paling baru apa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "terakhir aku belanja di mana", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "kapan aku pernah kirim uang ke budi", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "pernah gak aku transfer ke rina bulan lalu", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "udah berapa kali aku kirim ke ibu tahun ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "total yang udah aku kirim ke adik bulan ini berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "aku udah bayar kos belum bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "tagihan internet udah kebayar belum ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "cicilan motor bulan ini udah kedebet belum", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "netflix udah kepotong belum bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "langganan spotify kepotong tanggal berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "kemarin itu 75rb kepake buat apa sih", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "uang 300 ribu tadi pagi keluar buat apa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "transaksi 125rb hari senin itu apa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "duit gajiku kepake buat apa aja sejauh ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "uangnya dipake buat apa aja sih seminggu ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "rincian uang keluar dari tanggal 1 sampai hari ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "kasih rincian belanjaku pekan lalu", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "tolong rangkumin transaksi bulan september", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "ringkasan uang masuk dan keluar bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "rekapan pengeluaran agustus mana", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "rangkuman keuangan aku pekan ini dong", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "laporan pengeluaran tiga bulan terakhir", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "history belanja aku dua minggu ke belakang", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "catatan transaksi kemarin sore dong", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "daftar pembelian aku hari minggu", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "semua transaksi di atas 100rb bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "transaksi terbesar aku bulan lalu yang mana", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "pengeluaran paling gede minggu lalu apa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "kategori yang paling banyak makan uang bulan ini apa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "top pengeluaran aku bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "belanja paling mahal gw bulan ini apa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "urutin pengeluaran aku dari yang terbesar", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "buat makan doang bulan ini habis berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "total bensin aku sebulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "ongkos gojek aku bulan lalu berapa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "abis berapa gw buat ngopi pekan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "uang yang kepake buat skincare berapa bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "berapa kali gw naik grab minggu kemarin", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "seberapa sering aku belanja di indomaret", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "belanja shopee aku oktober kemarin total berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "pengeluaran buat anak bulan ini berapa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "biaya transport gw dari awal bulan", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "habis berapa duit kemarin pas weekend", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "total uang keluar hari sabtu", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "hari ini gw udah keluar uang berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "sejauh ini udah kepake berapa bulan ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "how much did i spend on food this month", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "how much money came in this week", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "list my latest transactions", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "what were my last five transactions", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "where did my money go last month", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "who sent me money today", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "did my salary come in yet", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "how much have i spent so far this week", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "show all incoming money this month", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "total spending bulan lalu berapa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "spending gw buat transport berapa minggu ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "my grocery expenses this month please", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "recap transaksi gw minggu lalu dong", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "summary pengeluaran oktober please", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "last transfer gw ke dewi kapan", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "any incoming transfer hari ini gak", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "duitku mlebu saka sapa wae wingi", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "gajiku wis mlebu durung ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "duit kaluar poe ieu sabaraha", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "aya duit asup teu dinten ieu", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "gajian gue udah turun belom ye", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "duit masuk kemaren dari sape aje", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "gji udh msk blm ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "trx trakhir gw apa ya", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "dr siapa tuh transferan td pagi", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "total msk bln ini brp", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "pngeluaran trbesar gw bln ini apa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "lihat transfer keluar ke luar bank minggu ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "apakah pembayaran pln kemarin sudah tercatat", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "top up gopay aku bulan ini totalnya berapa", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "udah berapa kali aku isi ovo minggu ini", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "kapan terakhir aku isi saldo linkaja", "label": "MUTATION_QUERY", "subgroup": "mutation_everyday"}
+{"text": "misi apollo 11 mendarat tanggal berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "apa misi nasa ke mars berikutnya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "sinopsis film mission impossible", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "visi misi perusahaan bni apa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "contoh visi dan misi sekolah", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "misi penyelamatan di film interstellar gimana", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "arti level dalam bahasa indonesia", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "level pedas mie gacoan ada berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "cara naik level cepat di mobile legends", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "level air laut naik kenapa ya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "tingkat kesulitan game elden ring berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "bedain level bahasa inggris a1 sama b2", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "riwayat hidup bj habibie dong", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "sejarah berdirinya kerajaan sriwijaya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "riwayat penyakit keturunan bisa dicegah gak", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "daftar riwayat hidup buat lamaran kerja contohnya gimana", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "riwayat pertandingan persija lawan persib", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "poin poin penting presentasi yang bagus", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "berapa poin untuk juara grup liga champions", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "klasemen poin motogp sekarang", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "hadiah wisuda buat sahabat enaknya apa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "kado anniversary buat suami yang murah", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "hadiah nobel fisika tahun ini siapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "voucher diskon tiket pesawat ada di mana", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "kode voucher shopee gratis ongkir dong", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "badge verified instagram gimana dapetinnya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "lencana pramuka penggalang ada apa aja", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "reward chart buat anak balita gimana bikinnya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "challenge tiktok yang lagi viral apa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "tantangan jadi ibu muda apa aja", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "streak snapchat aku ilang gimana balikinnya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "progres pembangunan ikn sampai mana", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "progress belajar gitar ku lambat banget", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "target penjualan toko aku gak nyampe", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "cara nentuin target belajar utbk", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "gaji programmer di jakarta rata rata berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "kapan gaji pensiunan naik", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "umr surabaya tahun ini berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "siapa yang terakhir juara piala dunia", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "kapan terakhir gunung merapi meletus", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "film terakhir christopher nolan apa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "transaksi narkoba hukumannya berapa tahun", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "pengeluaran negara buat subsidi berapa triliun", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "pemasukan bioskop film avatar berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "where is the nearest gas station", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "how much is a flight to tokyo", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "who won the match last night", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "show me a chicken curry recipe", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "what is the last episode of one piece", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "total penduduk indonesia sekarang berapa", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}
+{"text": "rekap nilai siswa di excel gimana rumusnya", "label": "OUT_OF_SCOPE", "subgroup": "mutation_everyday"}

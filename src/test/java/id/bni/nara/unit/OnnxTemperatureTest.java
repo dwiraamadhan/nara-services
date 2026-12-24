@@ -45,6 +45,39 @@ class OnnxTemperatureTest {
     }
 
     @Test
+    void energySeparatesConfidentFromFlatLogitsAndReadsOptionalThreshold() {
+        double strong = OnnxLocalNluProvider.energy(new float[]{5.0f, -1.0f, -1.0f});
+        double flat = OnnxLocalNluProvider.energy(new float[]{1.4f, -0.3f, -0.4f});
+        assertThat(strong).isLessThan(flat);
+
+        assertThat(OnnxLocalNluProvider.readEnergyThreshold(mapper.readTree("{}"))).isEqualTo(Double.POSITIVE_INFINITY);
+        assertThat(OnnxLocalNluProvider.readEnergyThreshold(mapper.readTree("{\"energyThreshold\": -2.75}"))).isEqualTo(-2.75);
+        assertThat(OnnxLocalNluProvider.readEnergyThreshold(mapper.readTree("{\"energyThreshold\": null}"))).isEqualTo(Double.POSITIVE_INFINITY);
+        assertThat(OnnxLocalNluProvider.readEnergyThreshold(mapper.readTree("{\"energyThreshold\": \"bad\"}"))).isEqualTo(Double.POSITIVE_INFINITY);
+    }
+
+    @Test
+    void providerAppliesEnergyThresholdFromLabelsJson(@TempDir Path dir) throws Exception {
+        Path modelDir = Path.of("./models/nara-intent-onnx").toAbsolutePath();
+        assumeTrue(Files.isRegularFile(modelDir.resolve("model.quant.onnx")), "ONNX model not installed");
+
+        Files.createSymbolicLink(dir.resolve("model.quant.onnx"), modelDir.resolve("model.quant.onnx"));
+        Files.createSymbolicLink(dir.resolve("tokenizer.json"), modelDir.resolve("tokenizer.json"));
+        ObjectNode labels = (ObjectNode) mapper.readTree(modelDir.resolve("labels.json").toFile());
+        // Extremely strict energy threshold (-100.0) must reject even a confident in-domain utterance as HIGH_ENERGY_OOS.
+        labels.put("energyThreshold", -100.0);
+        Files.writeString(dir.resolve("labels.json"), mapper.writeValueAsString(labels));
+
+        try (var strictEnergy = provider(dir.toString())) {
+            assumeTrue(strictEnergy.isEnabled(), "ONNX runtime unavailable");
+            assertThat(strictEnergy.energyThreshold()).isEqualTo(-100.0);
+            var detail = strictEnergy.inferDetailed("transfer ke siti 200rb");
+            assertThat(detail.gatedLabel()).isEqualTo("OUT_OF_SCOPE");
+            assertThat(detail.reason()).isEqualTo("HIGH_ENERGY_OOS");
+        }
+    }
+
+    @Test
     void defaultsMatchTheCalibratedGate() {
         var defaults = AiProviderProperties.OnnxProperties.defaults();
         assertThat(defaults.confidenceThreshold()).isEqualTo(0.60);

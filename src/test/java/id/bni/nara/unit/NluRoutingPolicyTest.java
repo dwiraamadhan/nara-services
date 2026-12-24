@@ -114,6 +114,7 @@ class NluRoutingPolicyTest {
     void routingModeParsingDefaultsToShadow() {
         assertThat(NluRoutingMode.parse("enforce")).isEqualTo(NluRoutingMode.ENFORCE);
         assertThat(NluRoutingMode.parse(" ENFORCE ")).isEqualTo(NluRoutingMode.ENFORCE);
+        assertThat(NluRoutingMode.parse("ask")).isEqualTo(NluRoutingMode.ASK);
         assertThat(NluRoutingMode.parse("off")).isEqualTo(NluRoutingMode.OFF);
         assertThat(NluRoutingMode.parse("shadow")).isEqualTo(NluRoutingMode.SHADOW);
         assertThat(NluRoutingMode.parse(null)).isEqualTo(NluRoutingMode.SHADOW);

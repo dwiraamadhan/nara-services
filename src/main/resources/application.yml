@@ -75,8 +75,8 @@ nara:
       confidence-threshold: ${NARA_AI_ONNX_CONFIDENCE_THRESHOLD:0.60}
       margin-threshold: ${NARA_AI_ONNX_MARGIN_THRESHOLD:0.20}
       max-length: ${NARA_AI_ONNX_MAX_LENGTH:64}
-      # off | shadow | enforce: how the model takes part when Tier-0 regex already found an intent (docs/NLU_ASSISTANT.md)
-      routing-mode: ${NARA_AI_ONNX_ROUTING_MODE:shadow}
+      # off | shadow | ask | enforce: how the model takes part when Tier-0 regex already found an intent (docs/NLU_ASSISTANT.md)
+      routing-mode: ${NARA_AI_ONNX_ROUTING_MODE:ask}
     stt:
       provider: ${NARA_AI_STT_PROVIDER:openai-compatible}
       # Groq hosts Whisper behind an OpenAI-compatible /audio/transcriptions (free tier for demo)

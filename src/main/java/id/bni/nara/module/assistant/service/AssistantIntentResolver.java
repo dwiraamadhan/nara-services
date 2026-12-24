@@ -18,6 +18,7 @@ import id.bni.nara.module.assistant.model.constants.AssistantMenuShortcutEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
 import id.bni.nara.module.assistant.model.constants.ConfirmationReplyEnum;
+import id.bni.nara.module.assistant.model.constants.RoutingChoiceEnum;
 import id.bni.nara.module.assistant.model.dto.internal.ActiveDraft;
 import id.bni.nara.module.assistant.model.dto.internal.AssistantEdgeReply;
 import id.bni.nara.module.assistant.model.dto.internal.ChatResolutionContext;
@@ -69,6 +70,14 @@ public class AssistantIntentResolver {
     /** Reply that looks like a recipient name: 1-4 words of letters, optionally after "ke". */
     private static final Pattern NAME_REPLY =
             Pattern.compile("(?i)\\s*(?:" + CORRECTION_PREFIX + ")?(?:(?:ke|buat|untuk)\\s+)?\\p{L}+(?:\\s+\\p{L}+){0,3}\\s*");
+    /** Short period or category follow-up after a recent mutation query ("kalau bulan lalu?", "yang kopi aja?"). */
+    private static final Pattern MUTATION_FOLLOWUP_PERIOD = Pattern.compile(
+            "(?i)\\b(?:hari\\s+ini|kemarin|kemaren|minggu\\s+(?:ini|lalu|kemarin)|pekan\\s+(?:ini|lalu)"
+                    + "|bulan\\s+(?:ini|lalu|kemarin)|tahun\\s+(?:ini|lalu|kemarin|\\d{4})"
+                    + "|(?:7|30)\\s+hari\\s+terakhir|seminggu\\s+terakhir|sebulan\\s+terakhir|3\\s+bulan\\s+terakhir"
+                    + "|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\\b");
+    private static final Pattern MUTATION_FOLLOWUP_PREFIX = Pattern.compile(
+            "(?i)^\\s*(?:kalau|kalo|kl|gimana\\s+(?:kalau|kalo)|terus|trus|nah\\s+kalau|yang|yg|khusus|buat|untuk)\\b");
 
     private final Tier0IndonesianParser tier0Parser;
     private final RecipientSlotResolver recipientSlotResolver;
@@ -144,10 +153,17 @@ public class AssistantIntentResolver {
             return context.toResolvedIntent();
         }
 
+        Optional<ChatResolutionContext> routingChoice = resolveRoutingChoice(context);
+        if (routingChoice.isPresent()) {
+            return routingChoice.get().toResolvedIntent();
+        }
+
         applyTier0AndOnnxRouting(context);
         resolvePendingSuggestionConfirmation(context);
         resolveActiveDraftFollowUp(context);
+        askRoutingClarification(context);
         resolvePendingTransferSlot(context);
+        resolveRecentMutationFollowUp(context);
         resolveDeterministicCalculator(context);
         resolveEducationalFaqBeforeMenu(context);
         resolveMenuShortcut(context);
@@ -175,13 +191,16 @@ public class AssistantIntentResolver {
             return;
         }
 
-        boolean enforce = aiProviderRouter.onnxRoutingMode() == NluRoutingMode.ENFORCE;
+        NluRoutingMode mode = aiProviderRouter.onnxRoutingMode();
         log.warn("NLU_ROUTING_DISAGREEMENT mode={} tier0={} model={} p1={} margin={} decision={} msg=\"{}\"",
-                enforce ? "enforce" : "shadow", tier0.action(), detail.gatedLabel(),
+                mode.name().toLowerCase(Locale.ROOT), tier0.action(), detail.gatedLabel(),
                 String.format("%.3f", detail.p1()), String.format("%.3f", detail.margin()),
                 decision.reason(), PiiRedactionLoggingFilter.redact(context.getMessage()));
 
-        if (!enforce) {
+        if (mode == NluRoutingMode.ASK && decision.outcome() == NluRoutingPolicy.Outcome.OVERRIDE_ACTION) {
+            context.proposeRoutingAlternative(decision.action());
+        }
+        if (mode != NluRoutingMode.ENFORCE) {
             return;
         }
         if (decision.outcome() == NluRoutingPolicy.Outcome.REJECT_OUT_OF_SCOPE) {
@@ -192,6 +211,45 @@ public class AssistantIntentResolver {
         Tier0Result reread = tier0Parser.slotsFor(decision.action(), context.getMessage());
         String resolvedAlias = resolveTransferAliasIfMissing(context.getUserId(), context.getMessage(), decision.action(), reread.recipientAlias());
         context.applyOnnxEnforceOverride(decision.action(), reread, resolvedAlias);
+    }
+
+    /** Parser and model read different banking intents: ask instead of guessing (mode ASK). */
+    private void askRoutingClarification(ChatResolutionContext context) {
+        if (!context.canAskRoutingClarification()) {
+            return;
+        }
+        Optional<RoutingChoiceEnum> parserChoice = RoutingChoiceEnum.of(context.getResolvedAction());
+        Optional<RoutingChoiceEnum> modelChoice = RoutingChoiceEnum.of(context.getRoutingAlternative());
+        if (parserChoice.isEmpty() || modelChoice.isEmpty()) {
+            return;
+        }
+        context.applyRoutingClarification(AssistantChatResponse.textOnly(null, AssistantIntentTypeEnum.CLARIFICATION,
+                AssistantReplyMessageEnum.ROUTING_CLARIFICATION.format(
+                        parserChoice.get().getLabel(), modelChoice.get().getLabel(),
+                        parserChoice.get().getKeyword(), modelChoice.get().getKeyword())));
+    }
+
+    /**
+     * "mutasi" after "Maksud kamu mau transfer uang atau lihat mutasi?": answers the earlier message with that
+     * intent. Money still only moves through a draft, Konfirmasi and PIN. Any other reply is a new message.
+     */
+    private Optional<ChatResolutionContext> resolveRoutingChoice(ChatResolutionContext context) {
+        Optional<RoutingChoiceEnum> choice = RoutingChoiceEnum.matchReply(context.getMessage());
+        if (choice.isEmpty() || context.hasSelectedOption()) {
+            return Optional.empty();
+        }
+        AssistantChatRequest reply = context.getRawRequest();
+        return transferFollowUpService.findPendingRoutingQuestion(context.getUserId(), reply.sessionId())
+                .map(original -> {
+                    // Continue as if the earlier message arrived now, so handlers and the log see its full text.
+                    ChatResolutionContext earlier = new ChatResolutionContext(context.getUserId(), new AssistantChatRequest(
+                            reply.sessionId(), original, reply.preferredSourceAccountId(), null, null));
+                    Tier0Result slots = withAdminAliasProvider(
+                            tier0Parser.slotsFor(choice.get().getAction(), original), original);
+                    earlier.applyRoutingChoice(slots, resolveTransferAliasIfMissing(
+                            context.getUserId(), original, slots.action(), slots.recipientAlias()));
+                    return earlier;
+                });
     }
 
     private void resolvePendingSuggestionConfirmation(ChatResolutionContext context) {
@@ -451,6 +509,53 @@ public class AssistantIntentResolver {
                 .map(code -> new Tier0Result(tier0.action(), tier0.amount(), tier0.recipientAlias(), code,
                         tier0.ewalletHint(), tier0.mutationCriteria()))
                 .orElse(tier0);
+    }
+
+    /**
+     * Multi-turn analytics follow-up: within 5 minutes of a MUTATION_QUERY, short modifiers like
+     * "kalau bulan lalu?" or "yang kopi aja?" inherit the previous turn's category/period deterministically.
+     */
+    private void resolveRecentMutationFollowUp(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        String normalized = tier0Parser.normalizeTypos(context.getMessage());
+        if (normalized.split("\\s+").length > 8) {
+            return;
+        }
+        boolean mentionsPeriod = MUTATION_FOLLOWUP_PERIOD.matcher(normalized).find();
+        ParsedMutationCriteria current = tier0Parser.parseMutationCriteria(normalized);
+        boolean mentionsCategoryOrKeyword = current.categoryCode() != null
+                || current.keywordFilter() != null
+                || current.isIncomeQuery();
+        boolean hasFollowUpPrefix = MUTATION_FOLLOWUP_PREFIX.matcher(normalized).find();
+        if (!mentionsPeriod && !(mentionsCategoryOrKeyword && hasFollowUpPrefix)) {
+            return;
+        }
+
+        Optional<String> recentMutation = transferFollowUpService.findRecentMutationMessage(
+                context.getUserId(), context.getRawRequest().sessionId()
+        );
+        if (recentMutation.isEmpty()) {
+            return;
+        }
+
+        ParsedMutationCriteria previous = tier0Parser.parseMutationCriteria(
+                tier0Parser.normalizeTypos(recentMutation.get())
+        );
+        String period = mentionsPeriod ? current.period() : previous.period();
+        String periodLabel = mentionsPeriod ? current.periodLabel() : previous.periodLabel();
+        var startInclusive = mentionsPeriod ? current.startInclusive() : previous.startInclusive();
+        var endExclusive = mentionsPeriod ? current.endExclusive() : previous.endExclusive();
+
+        String categoryCode = mentionsCategoryOrKeyword ? current.categoryCode() : previous.categoryCode();
+        String categoryLabel = mentionsCategoryOrKeyword ? current.categoryLabel() : previous.categoryLabel();
+        String keywordFilter = mentionsCategoryOrKeyword ? current.keywordFilter() : previous.keywordFilter();
+        boolean isIncome = mentionsCategoryOrKeyword ? current.isIncomeQuery() : previous.isIncomeQuery();
+
+        context.applyMutationFollowUp(new ParsedMutationCriteria(
+                period, periodLabel, categoryCode, categoryLabel, keywordFilter, isIncome, startInclusive, endExclusive
+        ));
     }
 
     /** Deterministic savings target simulation when Tier-0 has not matched an active banking action. */

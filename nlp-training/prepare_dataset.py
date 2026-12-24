@@ -11,6 +11,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.model_selection import train_test_split
 
 ALLOWED_LABELS = (
@@ -136,6 +137,18 @@ def make_typo_variant(text: str, rng: random.Random) -> str:
     return " ".join(tokens)
 
 
+def near_duplicates(eval_texts: list[str], data_texts: list[str], threshold: float = 0.80) -> list[tuple[float, str, str]]:
+    """(similarity, eval text, closest dataset text) for eval rows that a dataset row nearly repeats, most similar
+    first. Cosine over character 3-5-grams, so a paraphrase that only swaps a word or adds a typo still counts."""
+    if not eval_texts or not data_texts:
+        return []
+    vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5)).fit(data_texts)
+    sims = (vectorizer.transform(eval_texts) @ vectorizer.transform(data_texts).T).toarray()
+    best = sims.argmax(axis=1)
+    hits = [(float(sims[i][j]), eval_texts[i], data_texts[j]) for i, j in enumerate(best) if sims[i][j] >= threshold]
+    return sorted(hits, reverse=True)
+
+
 def load_holdout_norms(path: Path) -> set[str]:
     """Normalized texts of eval/holdout.jsonl (hand-written, never trained on). Validates labels and duplicates."""
     if not path.exists():
@@ -246,7 +259,8 @@ def main() -> int:
 
     holdout_norms = load_holdout_norms(base_dir / "eval" / "holdout.jsonl")
     weird_holdout_norms = load_holdout_norms(base_dir / "eval" / "holdout_weird.jsonl")
-    all_holdout_norms = holdout_norms | weird_holdout_norms
+    blind_norms = load_holdout_norms(base_dir / "eval" / "holdout_blind.jsonl")
+    all_holdout_norms = holdout_norms | weird_holdout_norms | blind_norms
     leaked = all_holdout_norms & (train_norms | val_norms)
     if leaked:
         print(f"ERROR: Holdout leaks into train/val ({len(leaked)} rows), e.g. {sorted(leaked)[:3]}", file=sys.stderr)
@@ -257,6 +271,15 @@ def main() -> int:
     near_leaked = holdout_alnums & data_alnums
     if near_leaked:
         print(f"ERROR: Holdout punctuation-stripped near-leak ({len(near_leaked)} rows), e.g. {sorted(near_leaked)[:3]}", file=sys.stderr)
+        return 1
+
+    # The older holdouts already have paraphrases in the dataset, so only the blind set is held to this rule.
+    near = near_duplicates(sorted(blind_norms), [r["text"].lower() for r in records])
+    if near:
+        print(f"ERROR: {len(near)} blind holdout row(s) nearly repeated in the dataset. Remove the dataset row if it "
+              "was written after the blind row, otherwise the blind row:", file=sys.stderr)
+        for sim, blind_text, data_text in near[:10]:
+            print(f"  {sim:.2f} blind: {blind_text}  <=  dataset: {data_text}", file=sys.stderr)
         return 1
 
     augmented = augment_with_typos(
@@ -301,6 +324,7 @@ def main() -> int:
             for lbl in ALLOWED_LABELS
         },
         "holdout_samples": len(holdout_norms),
+        "holdout_blind_samples": len(blind_norms),
         "oos_subgroups": dict(sorted(oos_subgroups.items())),
         "diagnostics": {
             "tier0_unknown_count": tier0_unknown_count,

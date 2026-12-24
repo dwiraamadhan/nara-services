@@ -18,6 +18,7 @@ public enum AssistantReplyMessageEnum {
             "Penjadwalan rutin otomatis masih dalam tahap konsep; kamu bisa langsung kirim transfer sekarang lewat chat atau suara dengan aman (wajib Konfirmasi + PIN)."),
     GENERAL_HELP_DEFAULT(
             "Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi e-wallet, cek mutasi pengeluaran, deteksi lonjakan >= 20%, cek Quest harianmu, atau carikan menu (mis. \"Kartu kreditku di mana?\")!"),
+    ROUTING_CLARIFICATION("Maksud kamu mau %s atau %s? Balas \"%s\" atau \"%s\" ya."),
     SUGGESTION_REJECTED_CLARIFICATION(
             "Oke, bukan itu. Siapa nama penerimanya? Sebutkan nama dan nominalnya ya, misalnya \"Transfer ke Rina 200rb\"."),
     SUGGESTION_MULTIPLE_DISAMBIGUATION(

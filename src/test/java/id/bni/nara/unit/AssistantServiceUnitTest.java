@@ -63,6 +63,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -719,5 +720,101 @@ class AssistantServiceUnitTest {
                 eq("usr_01"), eq(response.intentId()), isNull(), eq("ses_26"), eq("TEXT"),
                 eq("TOPUP_EWALLET"), eq("CLARIFICATION"), eq("GOPAY"), isNull(),
                 any(), any(), any(), anyLong(), isNull());
+    }
+
+    private void stubModelReads(String message, String label, NluRoutingMode mode) {
+        when(aiProviderRouter.onnxAnalysisForRouting(message)).thenReturn(Optional.of(new OnnxLocalNluProvider.Analysis(
+                new OnnxLocalNluProvider.InferenceDetail(label, label, 0.98, 0.01, 0.97, "ACCEPTED"),
+                new ExtractedNluIntent(label, null, null, null, null, null, null, null, 0.98))));
+        when(aiProviderRouter.onnxRoutingMode()).thenReturn(mode);
+    }
+
+    private void verifyLoggedOutcome(String sessionId, String action, String outcome, String message) {
+        verify(assistantIntentLogService).recordIntentLog(eq("usr_01"), anyString(), isNull(), eq(sessionId), eq("TEXT"),
+                eq(action), eq(outcome), any(), any(), eq(message), any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void chat_askMode_asksWhichIntentWhenParserAndModelDisagree() {
+        stubModelReads("riwayat transfer minggu lalu", "MUTATION_QUERY", NluRoutingMode.ASK);
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_30", "riwayat transfer minggu lalu", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.CLARIFICATION.name());
+        assertThat(response.replyText()).isEqualTo(
+                "Maksud kamu mau transfer uang atau lihat mutasi? Balas \"transfer\" atau \"mutasi\" ya.");
+        verifyLoggedOutcome("ses_30", "TRANSFER", "ROUTING_CLARIFICATION", "riwayat transfer minggu lalu");
+        verifyNoInteractions(assistantTransferService, assistantAnalyticsService);
+    }
+
+    @Test
+    void chat_shadowMode_keepsTheParserAnswerWithoutAsking() {
+        stubModelReads("riwayat transfer minggu lalu", "MUTATION_QUERY", NluRoutingMode.SHADOW);
+        stubTransferIntent();
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_31", "riwayat transfer minggu lalu", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.TRANSFER_INTENT.name());
+    }
+
+    @Test
+    void chat_askMode_neverQuestionsACompleteTransfer() {
+        when(aiProviderRouter.onnxAnalysisForRouting("transfer ke siti 50rb")).thenReturn(Optional.of(
+                new OnnxLocalNluProvider.Analysis(
+                        new OnnxLocalNluProvider.InferenceDetail("TOPUP_EWALLET", "TOPUP_EWALLET", 0.98, 0.01, 0.97, "ACCEPTED"),
+                        new ExtractedNluIntent("TOPUP_EWALLET", null, null, null, null, null, null, null, 0.98))));
+        stubTransferIntent();
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_32", "transfer ke siti 50rb", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.TRANSFER_INTENT.name());
+    }
+
+    @Test
+    void chat_replyToRoutingQuestion_answersTheEarlierMessageWithTheChosenIntent() {
+        when(transferFollowUpService.findPendingRoutingQuestion("usr_01", "ses_33"))
+                .thenReturn(Optional.of("riwayat transfer minggu lalu"));
+        when(assistantAnalyticsService.handleMutationQuery(eq("usr_01"), anyString(), any()))
+                .thenAnswer(inv -> new AssistantChatResponse(inv.getArgument(1), "MUTATION_QUERY", "Total", null));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_33", "mutasi aja", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo("MUTATION_QUERY");
+        ArgumentCaptor<ParsedMutationCriteria> criteria = ArgumentCaptor.forClass(ParsedMutationCriteria.class);
+        verify(assistantAnalyticsService).handleMutationQuery(eq("usr_01"), anyString(), criteria.capture());
+        assertThat(criteria.getValue()).usingRecursiveComparison()
+                .isEqualTo(new Tier0IndonesianParser().parseMutationCriteria("riwayat transfer minggu lalu"));
+        verifyLoggedOutcome("ses_33", "MUTATION_QUERY", "MUTATION_QUERY", "riwayat transfer minggu lalu");
+    }
+
+    @Test
+    void chat_replyToRoutingQuestion_transferKeepsAmountAndRecipientOfTheEarlierMessage() {
+        when(transferFollowUpService.findPendingRoutingQuestion("usr_01", "ses_34"))
+                .thenReturn(Optional.of("mau kasih hadiah nikah ke lutfi 300k"));
+        stubTransferIntent();
+
+        assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_34", "transfer", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        verify(assistantTransferService).handleTransferIntent(
+                eq("usr_01"), anyString(), any(), eq("lutfi"), eq(300_000L), any());
+    }
+
+    @Test
+    void chat_newMessageAfterRoutingQuestion_isNotTakenAsTheAnswer() {
+        when(aiProviderRouter.onnxAnalysisForRouting(anyString())).thenReturn(Optional.empty());
+        when(assistantEwalletTopupDraftService.handleTopupEwalletIntent(
+                eq("usr_01"), anyString(), any(), eq("GOPAY"), isNull(), eq(50_000L), any()))
+                .thenAnswer(inv -> new AssistantChatResponse(inv.getArgument(1), "TOPUP_BILL_INTENT", "OK", null));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_35", "isi gopay 50rb", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo("TOPUP_BILL_INTENT");
+        verify(transferFollowUpService, never()).findPendingRoutingQuestion(any(), any());
     }
 }

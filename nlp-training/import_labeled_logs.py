@@ -101,7 +101,8 @@ def read_labeled_csv(path: Path) -> list[tuple[int, str, str]]:
         return rows
 
 
-def plan_import(rows: list[tuple[int, str, str]], existing_norms: set[str], holdout_fraction: float) -> ImportResult:
+def plan_import(rows: list[tuple[int, str, str]], existing_norms: set[str], holdout_fraction: float,
+                subgroup: str = SUBGROUP) -> ImportResult:
     result = ImportResult()
     seen = set(existing_norms)
     for line_no, text, label in rows:
@@ -121,7 +122,7 @@ def plan_import(rows: list[tuple[int, str, str]], existing_norms: set[str], hold
             result.duplicates += 1
             continue
         seen.add(norm)
-        record = {"text": clean, "label": label, "subgroup": SUBGROUP}
+        record = {"text": clean, "label": label, "subgroup": subgroup}
         (result.to_holdout if holdout_bucket(norm, holdout_fraction) else result.to_dataset).append(record)
     return result
 
@@ -168,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--holdout-fraction", type=float, default=0.2)
     parser.add_argument("--dataset", type=Path, default=BASE_DIR / "dataset_nara_nlu.jsonl")
     parser.add_argument("--holdout", type=Path, default=BASE_DIR / "eval" / "holdout.jsonl")
+    parser.add_argument("--subgroup", default=SUBGROUP, help="Subgroup written on every new row")
     parser.add_argument("--from-app-log", type=Path, help="Build a candidate CSV from NLU_ROUTING_DISAGREEMENT log lines")
     parser.add_argument("--out", type=Path, default=BASE_DIR / "eval" / "candidates.csv")
     args = parser.parse_args(argv)
@@ -179,8 +181,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.csv is None:
         parser.error("give a labelled CSV, or --from-app-log")
 
-    existing = load_norms(args.dataset) | load_norms(args.holdout)
-    result = plan_import(read_labeled_csv(args.csv), existing, args.holdout_fraction)
+    existing = load_norms(args.dataset) | load_norms(args.holdout) | load_norms(BASE_DIR / "eval" / "holdout_blind.jsonl")
+    result = plan_import(read_labeled_csv(args.csv), existing, args.holdout_fraction, args.subgroup)
 
     if result.invalid:
         print("ERROR: fix these labels first (nothing was written):", file=sys.stderr)

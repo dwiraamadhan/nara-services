@@ -23,7 +23,13 @@ import id.bni.nara.module.assistant.repository.EwalletTopupDraftRepository;
 import id.bni.nara.module.assistant.repository.EwalletTopupRepository;
 import id.bni.nara.module.assistant.service.AssistantAnalyticsService;
 import id.bni.nara.module.assistant.service.AssistantEwalletTopupDraftService;
+import id.bni.nara.module.assistant.service.AssistantIntentResolver;
 import id.bni.nara.module.assistant.service.AssistantTransferService;
+import id.bni.nara.module.assistant.service.TransferFollowUpService;
+import id.bni.nara.module.assistant.service.WondrFaqService;
+import id.bni.nara.module.assistant.support.AssistantEdgeCaseHandler;
+import id.bni.nara.module.assistant.support.AssistantFinancialCalculator;
+import id.bni.nara.module.assistant.parser.TransferFollowUpParser;
 import id.bni.nara.module.assistant.validator.EwalletTopupPolicyValidator;
 import id.bni.nara.module.assistant.validator.TransferAmountRiskEvaluator;
 import id.bni.nara.module.gamification.model.dto.response.AssistantRpgProfileDto;
@@ -254,6 +260,43 @@ class SahabatWondrFeaturesUnitTest {
                 .contains("Level 2 (180 Healthy XP)")
                 .contains("Tinggal 70 XP lagi untuk naik ke Level 3")
                 .contains("Quest paling dekat selesai: \"Hemat Kopi\"");
+    }
+
+    @Test
+    void multiTurnMutationFollowUpInheritsPreviousCategoryOrPeriod() {
+        TransferFollowUpService followUpService = mock(TransferFollowUpService.class);
+        AssistantTransferService transferService = mock(AssistantTransferService.class);
+        AssistantEwalletTopupDraftService topupDraftService = mock(AssistantEwalletTopupDraftService.class);
+        ConversationEdgeCases edgeCases = new ConversationEdgeCases(parser);
+        AssistantEdgeCaseHandler edgeHandler = new AssistantEdgeCaseHandler(edgeCases, followUpService, parser);
+        AssistantIntentResolver resolver = new AssistantIntentResolver(
+                parser, recipientSlotResolver, aiProviderRouter, followUpService,
+                new TransferFollowUpParser(parser), transferService, edgeHandler,
+                topupDraftService, new WondrFaqService(), new AssistantFinancialCalculator(parser)
+        );
+
+        when(followUpService.findRecentMutationMessage("usr_01", "ses_mt"))
+                .thenReturn(Optional.of("pengeluaran makan bulan ini berapa?"));
+
+        var resolvedPeriodSwitch = resolver.resolve(
+                "usr_01", new AssistantChatRequest("ses_mt", "kalau bulan lalu?", null, null, null)
+        );
+        assertThat(resolvedPeriodSwitch.resolvedAction()).isEqualTo(Tier0IndonesianParser.ParsedAction.MUTATION_QUERY);
+        assertThat(resolvedPeriodSwitch.mutationCriteria()).isNotNull();
+        assertThat(resolvedPeriodSwitch.mutationCriteria().categoryCode()).isEqualTo("FOOD_BEVERAGE");
+        assertThat(resolvedPeriodSwitch.mutationCriteria().periodLabel()).isNotEqualTo(
+                parser.parseMutationCriteria("pengeluaran makan bulan ini berapa?").periodLabel()
+        );
+
+        when(followUpService.findRecentMutationMessage("usr_01", "ses_mt"))
+                .thenReturn(Optional.of("mutasi bulan oktober"));
+        var resolvedKeywordSwitch = resolver.resolve(
+                "usr_01", new AssistantChatRequest("ses_mt", "yang kopi aja?", null, null, null)
+        );
+        assertThat(resolvedKeywordSwitch.resolvedAction()).isEqualTo(Tier0IndonesianParser.ParsedAction.MUTATION_QUERY);
+        assertThat(resolvedKeywordSwitch.mutationCriteria()).isNotNull();
+        assertThat(resolvedKeywordSwitch.mutationCriteria().keywordFilter()).isEqualTo("KOPI");
+        assertThat(resolvedKeywordSwitch.mutationCriteria().periodLabel()).containsIgnoringCase("Oktober");
     }
 
     private static Account activeAccount(String id, long balance) {

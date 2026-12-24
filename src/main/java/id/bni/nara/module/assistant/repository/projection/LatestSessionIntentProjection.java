@@ -14,6 +14,8 @@ public interface LatestSessionIntentProjection {
 
     String getCandidatesJson();
 
+    String getMessageRedacted();
+
     Number getFresh();
 
     default boolean isFreshFlag() {

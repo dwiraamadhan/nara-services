@@ -76,11 +76,6 @@ public class AssistantAnalyticsService {
         return handleMutationQuery(userId, intentId, criteria, null);
     }
 
-    public static boolean needsExtraMutationInsight(String rawMessage) {
-        return rawMessage != null && !rawMessage.isBlank()
-                && (COMPARISON_QUERY.matcher(rawMessage).find() || TOP_SPEND_QUERY.matcher(rawMessage).find());
-    }
-
     @Transactional(readOnly = true)
     public AssistantChatResponse handleMutationQuery(
             String userId,

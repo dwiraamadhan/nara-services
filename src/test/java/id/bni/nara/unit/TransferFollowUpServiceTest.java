@@ -20,10 +20,12 @@ import id.bni.nara.module.assistant.service.TransferFollowUpService;
 import id.bni.nara.module.transfers.repository.TransferDraftRepository;
 import id.bni.nara.module.transfers.repository.projection.ActiveSessionDraftProjection;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -246,5 +248,21 @@ class TransferFollowUpServiceTest {
         verify(accountRepository).findByUserIdAndStatusOrderByIsPrimaryDescAccountNumberAsc(
                 "usr_01", AccountStatusEnum.ACTIVE.name()
         );
+    }
+
+    /** Real Spring Data projection, not a mock: a default method on the interface would hide the column's value. */
+    @Test
+    void earlierMessageIsReadFromTheProjectionForRoutingQuestionsAndMutations() {
+        var rows = new SpelAwareProxyProjectionFactory();
+        when(assistantIntentLogRepository.findLatestByUserIdAndSessionId("usr_01", "ses_ask")).thenReturn(Optional.of(
+                rows.createProjection(LatestSessionIntentProjection.class, Map.of("outcomeCode", "ROUTING_CLARIFICATION",
+                        "messageRedacted", "riwayat transfer minggu lalu", "fresh", 1))));
+        when(assistantIntentLogRepository.findLatestByUserIdAndSessionId("usr_01", "ses_mut")).thenReturn(Optional.of(
+                rows.createProjection(LatestSessionIntentProjection.class, Map.of("outcomeCode", "MUTATION_QUERY",
+                        "messageRedacted", "jajan kopi bulan ini", "fresh", 1))));
+
+        assertThat(service.findPendingRoutingQuestion("usr_01", "ses_ask")).contains("riwayat transfer minggu lalu");
+        assertThat(service.findRecentMutationMessage("usr_01", "ses_mut")).contains("jajan kopi bulan ini");
+        assertThat(service.findPendingRoutingQuestion("usr_01", "ses_mut")).isEmpty();
     }
 }

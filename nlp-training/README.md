@@ -48,6 +48,21 @@ Artefak output disimpan di `models/nara-intent-onnx/` (`model.quant.onnx`, `toke
 - `uv run export_known_words.py`: menghasilkan `src/main/resources/nlu/known-words.txt` dari `vocab.txt` agar normalizer typo tidak mengubah kata sah.
 - Ringkasan lengkap: [../docs/NLU_ASSISTANT.md](../docs/NLU_ASSISTANT.md).
 
+## Ujian buta (`eval/holdout_blind.jsonl`)
+
+`holdout.jsonl` dan `holdout_weird.jsonl` sudah terlalu mudah: kalimat yang dulu gagal kini punya parafrasa di data latih. Ujian buta dipakai untuk angka yang jujur.
+
+- **Kegagalan di file ini tidak boleh disalin atau diparafrasa ke data latih.** Perbaiki polanya dengan kalimat lain.
+- `prepare_dataset.py` gagal bila ada baris data latih yang kemiripannya >= 0.80 (cosine TF-IDF karakter 3-5).
+- Hasilnya (`holdout_blind_metrics` di `eval_report.json`) hanya laporan: tidak dipakai untuk kalibrasi, memilih epoch, atau memilih seed.
+- Baris `blind_ai` ditulis AI. Baris `blind_tim` ditulis tim dan paling mewakili nasabah. Untuk menambah, isi `eval/blind_tim.csv` (`TEXT,LABEL`), lalu:
+
+```bash
+uv run import_labeled_logs.py eval/blind_tim.csv --holdout eval/holdout_blind.jsonl --holdout-fraction 1 --subgroup blind_tim --apply
+```
+
+Tulis kalimatnya tanpa melihat dataset. Jangan pakai nama lengkap, nomor rekening, atau PIN asli.
+
 ## Data nyata dari log
 
 ```bash

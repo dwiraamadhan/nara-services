@@ -103,6 +103,36 @@ public class TransferFollowUpService {
     }
 
     /**
+     * Most recent MUTATION_QUERY message in this session within the last 5 minutes, enabling short
+     * multi-turn follow-ups like "kalau bulan lalu?" or "yang kopi aja?".
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> findRecentMutationMessage(String userId, String sessionId) {
+        return findLatestMessageWithOutcome(userId, sessionId, AssistantIntentTypeEnum.MUTATION_QUERY.name());
+    }
+
+    /**
+     * The message NARA just asked about because parser and model disagreed
+     * ({@link AssistantIntentOutcomeEnum#ROUTING_CLARIFICATION}), within the last 5 minutes.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> findPendingRoutingQuestion(String userId, String sessionId) {
+        return findLatestMessageWithOutcome(userId, sessionId, AssistantIntentOutcomeEnum.ROUTING_CLARIFICATION.name());
+    }
+
+    private Optional<String> findLatestMessageWithOutcome(String userId, String sessionId, String outcomeCode) {
+        if (isInvalidSessionContext(userId, sessionId)) {
+            return Optional.empty();
+        }
+        return assistantIntentLogRepository.findLatestByUserIdAndSessionId(userId, sessionId)
+                .filter(row -> row.isFreshFlag()
+                        && outcomeCode.equals(row.getOutcomeCode())
+                        && row.getMessageRedacted() != null
+                        && !row.getMessageRedacted().isBlank())
+                .map(LatestSessionIntentProjection::getMessageRedacted);
+    }
+
+    /**
      * Latest ACTIVE (not used, cancelled or expired) assistant transfer draft in this session.
      */
     @Transactional(readOnly = true)

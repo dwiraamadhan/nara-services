@@ -10,7 +10,7 @@
   ],
   "confidenceThreshold": 0.6,
   "marginThreshold": 0.2,
-  "temperature": 0.591,
+  "temperature": 0.613,
   "id2label": {
     "0": "TRANSFER",
     "1": "TOPUP_EWALLET",
@@ -26,5 +26,6 @@
     "SPENDING_ANOMALY",
     "QUEST_PROGRESS",
     "OUT_OF_SCOPE"
-  ]
+  ],
+  "energyThreshold": -2.9811
 }

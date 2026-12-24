@@ -17,6 +17,7 @@ public interface AssistantIntentLogRepository extends JpaRepository<AssistantInt
                    extracted_amount AS extractedAmount,
                    -- CLOB cannot be projected to String; serialize it as VARCHAR2 (NULL if it ever exceeds 4000).
                    JSON_SERIALIZE(candidates_json RETURNING VARCHAR2(4000) NULL ON ERROR) AS candidatesJson,
+                   message_redacted AS messageRedacted,
                    CASE WHEN created_at > SYSTIMESTAMP - INTERVAL '5' MINUTE THEN 1 ELSE 0 END AS fresh
             FROM ASSISTANT_INTENT_LOGS
             WHERE user_id = :userId

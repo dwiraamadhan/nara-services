@@ -32,6 +32,13 @@ public class OpenAiCompatibleAiProvider implements LlmNluProvider, VoiceSttProvi
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleAiProvider.class);
 
+    /** Zero-PII domain vocabulary hint for Whisper STT (Groq/OpenAI) to prevent mishearing BNI/wondr terms. */
+    static final String STT_DOMAIN_PROMPT =
+            "NARA Sahabat Wondr by BNI. Transfer, BI-FAST, QRIS, Taplus, Taplus Muda, Taplus Bisnis, "
+                    + "Deposito, Giro, DPLK Simponi, Kartu Kredit. Isi GoPay, OVO, LinkAja, DANA, ShopeePay, e-wallet. "
+                    + "Mutasi, pengeluaran, pemasukan, anomali, boros, Quest, Healthy XP, wondr Wrapped, wondr Poin. "
+                    + "Nominal: rupiah, ribu, juta, gopek, cepek, gocap, goban, ceban, goceng, seceng.";
+
     private static final String SYSTEM_PROMPT = """
             You are NARA intent extractor for an Indonesian banking assistant (READ-ONLY).
             Never compute financial totals or invent account numbers.
@@ -178,6 +185,7 @@ public class OpenAiCompatibleAiProvider implements LlmNluProvider, VoiceSttProvi
             multipart.add("file", new HttpEntity<>(resource, fileHeaders));
             multipart.add("model", sttModel);
             multipart.add("language", "id");
+            multipart.add("prompt", STT_DOMAIN_PROMPT);
 
             RestClient client = restClientBuilder.baseUrl(sttUrl).build();
             String rawResponse = client.post()
