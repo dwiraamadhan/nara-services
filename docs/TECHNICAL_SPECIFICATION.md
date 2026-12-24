@@ -1877,7 +1877,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 
 ### 12.1 Kondisi baseline
 
-401 test (386 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
+404 test (389 unit, 15 integrasi). Test integrasi memakai `@SpringBootTest` terhadap Oracle yang sedang berjalan (Docker Compose), bukan Testcontainers.
 
 | Kelas | Jenis | Jumlah | Yang diuji |
 |---|---|---|---|
@@ -1885,11 +1885,11 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `AssistantEwalletTopupServiceUnitTest` | Unit | 18 | Draf dan eksekusi top-up: kebijakan provider (aktif, min/max), fee, kecocokan draf, idempotensi |
 | `AssistantInputLimitsTest` | Unit | 2 | Pesan chat > 500 karakter dan `sessionId` > 64 ditolak; chat ke-31 dan voice ke-11 per menit → 429 |
 | `AssistantMenuShortcutEnumTest` | Unit | 26 | Kata kunci menu → id shortcut (termasuk akhiran -ku), menu "Segera hadir", pesan acak tidak cocok, urutan menu spesifik sebelum umum |
-| `AssistantServiceUnitTest` | Unit | 23 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, model fallback (provider di-mock), konfirmasi saran, revisi draf; output model rusak/karangan dibuang; pencari menu tanpa model dan tidak mencuri perintah transfer; resolusi di luar transaksi; error STT; lanjutan "200rb"/nama setelah NARA menanyakan nominal/penerima |
+| `AssistantServiceUnitTest` | Unit | 25 | Urutan pipeline chat: guardrail (`TIER_0_GATEWAY`), edge case, Tier-0, ONNX enforce, model fallback (provider di-mock), konfirmasi saran, revisi draf; output model rusak/karangan dibuang; pencari menu tanpa model dan tidak mencuri perintah transfer; resolusi di luar transaksi; error STT; lanjutan "200rb"/nama setelah NARA menanyakan nominal/penerima |
 | `AssistantTransferAndAnalyticsUnitTest` | Unit | 15 | 4 pengaman transfer chat, penerima tak dikenal tanpa nominal (kontak menang atas model), nominal ekstrem, mutasi, anomali (baseline 4 bulan), quest; klarifikasi hanya slot yang kurang |
 | `AuthSecurityHardeningUnitTest` | Unit | 8 | Filter JWT dan status sesi/pengguna; refresh dengan row lock; biometrik; JSON audit aman |
 | `BackendAuditFixesUnitTest` | Unit | 5 | CORS `X-Request-Id`; pemetaan 404/405/format tanggal/type mismatch; nominal beda dari draf ditolak sebelum PIN |
-| `EdgeCaseTest` | Unit | 128 | Klasifikasi edge case percakapan (objek bukan uang, PIN di chat, judi/pinjol, minta/tagih uang, nominal minus, nomor rekening, periode), konflik nominal, revisi relatif, varian injection, pesan biasa tidak terblokir; balasan berisi nominal saja lolos guardrail |
+| `EdgeCaseTest` | Unit | 129 | Klasifikasi edge case percakapan (objek bukan uang, PIN di chat, judi/pinjol, minta/tagih uang, nominal minus, nomor rekening, periode), konflik nominal, revisi relatif, varian injection, pesan biasa tidak terblokir; balasan berisi nominal saja lolos guardrail |
 | `IndonesianNumberParserTest` | Unit | 54 | Nominal angka, singkatan, dan kata bilangan bahasa Indonesia |
 | `NluRoutingPolicyTest` | Unit | 8 | Keputusan KEEP_TIER0 / OVERRIDE_ACTION / REJECT_OUT_OF_SCOPE (skip bila model tidak ada) |
 | `OnnxLocalNluProviderTest` | Unit | 4 | Model INT8, OOS untuk pertanyaan jauh/gibberish/injection, nonaktif aman tanpa folder model |
@@ -1909,7 +1909,7 @@ Daftar lengkap variabel lingkungan ada di Lampiran C. Ringkasan kelompok:
 | `TransferAndEwalletIntegrationTest` | Integrasi | 8 | CRUD penerima, lockout PIN `REQUIRES_NEW`, idempotensi, draf sekali pakai, transfer paralel tanpa race |
 | `AssistantGamificationWrappedIntegrationTest` | Integrasi | 2 | 4 pengaman transfer, top-up, mutasi (kosong dan dengan data; tanggal dicocokkan dengan Oracle), anomali (dibandingkan oracle SQL), validasi suara; insights, Wrapped, privasi, quest dual-track (klaim `SPEND_CAP` sebelum periode → 422, sesudah periode → naik level) |
 
-**Status eksekusi (23 Desember 2026, model NLU `2.0`):** `./mvnw test` hijau, 401 test, 0 gagal, 0 skip (`RoutingReplayTest` ikut jalan bila `nlp-training/data/val.jsonl` dan model tersedia). Test integrasi butuh Oracle lokal menyala.
+**Status eksekusi (23 Desember 2026, model NLU `2.0`):** `./mvnw test` hijau, 401 test, 0 gagal, 0 skip (`RoutingReplayTest` ikut jalan bila `nlp-training/data/val.jsonl` dan model tersedia). Setelah perbaikan follow-up "tf"/nominal tak terbaca/basa-basi, unit test dijalankan ulang: 389 unit, 0 gagal, 0 skip (integrasi tidak dijalankan ulang agar saldo demo tidak ter-reset). Test integrasi butuh Oracle lokal menyala.
 
 **Gap:** tidak ada pengukuran cakupan (JaCoCo); tidak ada test negatif BOLA sistematis; skenario dua eksekusi paralel dengan **draf yang sama** (`TC-01`) belum diuji eksplisit (yang ada: draf berbeda); tidak ada contract test, uji beban, atau uji keamanan otomatis; integrasi butuh database yang dinyalakan manual.
 

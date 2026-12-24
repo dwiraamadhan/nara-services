@@ -94,11 +94,18 @@ public class Tier0IndonesianParser {
     /** Words that follow a transfer verb without being a recipient: "kirim duit", "transfer lagi". */
     private static final Set<String> NOT_A_NAME_AFTER_VERB = Set.of(
             "duit", "uang", "dana", "saldo", "lagi", "pakai", "pake", "via", "lewat", "dari", "sama", "juga", "dong",
-            "ke", "buat", "untuk"
+            "ke", "buat", "untuk", "terakhir", "ulang", "seperti", "kayak", "kaya"
     );
-    /** "ke siti buat bayar utang": what follows the name is the purpose, not part of the name. */
+    /** "ke siti buat bayar utang" / "ke siti kayak kemarin": what follows the name is context, not part of the name. */
     private static final Pattern TRAILING_PURPOSE = Pattern.compile(
-            "\\s+(?:buat|untuk|utk|bwt|soalnya|karena|krn|biar)\\b.*$", Pattern.CASE_INSENSITIVE);
+            "\\s+(?:buat|untuk|utk|bwt|soalnya|karena|krn|biar|sama\\s+(?:kayak|kaya|seperti)|kayak|kaya|seperti|terakhir|lagi)\\b.*$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern REPEAT_INTENT = Pattern.compile(
+            "\\b(?:ulangi|ulangin|repeat|sama\\s+(?:kayak|seperti|kaya)\\s+(?:terakhir|kemarin|kemaren|sebelumnya|minggu\\s+lalu|bulan\\s+lalu)"
+                    + "|(?:kayak|kaya|seperti)\\s+(?:terakhir|kemarin|kemaren|biasa|sebelumnya|minggu\\s+lalu|bulan\\s+lalu)"
+                    + "|(?:transfer|kiriman|top\\s*-?up|isi\\s+ulang)\\s+terakhir)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
     /** "tf moci 200rb", "kirimin uang moci 50rb": the name right after the verb when there is no "ke". */
     private static final Pattern RECIPIENT_AFTER_VERB = Pattern.compile(
             "\\b(?:transfer(?:in|kan)?|kirim(?:in|kan)?|ngirim(?:in)?|tf(?:in|kan)?|trf(?:in)?)\\s+"
@@ -149,6 +156,23 @@ public class Tier0IndonesianParser {
             "patungan", "jadwalkan", "ingatkan"
     );
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
+    private static final Pattern ELONGATED_LETTERS = Pattern.compile("([\\p{L}])\\1{2,}");
+    /** Safe, unambiguous Indonesian chat shorthand expanded outside recipient slots. */
+    private static final Map<String, String> CHAT_ABBREVIATIONS = Map.ofEntries(
+            Map.entry("brp", "berapa"),
+            Map.entry("bln", "bulan"),
+            Map.entry("mgg", "minggu"),
+            Map.entry("gmn", "gimana"),
+            Map.entry("bgt", "banget"),
+            Map.entry("blm", "belum"),
+            Map.entry("udh", "udah"),
+            Map.entry("sdh", "sudah"),
+            Map.entry("skrg", "sekarang"),
+            Map.entry("kmrn", "kemarin"),
+            Map.entry("tgl", "tanggal"),
+            Map.entry("utk", "untuk"),
+            Map.entry("bwt", "buat")
+    );
     private static final Set<String> KNOWN_WORDS = loadKnownWords();
 
     /**
@@ -233,13 +257,39 @@ public class Tier0IndonesianParser {
     }
 
     private String resolveTypoCorrection(String currentWord, String previousWord) {
-        if (!isEligibleForTypoCorrection(currentWord, previousWord)) {
+        boolean isRecipientPosition = previousWord != null && RECIPIENT_MARKER.matcher(previousWord).matches();
+        if (isRecipientPosition) {
             return currentWord;
         }
-        int maxEditDistance = resolveMaxEditDistance(currentWord);
-        return FuzzyMatchUtil.closestUnique(currentWord, TYPO_LEXICON, maxEditDistance)
-                .filter(candidateKeyword -> candidateKeyword.charAt(0) == currentWord.charAt(0))
-                .orElse(currentWord);
+        String collapsed = collapseElongation(currentWord);
+        String expanded = CHAT_ABBREVIATIONS.getOrDefault(collapsed, collapsed);
+        if (!expanded.equals(currentWord) && (TYPO_LEXICON.contains(expanded) || KNOWN_WORDS.contains(expanded) || CHAT_ABBREVIATIONS.containsKey(collapsed))) {
+            return expanded;
+        }
+        String candidate = expanded;
+        if (!isEligibleForTypoCorrection(candidate, previousWord)) {
+            return candidate;
+        }
+        int maxEditDistance = resolveMaxEditDistance(candidate);
+        return FuzzyMatchUtil.closestUnique(candidate, TYPO_LEXICON, maxEditDistance)
+                .filter(candidateKeyword -> candidateKeyword.charAt(0) == candidate.charAt(0))
+                .orElse(candidate);
+    }
+
+    /** Collapses 3+ repeated letters only when the collapsed form is a real/lexicon word (leaves gibberish like "pppppppp" untouched). */
+    static String collapseElongation(String word) {
+        if (word == null || word.length() < 3 || !ELONGATED_LETTERS.matcher(word).find()) {
+            return word;
+        }
+        String single = ELONGATED_LETTERS.matcher(word).replaceAll("$1");
+        if (single.length() >= 2 && (TYPO_LEXICON.contains(single) || KNOWN_WORDS.contains(single) || CHAT_ABBREVIATIONS.containsKey(single))) {
+            return single;
+        }
+        String doubled = ELONGATED_LETTERS.matcher(word).replaceAll("$1$1");
+        if (doubled.length() >= 2 && (TYPO_LEXICON.contains(doubled) || KNOWN_WORDS.contains(doubled))) {
+            return doubled;
+        }
+        return word;
     }
 
     private boolean isEligibleForTypoCorrection(String currentWord, String previousWord) {
@@ -404,6 +454,10 @@ public class Tier0IndonesianParser {
             return new AmountReading(kept.getFirst().value(), false);
         }
         return new AmountReading(null, true);
+    }
+
+    public static boolean isRepeatIntent(String message) {
+        return message != null && !message.isBlank() && REPEAT_INTENT.matcher(message).find();
     }
 
     public String extractRecipientQuery(String message) {

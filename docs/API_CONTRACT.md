@@ -190,7 +190,7 @@ Subjek rate limit dihitung berdasarkan `userId` (jika sudah terautentikasi) atau
 | Method | Path | Auth | Ringkasan |
 |---|---|---|---|
 | `GET` | `/api/v1/accounts` | Bearer | Daftar rekening nasabah (`id`, `maskedAccountNumber`, `effectiveBalance`, `cardTheme`) |
-| `GET` | `/api/v1/ewallets/summary` | Bearer | Ringkasan e-wallet milik nasabah (`id`, `providerCode`, `isLinked`, `balance`, `maskedPhoneNumber`) |
+| `GET` | `/api/v1/ewallets/summary` | Bearer | Ringkasan e-wallet milik nasabah (`id`, `providerCode`, `isLinked`, `balance`, `maskedPhoneNumber`), lalu provider aktif di `EWALLET_PROVIDERS` yang belum punya akun milik nasabah sebagai item belum tertaut (`id = null`, `isLinked = false`, `balance = null`) |
 | `POST` | `/api/v1/ewallets/{providerCode}/link` | Bearer | Tautkan e-wallet milik nasabah (set `is_linked = 1`); balasan `EwalletSummaryItem`. Nomor HP (`^08\d{8,11}$`) wajib bila belum ada nomor e-wallet lain (`400`); provider tak dikenal/nonaktif `404`; dua request link bersamaan `409` |
 | `POST` | `/api/v1/ewallets/{providerCode}/unlink` | Bearer | Putuskan sambungan e-wallet (set `is_linked = 0`, idempoten); balasan `EwalletSummaryItem` dengan `balance = null` |
 | `GET` | `/api/v1/promos?placement=prelogin\|dashboard` | Publik | Daftar promo |

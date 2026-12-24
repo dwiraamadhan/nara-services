@@ -18,8 +18,9 @@ import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantPayload;
 import id.bni.nara.module.assistant.model.dto.response.AssistantVoiceResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantVoiceTranscribeResponse;
+import id.bni.nara.module.assistant.support.AssistantFinancialCalculator;
 import id.bni.nara.module.transfers.model.dto.response.TransferReceiptDataDto;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -29,7 +30,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
 @Service
-@RequiredArgsConstructor
 public class AssistantService {
 
     private final AssistantIntentResolver assistantIntentResolver;
@@ -41,6 +41,57 @@ public class AssistantService {
     private final AssistantIntentLogService assistantIntentLogService;
     private final TransactionOperations transactionOperations;
     private final AiProviderRouter aiProviderRouter;
+    private final AssistantFinancialCalculator assistantFinancialCalculator;
+
+    @Autowired
+    public AssistantService(
+            AssistantIntentResolver assistantIntentResolver,
+            TransferFollowUpService transferFollowUpService,
+            AssistantTransferService assistantTransferService,
+            AssistantEwalletTopupDraftService assistantEwalletTopupDraftService,
+            AssistantEwalletTopupService assistantEwalletTopupService,
+            AssistantAnalyticsService assistantAnalyticsService,
+            AssistantIntentLogService assistantIntentLogService,
+            TransactionOperations transactionOperations,
+            AiProviderRouter aiProviderRouter,
+            AssistantFinancialCalculator assistantFinancialCalculator
+    ) {
+        this.assistantIntentResolver = assistantIntentResolver;
+        this.transferFollowUpService = transferFollowUpService;
+        this.assistantTransferService = assistantTransferService;
+        this.assistantEwalletTopupDraftService = assistantEwalletTopupDraftService;
+        this.assistantEwalletTopupService = assistantEwalletTopupService;
+        this.assistantAnalyticsService = assistantAnalyticsService;
+        this.assistantIntentLogService = assistantIntentLogService;
+        this.transactionOperations = transactionOperations;
+        this.aiProviderRouter = aiProviderRouter;
+        this.assistantFinancialCalculator = assistantFinancialCalculator;
+    }
+
+    public AssistantService(
+            AssistantIntentResolver assistantIntentResolver,
+            TransferFollowUpService transferFollowUpService,
+            AssistantTransferService assistantTransferService,
+            AssistantEwalletTopupDraftService assistantEwalletTopupDraftService,
+            AssistantEwalletTopupService assistantEwalletTopupService,
+            AssistantAnalyticsService assistantAnalyticsService,
+            AssistantIntentLogService assistantIntentLogService,
+            TransactionOperations transactionOperations,
+            AiProviderRouter aiProviderRouter
+    ) {
+        this(
+                assistantIntentResolver,
+                transferFollowUpService,
+                assistantTransferService,
+                assistantEwalletTopupDraftService,
+                assistantEwalletTopupService,
+                assistantAnalyticsService,
+                assistantIntentLogService,
+                transactionOperations,
+                aiProviderRouter,
+                new AssistantFinancialCalculator(new Tier0IndonesianParser())
+        );
+    }
 
     /**
      * Resolves NLU intent outside any DB transaction so local/cloud AI calls never hold Hikari
@@ -185,11 +236,16 @@ public class AssistantService {
             case TOPUP_EWALLET -> assistantEwalletTopupDraftService.handleTopupEwalletIntent(
                     resolved.userId(), intentId, resolved.rawRequest(), resolved.ewalletProvider(),
                     resolved.ewalletHint(), resolved.resolvedAmount(), persistIntentNow);
-            case MUTATION_QUERY -> assistantAnalyticsService.handleMutationQuery(
-                    resolved.userId(), intentId, resolved.mutationCriteria());
+            case MUTATION_QUERY -> AssistantAnalyticsService.needsExtraMutationInsight(resolved.message())
+                    ? assistantAnalyticsService.handleMutationQuery(
+                            resolved.userId(), intentId, resolved.mutationCriteria(), resolved.message())
+                    : assistantAnalyticsService.handleMutationQuery(
+                            resolved.userId(), intentId, resolved.mutationCriteria());
             case SPENDING_ANOMALY -> assistantAnalyticsService.handleSpendingAnomaly(resolved.userId(), intentId);
-            case QUEST_PROGRESS -> assistantAnalyticsService.handleQuestProgress(resolved.userId(), intentId);
-            case SPLIT_BILL -> staticHelpResponse(intentId, AssistantReplyMessageEnum.SPLIT_BILL_PROTOTYPE);
+            case QUEST_PROGRESS -> AssistantAnalyticsService.needsQuestCoachHint(resolved.message())
+                    ? assistantAnalyticsService.handleQuestProgress(resolved.userId(), intentId, resolved.message())
+                    : assistantAnalyticsService.handleQuestProgress(resolved.userId(), intentId);
+            case SPLIT_BILL -> handleSplitBill(resolved, intentId);
             case RECURRING -> staticHelpResponse(intentId, AssistantReplyMessageEnum.RECURRING_CONCEPT);
             // NAVIGATE always carries its response in the resolved intent; this is only a safe default.
             case NAVIGATE, UNKNOWN -> staticHelpResponse(intentId, AssistantReplyMessageEnum.GENERAL_HELP_DEFAULT);
@@ -211,6 +267,12 @@ public class AssistantService {
                 resolved.userId(), intentId, resolved.effectiveRequest(),
                 resolved.recipientAlias(), resolved.resolvedAmount(), persistIntentNow
         );
+    }
+
+    private AssistantChatResponse handleSplitBill(ResolvedChatIntent resolved, String intentId) {
+        return assistantFinancialCalculator.tryCalculateSplitBill(resolved.message())
+                .map(reply -> AssistantChatResponse.textOnly(intentId, AssistantIntentTypeEnum.GENERAL_HELP, reply))
+                .orElseGet(() -> staticHelpResponse(intentId, AssistantReplyMessageEnum.SPLIT_BILL_PROTOTYPE));
     }
 
     private AssistantChatResponse staticHelpResponse(String intentId, AssistantReplyMessageEnum replyEnum) {

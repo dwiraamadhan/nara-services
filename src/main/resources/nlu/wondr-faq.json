@@ -1,0 +1,327 @@
+[
+  {
+    "id": "bni-taplus",
+    "category": "PRODUK_BNI",
+    "title": "BNI Taplus",
+    "questions": [
+      "apa itu bni taplus",
+      "tabungan bni taplus itu apa",
+      "keunggulan tabungan bni taplus",
+      "syarat buka tabungan bni taplus"
+    ],
+    "keywords": ["taplus", "tabungan bni", "setoran awal", "rekening utama"],
+    "answer": "BNI Taplus adalah produk tabungan utama BNI untuk kebutuhan transaksi harian, lengkap dengan kartu debit, akses mobile banking wondr by BNI, transfer antar bank, hingga pembayaran tagihan. Setoran awal pembukaan rekening mulai dari Rp500.000 (Jabodetabek) atau Rp250.000 (luar Jabodetabek). Kamu bisa cek rekening tabunganmu di menu Rekening Saya.",
+    "shortcutMenus": ["ACCOUNTS"]
+  },
+  {
+    "id": "bni-taplus-muda",
+    "category": "PRODUK_BNI",
+    "title": "BNI Taplus Muda",
+    "questions": [
+      "apa itu bni taplus muda",
+      "bedanya taplus dan taplus muda apa",
+      "perbedaan taplus biasa sama taplus muda",
+      "syarat buka bni taplus muda untuk usia berapa"
+    ],
+    "keywords": ["taplus muda", "bedanya taplus", "perbedaan taplus", "anak muda", "usia 17", "usia 35"],
+    "answer": "BNI Taplus Muda ditujukan untuk nasabah berusia 17–35 tahun dengan setoran awal lebih ringan (mulai Rp100.000) dan biaya administrasi bulanan lebih hemat dibandingkan BNI Taplus reguler. Cocok buat mahasiswa dan pekerja muda yang serba digital lewat wondr by BNI.",
+    "shortcutMenus": ["ACCOUNTS"]
+  },
+  {
+    "id": "bni-taplus-bisnis",
+    "category": "PRODUK_BNI",
+    "title": "BNI Taplus Bisnis",
+    "questions": [
+      "apa itu bni taplus bisnis",
+      "tabungan untuk usaha atau bisnis di bni",
+      "kelebihan taplus bisnis bni"
+    ],
+    "keywords": ["taplus bisnis", "tabungan bisnis", "rekening bisnis", "usaha", "umkm"],
+    "answer": "BNI Taplus Bisnis dirancang khusus untuk pelaku usaha maupun perorangan dengan aktivitas transaksi tinggi. Fitur unggulannya mencakup pencatatan arus kas masuk-keluar yang detail, limit transaksi lebih besar, dan pemisahan dana operasional usaha dari rekening pribadi.",
+    "shortcutMenus": ["ACCOUNTS", "FINANCIAL_RECAP"]
+  },
+  {
+    "id": "bni-giro",
+    "category": "PRODUK_BNI",
+    "title": "BNI Giro",
+    "questions": [
+      "apa itu bni giro",
+      "bedanya rekening giro dan tabungan",
+      "kegunaan rekening giro bni"
+    ],
+    "keywords": ["giro", "bni giro", "bilyet giro", "cek", "rekening giro"],
+    "answer": "BNI Giro adalah simpanan yang penarikannya dapat dilakukan setiap saat menggunakan cek, bilyet giro, atau pemindahbukuan, umumnya dipakai untuk transaksi bisnis atau korporasi bernominal besar. Kamu bisa memantau saldo rekening yang terhubung di menu Rekening Saya.",
+    "shortcutMenus": ["ACCOUNTS"]
+  },
+  {
+    "id": "bni-deposito",
+    "category": "PRODUK_BNI",
+    "title": "BNI Deposito",
+    "questions": [
+      "apa itu bni deposito",
+      "tenor deposito bni berapa bulan",
+      "info suku bunga deposito bni",
+      "minimal penempatan deposito bni"
+    ],
+    "keywords": ["deposito", "bni deposito", "bunga deposito", "tenor deposito", "simpanan berjangka"],
+    "answer": "BNI Deposito adalah simpanan berjangka dengan pilihan tenor fleksibel (1, 3, 6, 12, hingga 24 bulan) dan tingkat suku bunga lebih kompetitif dibandingkan tabungan biasa. Penempatan dana serta info suku bunga terkini dapat dilihat melalui layanan resmi BNI atau menu Portofolio untuk memantau total asetmu.",
+    "shortcutMenus": ["PORTFOLIO"]
+  },
+  {
+    "id": "bni-kartu-kredit",
+    "category": "PRODUK_BNI",
+    "title": "Kartu Kredit BNI",
+    "questions": [
+      "apa saja fitur kartu kredit bni",
+      "cara cek tagihan dan limit kartu kredit bni",
+      "gimana cara aktifkan kartu kredit bni",
+      "info kartu kredit bni di wondr"
+    ],
+    "keywords": ["kartu kredit", "credit card", "limit kartu kredit", "tagihan kartu kredit", "cicilan kartu"],
+    "answer": "Lewat menu Kartu Kredit di wondr by BNI, kamu bisa memantau limit tersedia, rincian tagihan berjalan, tanggal jatuh tempo, dan riwayat transaksi kartumu. Untuk aktivasi kartu baru, perubahan limit, atau pengajuan kartu kredit, ikuti panduan di menu Kartu Kredit atau hubungi BNI Call 1500046.",
+    "shortcutMenus": ["CREDIT_CARD"]
+  },
+  {
+    "id": "bni-dplk-pensiun",
+    "category": "PRODUK_BNI",
+    "title": "Dana Pensiun (DPLK BNI Simponi)",
+    "questions": [
+      "apa itu dplk bni simponi",
+      "dana pensiun bni itu gimana",
+      "cara cek saldo dana pensiun di wondr"
+    ],
+    "keywords": ["dplk", "simponi", "dana pensiun", "pensiun bni"],
+    "answer": "DPLK BNI (BNI Simponi) adalah program Dana Pensiun Lembaga Keuangan dari BNI untuk menyiapkan dana hari tua dengan pilihan paket investasi sesuai profil risiko. Kamu bisa memantau ringkasan dana pensiunmu langsung di menu Dana Pensiun.",
+    "shortcutMenus": ["PENSION"]
+  },
+  {
+    "id": "bni-bifast",
+    "category": "PRODUK_BNI",
+    "title": "Transfer BI-FAST di wondr",
+    "questions": [
+      "biaya transfer bi fast berapa",
+      "tarif transfer antar bank bi-fast di wondr",
+      "limit transfer bi fast berapa",
+      "bedanya bi fast sama transfer online biasa"
+    ],
+    "keywords": ["bi fast", "bi-fast", "bifast", "biaya transfer", "tarif transfer", "antar bank", "biaya admin transfer"],
+    "answer": "Transfer antar bank menggunakan BI-FAST di wondr by BNI dikenakan biaya admin Rp2.500 per transaksi (lebih hemat dari transfer online Rp6.500) dan diproses real-time 24/7. Kalau penerima sudah tersimpan di kontak, kamu bisa langsung bilang ke NARA, misalnya \"transfer ke Siti 100rb\" (tetap wajib Konfirmasi + PIN).",
+    "shortcutMenus": ["RECIPIENTS", "NEW_RECIPIENT"]
+  },
+  {
+    "id": "bni-qris",
+    "category": "PRODUK_BNI",
+    "title": "Pembayaran Scan QRIS di wondr",
+    "questions": [
+      "cara bayar pakai qris di wondr",
+      "gimana cara scan qris",
+      "apakah bayar qris kena biaya admin",
+      "fitur qris wondr"
+    ],
+    "keywords": ["qris", "scan qr", "qr code", "bayar qris", "cara qris"],
+    "answer": "QRIS di wondr by BNI memudahkan pembayaran di merchant mana pun cukup dengan memindai kode QR menggunakan kamera HP tanpa biaya admin bagi nasabah. Tekan tombol Scan QRIS di bawah untuk langsung membuka pemindai QR.",
+    "shortcutMenus": ["QRIS"]
+  },
+  {
+    "id": "bni-virtual-account",
+    "category": "PRODUK_BNI",
+    "title": "BNI Virtual Account",
+    "questions": [
+      "apa itu virtual account bni",
+      "cara bayar virtual account di wondr",
+      "apakah virtual account sudah bisa di nara"
+    ],
+    "keywords": ["virtual account", "bayar va", "kode va", "va bni"],
+    "answer": "BNI Virtual Account adalah nomor rekening virtual khusus untuk pembayaran tagihan, e-commerce, atau instansi secara otomatis tanpa perlu konfirmasi manual. Di aplikasi demo wondr ini, menu Virtual Account masih berstatus segera hadir dan belum dapat diproses lewat NARA.",
+    "shortcutMenus": []
+  },
+  {
+    "id": "bni-tapcash",
+    "category": "PRODUK_BNI",
+    "title": "BNI TapCash",
+    "questions": [
+      "apa itu bni tapcash",
+      "cara isi saldo tapcash di wondr",
+      "tapcash buat apa"
+    ],
+    "keywords": ["tapcash", "tap cash", "uang elektronik kartu", "kartu tol"],
+    "answer": "BNI TapCash adalah kartu uang elektronik prabayar BNI untuk pembayaran tol, transportasi umum (KRL, TransJakarta, MRT), parkir, dan merchant ritel. Di aplikasi demo wondr ini, fitur isi ulang TapCash masih dalam tahap segera hadir.",
+    "shortcutMenus": []
+  },
+  {
+    "id": "bni-call-cs",
+    "category": "PRODUK_BNI",
+    "title": "Layanan Pelanggan BNI Call",
+    "questions": [
+      "nomor call center bni berapa",
+      "cara hubungi cs bni",
+      "layanan pengaduan bni 24 jam",
+      "kontak customer service bni"
+    ],
+    "keywords": ["bni call", "1500046", "call center", "customer service", "cs bni", "pengaduan bni", "hubungi bni"],
+    "answer": "Kamu bisa menghubungi layanan pelanggan resmi BNI melalui BNI Call di 1500046 (24 jam), email bnicall@bni.co.id, atau mengunjungi kantor cabang BNI terdekat. Jangan pernah membagikan PIN, OTP, atau password kepada siapa pun termasuk pihak yang mengaku dari bank.",
+    "shortcutMenus": []
+  },
+  {
+    "id": "wondr-nara-overview",
+    "category": "FITUR_WONDR",
+    "title": "Tentang NARA (Sahabat Wondr)",
+    "questions": [
+      "apa saja fitur nara",
+      "nara bisa bantu apa saja",
+      "cara kerja asisten nara di wondr",
+      "apakah aman transaksi lewat nara"
+    ],
+    "keywords": ["fitur nara", "cara kerja nara", "sahabat wondr", "kemampuan nara", "aman lewat nara"],
+    "answer": "NARA (Sahabat Wondr) bisa membantumu lewat teks maupun suara untuk: menyiapkan draf transfer ke kontak tersimpan, isi ulang e-wallet (GoPay, OVO, LinkAja!), cek mutasi & pengeluaran, deteksi lonjakan pengeluaran >= 20%, cek Quest & XP, hitung patungan/simulasi tabungan, serta mencarikan menu. NARA hanya menyiapkan draf—uang tidak pernah berpindah sebelum kamu menekan Konfirmasi dan memasukkan PIN 6 digit.",
+    "shortcutMenus": ["PROFILE", "FINANCIAL_RECAP"]
+  },
+  {
+    "id": "wondr-wrapped",
+    "category": "FITUR_WONDR",
+    "title": "Fitur wondr Wrapped",
+    "questions": [
+      "apa itu fitur wondr wrapped",
+      "wondr wrapped isinya apa aja",
+      "cara lihat kilas balik transaksi tahunan",
+      "rangkuman tahunan di wondr"
+    ],
+    "keywords": ["wondr wrapped", "wrapped", "kilas balik", "rangkuman tahunan", "persona keuangan"],
+    "answer": "wondr Wrapped adalah rangkuman kilas balik kebiasaan keuanganmu—menampilkan total transaksi, kategori favorit, pola belanja, hingga persona keuanganmu sepanjang periode. Semua angka dihitung 100% deterministik dari catatan transaksimu. Kamu bisa membukanya lewat tombol wondr Wrapped di bawah.",
+    "shortcutMenus": ["WRAPPED"]
+  },
+  {
+    "id": "wondr-rekap-keuangan",
+    "category": "FITUR_WONDR",
+    "title": "Rekap Keuangan & Pengaturan Rekap",
+    "questions": [
+      "apa itu rekap keuangan di wondr",
+      "cara lihat laporan pengeluaran bulanan",
+      "cara atur kategori atau anggaran di pengaturan rekap"
+    ],
+    "keywords": ["rekap keuangan", "pengaturan rekap", "laporan keuangan", "ringkasan bulanan", "cashflow"],
+    "answer": "Rekap Keuangan menampilkan ringkasan pemasukan, pengeluaran per kategori (makan, belanja, transport, tagihan, dll.), dan perbandingan arus kasmu tiap bulan. Kamu juga bisa menyesuaikan preferensi tampilan lewat Pengaturan Rekap, atau langsung tanya ke NARA misalnya \"pengeluaran makan bulan ini berapa?\".",
+    "shortcutMenus": ["FINANCIAL_RECAP", "RECAP_SETTINGS"]
+  },
+  {
+    "id": "wondr-anomali",
+    "category": "FITUR_WONDR",
+    "title": "Deteksi Anomali Pengeluaran",
+    "questions": [
+      "cara kerja deteksi pengeluaran boros di nara",
+      "kapan pengeluaran dianggap anomali atau melonjak",
+      "gimana cara cek kebocoran pengeluaran"
+    ],
+    "keywords": ["deteksi anomali", "pengeluaran boros", "lonjakan 20", "rata rata 4 bulan", "kebocoran pengeluaran"],
+    "answer": "NARA mendeteksi anomali secara deterministik dengan membandingkan pengeluaranmu per kategori bulan ini terhadap rata-rata 4 bulan sebelumnya. Jika ada kategori yang naik >= 20%, NARA akan menandainya dan menyarankan Quest hemat. Coba ketik \"aku boros gak bulan ini?\" untuk langsung mengecek.",
+    "shortcutMenus": ["FINANCIAL_RECAP"]
+  },
+  {
+    "id": "wondr-quest-poin",
+    "category": "FITUR_WONDR",
+    "title": "Quest, Healthy XP & wondr Poin",
+    "questions": [
+      "cara dapat wondr poin dan healthy xp",
+      "apa itu quest di wondr",
+      "apakah semakin besar belanja makin banyak poin",
+      "gimana cara klaim voucher dari quest"
+    ],
+    "keywords": ["wondr poin", "healthy xp", "quest", "lencana", "badge", "voucher", "anti konsumtif"],
+    "answer": "Sistem Quest & wondr Poin dirancang anti-konsumtif: poin dan Healthy XP tidak dihitung dari besarnya nominal belanja (0 XP dari besar nominal), melainkan dari kebiasaan finansial sehat seperti menjaga batas pengeluaran (Spend Cap) atau menyelesaikan aksi wajar. Selesaikan Quest untuk naik level, membuka lencana, dan mengklaim voucher aktif di menu Rewards & Poin.",
+    "shortcutMenus": ["REWARDS", "PROFILE"]
+  },
+  {
+    "id": "wondr-privacy-vault",
+    "category": "FITUR_WONDR",
+    "title": "AI Privacy Vault & Keamanan Data",
+    "questions": [
+      "apa itu ai privacy vault",
+      "apakah data rekening dan saldo dikirim ke ai",
+      "cara matikan analisis anomali atau hapus memori chat",
+      "keamanan privasi chat nara"
+    ],
+    "keywords": ["privacy vault", "privasi ai", "data dikirim ke ai", "hapus memori", "keamanan data", "izin analisis"],
+    "answer": "AI Privacy Vault memberimu kendali penuh atas izin fitur analisis (seperti anomali pengeluaran & wondr Wrapped) serta tombol hapus memori percakapan. Nomor rekening, saldo, daftar kontak, mutasi, dan PIN tidak pernah dikirim ke model AI—seluruh angka keuangan dihitung langsung di server bank.",
+    "shortcutMenus": ["PROFILE"]
+  },
+  {
+    "id": "wondr-ewallet",
+    "category": "FITUR_WONDR",
+    "title": "Isi Ulang E-Wallet di wondr & NARA",
+    "questions": [
+      "e-wallet apa saja yang didukung nara",
+      "biaya admin top up gopay ovo linkaja berapa",
+      "apakah bisa isi dana atau shopeepay lewat nara",
+      "cara top up e-wallet lewat chat"
+    ],
+    "keywords": ["ewallet didukung", "e-wallet apa saja", "biaya top up", "biaya admin e-wallet", "isi gopay", "isi ovo", "isi linkaja"],
+    "answer": "Saat ini NARA mendukung isi ulang e-wallet GoPay, OVO, dan LinkAja! dengan biaya admin sesuai konfigurasi layanan (default Rp1.500 per transaksi). Cukup ketik misalnya \"isi gopay 50rb\", lalu cek draf dan konfirmasi dengan PIN. Untuk DANA dan ShopeePay, statusnya dapat diaktifkan oleh admin saat layanan tersedia.",
+    "shortcutMenus": ["TRANSACTION_HISTORY"]
+  },
+  {
+    "id": "wondr-pin-security",
+    "category": "FITUR_WONDR",
+    "title": "Keamanan & Lockout PIN Transaksi",
+    "questions": [
+      "apa yang terjadi kalau salah pin 3 kali",
+      "berapa lama pin terkunci kalau salah masukkan",
+      "apakah boleh tulis pin di chat nara",
+      "cara kerja konfirmasi pin di wondr"
+    ],
+    "keywords": ["salah pin", "pin terkunci", "lockout pin", "pin 6 digit", "keamanan pin", "konfirmasi pin"],
+    "answer": "Setiap transaksi debit di wondr wajib dikonfirmasi dengan PIN 6 digit pada layar Konfirmasi yang aman (jangan pernah mengetik PIN di chat). Jika PIN salah dimasukkan 3 kali berturut-turut, transaksi akan terkunci otomatis selama 15 menit demi keamanan akunmu.",
+    "shortcutMenus": []
+  },
+  {
+    "id": "wondr-recipients",
+    "category": "FITUR_WONDR",
+    "title": "Kontak & Daftar Penerima Transfer",
+    "questions": [
+      "cara tambah penerima transfer baru",
+      "kenapa tidak bisa transfer ke nomor rekening baru lewat chat",
+      "cara lihat daftar kontak penerima tersimpan"
+    ],
+    "keywords": ["tambah penerima", "daftar penerima", "kontak tersimpan", "rekening baru", "simpan penerima"],
+    "answer": "Demi keamanan dari salah kirim, NARA hanya menyiapkan draf transfer ke penerima yang sudah ada di Daftar Penerima tersimpan atau riwayat transaksimu. Untuk mengirim ke nomor rekening baru, tambahkan dulu lewat menu Tambah Penerima—setelah tersimpan, kamu bisa transfer cukup dengan menyebut namanya di chat.",
+    "shortcutMenus": ["NEW_RECIPIENT", "RECIPIENTS"]
+  },
+  {
+    "id": "wondr-voice-nara",
+    "category": "FITUR_WONDR",
+    "title": "Perintah Suara (Voice) di NARA",
+    "questions": [
+      "apakah nara bisa pakai perintah suara",
+      "cara pakai fitur suara atau mic di nara",
+      "apakah rekaman suara di nara disimpan"
+    ],
+    "keywords": ["perintah suara", "fitur suara", "voice nara", "rekaman suara", "pakai suara", "mikrofon"],
+    "answer": "Ya! Kamu bisa menekan tombol mikrofon di chat NARA untuk berbicara langsung (misalnya \"transfer ke Siti lima puluh ribu\" atau \"pengeluaranku minggu ini berapa\"). Audio diproses sementara di memori untuk diubah menjadi teks tanpa disimpan permanen, dan transaksi tetap wajib Konfirmasi + PIN.",
+    "shortcutMenus": []
+  },
+  {
+    "id": "wondr-draft-edit",
+    "category": "FITUR_WONDR",
+    "title": "Mengubah atau Membatalkan Draf Transaksi",
+    "questions": [
+      "cara ubah nominal draf transfer di chat",
+      "berapa lama draf transfer nara berlaku",
+      "cara membatalkan draf transfer yang belum dikonfirmasi"
+    ],
+    "keywords": ["ubah draf", "revisi draf", "batal draf", "masa berlaku draf", "draf berlaku", "5 menit"],
+    "answer": "Draf transaksi dari NARA bersifat sementara dan berlaku selama 5 menit. Sebelum menekan Konfirmasi + PIN, kamu bisa langsung merevisinya di chat (misalnya \"jadi 100rb aja\", \"tambah 50rb\", atau \"ganti ke Budi\") maupun membatalkannya dengan mengetik \"batal\" atau \"gak jadi\".",
+    "shortcutMenus": []
+  },
+  {
+    "id": "wondr-portofolio",
+    "category": "FITUR_WONDR",
+    "title": "Menu Portofolio & Rekening Saya",
+    "questions": [
+      "cara lihat total aset dan portofolio di wondr",
+      "bedanya rekening saya dan portofolio apa",
+      "dimana cek saldo semua rekening bni"
+    ],
+    "keywords": ["portofolio", "total aset", "rekening saya", "cek saldo", "semua rekening"],
+    "answer": "Menu Rekening Saya menampilkan daftar rekening aktif dan saldo masing-masing (tabungan/giro), sedangkan menu Portofolio merangkum gambaran menyeluruh total aset dan kewajibanmu di BNI dalam satu layar. Demi privasi, saldo tidak ditampilkan langsung di teks chat—tekan tombol di bawah untuk membukanya.",
+    "shortcutMenus": ["ACCOUNTS", "PORTFOLIO"]
+  }
+]

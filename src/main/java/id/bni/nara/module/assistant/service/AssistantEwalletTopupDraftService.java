@@ -17,16 +17,20 @@ import id.bni.nara.module.assistant.model.constants.AssistantIntentOutcomeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantIntentTypeEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantPolicyEnum;
 import id.bni.nara.module.assistant.model.constants.AssistantReplyMessageEnum;
+import id.bni.nara.module.assistant.model.constants.EwalletTopupStatusEnum;
 import id.bni.nara.module.assistant.model.dto.request.AssistantChatRequest;
 import id.bni.nara.module.assistant.model.dto.request.AssistantTopupBillInquiryRequest;
 import id.bni.nara.module.assistant.model.dto.response.AssistantChatResponse;
 import id.bni.nara.module.assistant.model.dto.response.AssistantNotFoundPayload;
 import id.bni.nara.module.assistant.model.dto.response.AssistantPayload;
 import id.bni.nara.module.assistant.model.dto.response.AssistantTopupBillOptionDto;
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
 import id.bni.nara.module.assistant.repository.EwalletTopupDraftRepository;
+import id.bni.nara.module.assistant.repository.EwalletTopupRepository;
 import id.bni.nara.module.assistant.support.AssistantSourceAccountSelector;
 import id.bni.nara.module.assistant.validator.EwalletTopupPolicyValidator;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,7 +53,6 @@ import java.util.stream.Collectors;
  * pre-flight balance validation, and single-use draft creation.
  */
 @Service
-@RequiredArgsConstructor
 public class AssistantEwalletTopupDraftService {
 
     public static final String FORM_TOPUP_SESSION_ID = "form-topup";
@@ -61,6 +64,38 @@ public class AssistantEwalletTopupDraftService {
     private final AccountRepository accountRepository;
     private final AssistantMapper assistantMapper;
     private final EwalletTopupPolicyValidator ewalletTopupPolicyValidator;
+    private final EwalletTopupRepository ewalletTopupRepository;
+
+    @Autowired
+    public AssistantEwalletTopupDraftService(
+            EwalletAccountRepository ewalletAccountRepository,
+            EwalletProviderRepository ewalletProviderRepository,
+            EwalletTopupDraftRepository ewalletTopupDraftRepository,
+            AccountRepository accountRepository,
+            AssistantMapper assistantMapper,
+            EwalletTopupPolicyValidator ewalletTopupPolicyValidator,
+            EwalletTopupRepository ewalletTopupRepository
+    ) {
+        this.ewalletAccountRepository = ewalletAccountRepository;
+        this.ewalletProviderRepository = ewalletProviderRepository;
+        this.ewalletTopupDraftRepository = ewalletTopupDraftRepository;
+        this.accountRepository = accountRepository;
+        this.assistantMapper = assistantMapper;
+        this.ewalletTopupPolicyValidator = ewalletTopupPolicyValidator;
+        this.ewalletTopupRepository = ewalletTopupRepository;
+    }
+
+    public AssistantEwalletTopupDraftService(
+            EwalletAccountRepository ewalletAccountRepository,
+            EwalletProviderRepository ewalletProviderRepository,
+            EwalletTopupDraftRepository ewalletTopupDraftRepository,
+            AccountRepository accountRepository,
+            AssistantMapper assistantMapper,
+            EwalletTopupPolicyValidator ewalletTopupPolicyValidator
+    ) {
+        this(ewalletAccountRepository, ewalletProviderRepository, ewalletTopupDraftRepository,
+                accountRepository, assistantMapper, ewalletTopupPolicyValidator, null);
+    }
 
     @Transactional
     public AssistantChatResponse handleTopupEwalletIntent(
@@ -90,10 +125,20 @@ public class AssistantEwalletTopupDraftService {
         }
 
         EwalletAccount targetWallet = matchingWallets.getFirst();
+        boolean repeatedFromHistory = false;
         if (amount == null || amount <= 0) {
-            // Remembered for 5 minutes, so a reply of just "200rb" completes this top-up.
-            persistIntentNow.accept(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT.name(), null);
-            return buildAmountClarificationResponse(intentId, targetWallet);
+            if (Tier0IndonesianParser.isRepeatIntent(chatRequest.message())) {
+                Optional<Long> repeated = findLastSuccessfulTopupAmount(userId, targetWallet.getId());
+                if (repeated.isPresent()) {
+                    amount = repeated.get();
+                    repeatedFromHistory = true;
+                }
+            }
+            if (amount == null || amount <= 0) {
+                // Remembered for 5 minutes, so a reply of just "200rb" completes this top-up.
+                persistIntentNow.accept(AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT.name(), null);
+                return buildAmountClarificationResponse(intentId, targetWallet);
+            }
         }
 
         BigDecimal requestedAmount = BigDecimal.valueOf(amount);
@@ -116,7 +161,17 @@ public class AssistantEwalletTopupDraftService {
         String inquiryToken = createAndPersistTopupDraft(
                 userId, intentId, targetWallet, sourceAccount, requestedAmount, adminFee
         );
-        return buildTopupDraftReadyResponse(intentId, targetWallet, sourceAccount, amount, adminFee, inquiryToken);
+        AssistantChatResponse response = buildTopupDraftReadyResponse(
+                intentId, targetWallet, sourceAccount, amount, adminFee, inquiryToken
+        );
+        if (repeatedFromHistory) {
+            String providerName = targetWallet.getProviderName() != null
+                    ? targetWallet.getProviderName()
+                    : targetWallet.getProviderCode();
+            return response.withReplyText(AssistantReplyMessageEnum.TOPUP_REPEAT_DRAFT_READY.format(
+                    providerName, targetWallet.getPhoneNumber(), IdrFormatter.formatIdr(amount)));
+        }
+        return response;
     }
 
     /**
@@ -148,6 +203,20 @@ public class AssistantEwalletTopupDraftService {
         return handleTopupEwalletIntent(
                 userId, intentId, formRequest, wallet.getProviderCode(), null, inquiryRequest.amount(), persistIntentNow
         );
+    }
+
+    private Optional<Long> findLastSuccessfulTopupAmount(String userId, String ewalletAccountId) {
+        if (ewalletTopupRepository == null || ewalletAccountId == null) {
+            return Optional.empty();
+        }
+        List<BigDecimal> amounts = ewalletTopupRepository.findRecentSuccessfulTopupAmountsByWallet(
+                userId, ewalletAccountId, EwalletTopupStatusEnum.SUCCESS.name(), PageRequest.of(0, 1)
+        );
+        if (amounts == null || amounts.isEmpty() || amounts.getFirst() == null) {
+            return Optional.empty();
+        }
+        long val = amounts.getFirst().longValue();
+        return val > 0 ? Optional.of(val) : Optional.empty();
     }
 
     /** A provider admins keep inactive (EWALLET_PROVIDERS.is_active = 0): say so and list the ones NARA can top up. */

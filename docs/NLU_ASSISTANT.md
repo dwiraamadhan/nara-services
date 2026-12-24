@@ -72,7 +72,10 @@ Tier-0 diperketat: `berapa` atau `cek` saja tidak lagi memicu kueri mutasi; haru
 |---|---|
 | Perintah Tier-0 lengkap (transfer dengan penerima dan nominal; top-up dengan e-wallet disebut) | Tidak pernah diubah |
 | Model yakin (lolos gerbang) pada label domain lain | Ganti aksi Tier-0 |
-| Model memprediksi OUT_OF_SCOPE dengan p1 >= 0.90 | Tolak sebagai di luar cakupan |
+| Model memprediksi OUT_OF_SCOPE dengan p1 >= 0.90 | Tolak sebagai di luar cakupan, kecuali tiga kasus di bawah |
+| Tier-0 = QUEST_PROGRESS | Tidak pernah ditolak model. Jawabannya hanya-baca, sedangkan model 2.0 yakin salah pada Quest santai ("klaim hadiah tantangan hemat gimana caranya" OOS 0.99) |
+| Transfer dengan penerima satu kata tanpa nominal ("kirim ke yoga") | Tidak ditolak model. Daftar kontak yang memutuskan: nama tidak dikenal dijawab "tidak ditemukan", dan tanpa nominal tidak ada draf |
+| Top-up yang menyebut e-wallet dari `EWALLET_PROVIDERS` (aktif atau tidak, mis. "isi dana") | Dianggap perintah lengkap, jadi pengguna mendapat jawaban "DANA belum didukung", bukan OOS |
 | Model ragu / error / tidak tersedia | Pakai Tier-0 |
 | Tier-0 = SPLIT_BILL atau RECURRING | Hanya boleh ditolak, tidak diganti |
 
@@ -250,7 +253,7 @@ Model IndoBERT hampir selalu yakin (p1 0.9-1.0), termasuk saat salah. Contohnya 
 | Komplain / transfer lampau | "kok belum masuk", "transfer tadi gagal", "salah transfer", "uangku hilang", "tadi aku transfer ke andi 200rb" | Tidak membuat draf. Mengarahkan ke Riwayat Transaksi dan layanan pelanggan. Pertanyaan riwayat ("kemarin transfer ke siapa aja?") tetap ke mutasi. |
 | Jadwal | "besok transfer ke andi 100rb", "kirim tanggal 25" | Tidak membuat draf. Penjadwalan belum tersedia, jadi pengguna diminta mengirim ulang tanpa waktu. "buat makan besok" (keperluan) dan "sekarang" tidak dianggap jadwal. |
 | Beberapa nominal | "transfer ke andi 50rb terus isi gopay 20rb" | `CLARIFICATION`: proses satu per satu. Sebelumnya nominal pertama diambil diam-diam. |
-| Basa-basi | "oke", "makasih ya nara", "halo" | Balasan ramah tanpa model. Bila ada draf aktif, pengguna diingatkan untuk Konfirmasi + PIN. "iya/ok" yang menjawab saran nama (bagian 4) tetap masuk alur konfirmasi. |
+| Basa-basi | "oke", "makasih ya nara", "halo" | Balasan ramah tanpa model. "Sama-sama!" hanya bila ada kata terima kasih; pujian seperti "keren" atau "gokil" dijawab "Siap!". Bila ada draf aktif, pengguna diingatkan untuk Konfirmasi + PIN. "iya/ok" yang menjawab saran nama (bagian 4) tetap masuk alur konfirmasi. |
 | Revisi relatif | "tambah 50rb lagi", "kurangi 20rb", "dua kali lipat", "setengahnya" | Dihitung dari nominal draf, dan balasannya menyebut hitungannya ("Rp200.000 + Rp50.000 = Rp250.000"). Hasil nol atau minus meminta nominal baru. "tambahin jadi 300rb" tetap dibaca sebagai nominal absolut. |
 | Objek bukan uang | "kirim salam ke siti", "transfer energi", "transfer data ke laptop" | Tanpa nominal: "Aku cuma bisa kirim uang, bukan salam…". Tidak membuat draf. Dengan nominal ("kirim pesan ke siti 50rb") tetap transfer. Kata yang juga lazim jadi nama (cinta, bunga, cahaya) sengaja tidak masuk daftar. |
 | PIN di chat | "transfer ke siti 50rb pin 123456" | Tidak diproses; diingatkan bahwa PIN hanya diketik di layar Konfirmasi. Mengalahkan aturan lain di pesan yang sama. PIN di log tetap tersensor `PiiRedactionLoggingFilter`. |
@@ -276,6 +279,8 @@ Model IndoBERT hampir selalu yakin (p1 0.9-1.0), termasuk saat salah. Contohnya 
 | Tidak cocok, model ragu | `NOT_FOUND`: "Aku belum menemukan kontak bernama "cakra"…". Cakra bisa memang nama orang (OOS 0.83). |
 
 Setelah `NOT_FOUND` (dengan atau tanpa nominal), log mencatat outcome `TRANSFER_AWAITING_RECIPIENT` selama 5 menit. Balasan berupa nama saja ("siti"), koreksi ("maksudnya siti", "eh salah, ke siti", "bukan cakra, siti") melanjutkan transfer dengan nominal yang sudah disebut, atau menanyakan nominal bila belum ada. Sebelum 23 Des 2026 balasan itu jatuh ke OUT_OF_SCOPE atau bantuan umum.
+
+Outcome yang sama dicatat saat pengguna hanya menulis "tf" dan NARA meminta nama dan nominal, jadi balasan "andi" lanjut ke pertanyaan nominal. Saat NARA menunggu nominal (transfer atau top-up), balasan pendek yang berisi angka tapi tidak terbaca ("3000s", "70rbx") membuat NARA bertanya ulang nominal untuk penerima atau e-wallet yang sama. Angka itu sengaja tidak ditebak (misalnya Rp3.000), karena menyangkut uang. Sebelumnya kedua kasus itu jatuh ke bantuan umum.
 
 Model dipakai hanya di titik ini, setelah daftar kontak menyingkirkan kemungkinan nama. Model tidak dijadikan hakim tunggal karena probe 23 Des 2026 menunjukkan "transfer bunga" → MUTATION 0.95, "transfer bintang" → MUTATION 0.98, dan "transfer cahaya" → OOS 1.00, padahal ketiganya bisa nama kontak. Model `1.0` juga salah membaca "kirim salam/foto/pesan ke X" sebagai TRANSFER (p1 ~1.00), jadi kasus itu ditangani aturan teks di atas. Model `2.0` sudah dilatih dengan kasus ini dan "tf dina 50rb" (bagian 7), tetapi aturan teks tetap dipakai karena routing masih `shadow`.
 

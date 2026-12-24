@@ -108,23 +108,59 @@ class IntentDataset(Dataset):
         self.encodings = tokenizer(
             self.texts,
             truncation=True,
-            padding="max_length",
+            padding=False,
             max_length=max_length,
-            return_tensors="pt",
         )
 
     def __len__(self) -> int:
         return len(self.labels)
 
-    def __getitem__(self, idx: int) -> dict[str, torch.Tensor]:
-        item = {
+    def __getitem__(self, idx: int) -> dict[str, list[int] | int]:
+        item: dict[str, list[int] | int] = {
             "input_ids": self.encodings["input_ids"][idx],
             "attention_mask": self.encodings["attention_mask"][idx],
-            "labels": torch.tensor(self.labels[idx], dtype=torch.long),
+            "labels": self.labels[idx],
         }
         if "token_type_ids" in self.encodings:
             item["token_type_ids"] = self.encodings["token_type_ids"][idx]
         return item
+
+
+def make_collate_fn(pad_token_id: int):
+    """Dynamic per-batch padding up to the longest sequence in the batch (faster on CPU and MPS)."""
+    def collate(batch: list[dict]) -> dict[str, torch.Tensor]:
+        max_len = max(len(item["input_ids"]) for item in batch)
+        input_ids = []
+        attention_mask = []
+        token_type_ids = []
+        has_type_ids = "token_type_ids" in batch[0]
+        labels = []
+        for item in batch:
+            pad_len = max_len - len(item["input_ids"])
+            input_ids.append(item["input_ids"] + [pad_token_id] * pad_len)
+            attention_mask.append(item["attention_mask"] + [0] * pad_len)
+            if has_type_ids:
+                token_type_ids.append(item["token_type_ids"] + [0] * pad_len)
+            labels.append(item["labels"])
+        out = {
+            "input_ids": torch.tensor(input_ids, dtype=torch.long),
+            "attention_mask": torch.tensor(attention_mask, dtype=torch.long),
+            "labels": torch.tensor(labels, dtype=torch.long),
+        }
+        if has_type_ids:
+            out["token_type_ids"] = torch.tensor(token_type_ids, dtype=torch.long)
+        return out
+    return collate
+
+
+def resolve_device(requested: str) -> torch.device:
+    if requested == "auto":
+        if torch.cuda.is_available():
+            return torch.device("cuda")
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            return torch.device("mps")
+        return torch.device("cpu")
+    return torch.device(requested)
 
 
 def load_jsonl(path: Path) -> list[dict]:
@@ -141,21 +177,28 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 def set_seed(seed: int) -> None:
     np.random.seed(seed)
     torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    if hasattr(torch, "mps") and hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        torch.mps.manual_seed(seed)
 
 
 def evaluate_torch(model, loader: DataLoader, device: torch.device) -> tuple[float, float, list[int], list[int]]:
     model.eval()
+    criterion = torch.nn.CrossEntropyLoss()
     total_loss = 0.0
     preds: list[int] = []
     trues: list[int] = []
     with torch.no_grad():
         for batch in loader:
-            inputs = {k: v.to(device) for k, v in batch.items()}
+            labels = batch["labels"].to(device)
+            inputs = {k: v.to(device) for k, v in batch.items() if k != "labels"}
             outputs = model(**inputs)
-            total_loss += float(outputs.loss.item()) * len(batch["labels"])
+            loss = criterion(outputs.logits, labels)
+            total_loss += float(loss.item()) * len(labels)
             logits = outputs.logits.cpu().numpy()
             preds.extend(np.argmax(logits, axis=-1).tolist())
-            trues.extend(batch["labels"].cpu().numpy().tolist())
+            trues.extend(labels.cpu().numpy().tolist())
     avg_loss = total_loss / max(1, len(trues))
     macro_f1 = float(f1_score(trues, preds, average="macro"))
     return avg_loss, macro_f1, trues, preds
@@ -239,8 +282,15 @@ def fit_for_cv(train_rows, tokenizer, args, device):
     selection (selecting on the fold's own validation rows would make the CV score optimistic)."""
     model = AutoModelForSequenceClassification.from_pretrained(
         args.model, num_labels=len(LABELS), id2label=ID2LABEL, label2id=LABEL2ID).to(device)
-    loader = DataLoader(IntentDataset(train_rows, tokenizer, args.max_length), batch_size=args.batch_size, shuffle=True)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
+    loader = DataLoader(
+        IntentDataset(train_rows, tokenizer, args.max_length),
+        batch_size=args.batch_size,
+        shuffle=True,
+        collate_fn=make_collate_fn(pad_id),
+    )
+    criterion = torch.nn.CrossEntropyLoss(label_smoothing=args.label_smoothing)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     total_steps = len(loader) * args.epochs
     scheduler = get_linear_schedule_with_warmup(
         optimizer, num_warmup_steps=max(1, math.ceil(0.1 * total_steps)), num_training_steps=total_steps)
@@ -248,7 +298,9 @@ def fit_for_cv(train_rows, tokenizer, args, device):
         model.train()
         for batch in loader:
             optimizer.zero_grad()
-            loss = model(**{k: v.to(device) for k, v in batch.items()}).loss
+            labels = batch["labels"].to(device)
+            inputs = {k: v.to(device) for k, v in batch.items() if k != "labels"}
+            loss = criterion(model(**inputs).logits, labels)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
@@ -258,7 +310,13 @@ def fit_for_cv(train_rows, tokenizer, args, device):
 
 
 def predict_probs(model, rows, tokenizer, max_length, device) -> np.ndarray:
-    loader = DataLoader(IntentDataset(rows, tokenizer, max_length), batch_size=32, shuffle=False)
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
+    loader = DataLoader(
+        IntentDataset(rows, tokenizer, max_length),
+        batch_size=32,
+        shuffle=False,
+        collate_fn=make_collate_fn(pad_id),
+    )
     out = []
     with torch.no_grad():
         for batch in loader:
@@ -278,7 +336,7 @@ def run_cv(args, base_dir: Path) -> int:
     rows = load_jsonl(base_dir / "dataset_nara_nlu.jsonl")
     labels = [r["label"] for r in rows]
     blocked = {normalize_text(r["text"]) for r in rows} | load_holdout_norms(base_dir / "eval" / "holdout.jsonl")
-    device = torch.device("cpu")
+    device = resolve_device(args.device)
     tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
     skf = StratifiedKFold(n_splits=args.cv, shuffle=True, random_state=args.seed)
 
@@ -416,9 +474,15 @@ def calibrate(args, ort_session, hf_tok, val_logits, val_true, holdout_rows) -> 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Train & export NARA Tier-1 BERT NLU to INT8 ONNX")
     parser.add_argument("--model", default="indobenchmark/indobert-base-p1")
-    parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--device", choices=("auto", "cpu", "mps", "cuda"), default="auto")
+    parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=16)
-    parser.add_argument("--lr", type=float, default=3e-5)
+    parser.add_argument("--lr", type=float, default=2e-5)
+    parser.add_argument("--weight-decay", type=float, default=0.02)
+    parser.add_argument("--label-smoothing", type=float, default=0.05,
+                        help="CrossEntropy label smoothing to curb logit overconfidence (0.0 disables)")
+    parser.add_argument("--f1-tolerance", type=float, default=0.005,
+                        help="Select lowest val_loss among epochs within this margin of the best val_macro_f1")
     parser.add_argument("--max-length", type=int, default=64)
     parser.add_argument("--conf-threshold", type=float, default=0.60)
     parser.add_argument("--margin-threshold", type=float, default=0.20)
@@ -452,18 +516,22 @@ def main() -> int:
     train_elapsed_s = 0.0
 
     if not args.eval_only:
-        device = torch.device("cpu")
+        device = resolve_device(args.device)
         print(f"Base model   : {args.model}")
+        print(f"Device       : {device} | seed={args.seed} | epochs={args.epochs} | lr={args.lr} | "
+              f"wd={args.weight_decay} | label_smoothing={args.label_smoothing}")
         print(f"Dataset      : {len(train_rows)} train / {len(val_rows)} val | max_length={args.max_length}")
 
         tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
         if not tokenizer.is_fast:
             raise RuntimeError(f"Fast tokenizer required so tokenizer.json can be exported cleanly: {args.model}")
 
+        pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
+        collate_fn = make_collate_fn(pad_id)
         train_ds = IntentDataset(train_rows, tokenizer, args.max_length)
         val_ds = IntentDataset(val_rows, tokenizer, args.max_length)
-        train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
-        val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False)
+        train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, collate_fn=collate_fn)
+        val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, collate_fn=collate_fn)
 
         model = AutoModelForSequenceClassification.from_pretrained(
             args.model,
@@ -472,7 +540,8 @@ def main() -> int:
             label2id=LABEL2ID,
         ).to(device)
 
-        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+        criterion = torch.nn.CrossEntropyLoss(label_smoothing=args.label_smoothing)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
         total_steps = len(train_loader) * args.epochs
         scheduler = get_linear_schedule_with_warmup(
             optimizer,
@@ -480,10 +549,7 @@ def main() -> int:
             num_training_steps=total_steps,
         )
 
-        best_f1 = -1.0
-        best_loss = float("inf")
-        best_state: dict[str, torch.Tensor] | None = None
-        best_epoch = 0
+        epoch_candidates: list[tuple[int, float, float, dict[str, torch.Tensor]]] = []
 
         t_train_start = time.perf_counter()
         for epoch in range(1, args.epochs + 1):
@@ -491,35 +557,41 @@ def main() -> int:
             running_loss = 0.0
             for batch in train_loader:
                 optimizer.zero_grad()
-                inputs = {k: v.to(device) for k, v in batch.items()}
+                labels = batch["labels"].to(device)
+                inputs = {k: v.to(device) for k, v in batch.items() if k != "labels"}
                 outputs = model(**inputs)
-                loss = outputs.loss
+                loss = criterion(outputs.logits, labels)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 optimizer.step()
                 scheduler.step()
-                running_loss += float(loss.item()) * len(batch["labels"])
+                running_loss += float(loss.item()) * len(labels)
 
             train_loss = running_loss / len(train_ds)
             val_loss, val_f1, _, _ = evaluate_torch(model, val_loader, device)
             print(
                 f"Epoch {epoch:02d}/{args.epochs} | train_loss={train_loss:.4f} | "
-                f"val_loss={val_loss:.4f} | val_macro_f1={val_f1:.4f}"
+                f"val_loss={val_loss:.4f} | val_macro_f1={val_f1:.4f}",
+                flush=True,
             )
-
-            if val_f1 > best_f1 or (abs(val_f1 - best_f1) < 1e-6 and val_loss < best_loss):
-                best_f1 = val_f1
-                best_loss = val_loss
-                best_epoch = epoch
-                best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            state_copy = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            epoch_candidates.append((epoch, val_loss, val_f1, state_copy))
 
         train_elapsed_s = time.perf_counter() - t_train_start
-        if best_state is None:
+        if not epoch_candidates:
             raise RuntimeError("Training produced no checkpoint")
 
+        max_f1 = max(c[2] for c in epoch_candidates)
+        eligible = [c for c in epoch_candidates if c[2] >= max_f1 - args.f1_tolerance]
+        best_epoch, best_loss, best_f1, best_state = min(eligible, key=lambda c: (c[1], -c[2], c[0]))
+
+        model = model.to(torch.device("cpu"))
         model.load_state_dict(best_state)
         model.eval()
-        print(f"Selected best checkpoint from epoch {best_epoch} (val_macro_f1={best_f1:.4f}) in {train_elapsed_s:.1f}s")
+        print(
+            f"Selected best checkpoint from epoch {best_epoch} "
+            f"(val_macro_f1={best_f1:.4f}, val_loss={best_loss:.4f}, max_f1={max_f1:.4f}) in {train_elapsed_s:.1f}s"
+        )
 
         # Save tokenizer artifacts (produces tokenizer.json used by DJL in Java)
         tokenizer.save_pretrained(output_dir)
@@ -654,6 +726,14 @@ def main() -> int:
 
     eval_report = {
         "base_model": args.model,
+        "training_config": {
+            "seed": args.seed,
+            "epochs": args.epochs,
+            "lr": args.lr,
+            "weight_decay": args.weight_decay,
+            "label_smoothing": args.label_smoothing,
+            "f1_tolerance": args.f1_tolerance,
+        },
         "best_epoch": best_epoch,
         "train_time_seconds": round(train_elapsed_s, 2),
         "onnx_model_size_mb": model_size_mb,

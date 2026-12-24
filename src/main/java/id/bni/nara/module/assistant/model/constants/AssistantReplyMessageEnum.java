@@ -40,10 +40,14 @@ public enum AssistantReplyMessageEnum {
             "Ada lebih dari satu nominal di pesanmu. Biar tidak salah kirim, aku proses satu per satu ya. Kirim perintah pertama dulu, misalnya \"Transfer ke Andi 50rb\"."),
     GREETING_WELCOME(
             "Halo! Aku NARA. Aku bisa bantu siapkan draf transfer (mis. \"Transfer ke Siti 200rb\"), isi e-wallet, cek mutasi pengeluaran, cek Quest harianmu, atau carikan menu yang kamu cari."),
+    CONVERSATIONAL_REPAIR_REPLY(
+            "Maaf ya kalau jawabanku tadi kurang pas! Kamu lagi mau transfer, isi e-wallet, cek pengeluaran, cek Quest, atau tanya info produk BNI & fitur wondr?"),
     ACKNOWLEDGEMENT_PENDING_DRAFT(
             "Siap! Draf transfer ke %s masih menunggu. Kalau sudah sesuai, tekan Konfirmasi lalu masukkan PIN ya."),
     ACKNOWLEDGEMENT_IDLE(
             "Sama-sama! Kalau butuh lagi, aku bisa bantu transfer, isi e-wallet, cek mutasi, atau cek Quest."),
+    ACKNOWLEDGEMENT_IDLE_NO_THANKS(
+            "Siap! Kalau butuh lagi, aku bisa bantu transfer, isi e-wallet, cek mutasi, atau cek Quest."),
     ALL_EXPENSES_LABEL("Semua Pengeluaran"),
     EWALLET_FALLBACK_LABEL("E-Wallet"),
     TOPUP_MULTI_CATEGORY_LABEL("Top-Up E-Wallet"),
@@ -54,6 +58,8 @@ public enum AssistantReplyMessageEnum {
     TOPUP_ASK_AMOUNT_CLARIFICATION("Mau isi %s (%s) berapa rupiah?"),
     TOPUP_INSUFFICIENT_BALANCE("Saldo rekening %s tidak cukup untuk top-up %s."),
     TOPUP_DRAFT_READY("Saya siapkan draf isi ulang %s ke nomor %s sebesar %s. Lanjut konfirmasi & PIN ya."),
+    TOPUP_REPEAT_DRAFT_READY(
+            "Berdasarkan isi ulang terakhirmu ke %s (%s) sebesar %s, aku siapkan drafnya ya. Lanjut konfirmasi & PIN."),
     TRANSFER_ASK_RECIPIENT_AND_AMOUNT(
             "Sebutkan nama penerima dan nominalnya ya (contoh: \"Transfer ke Andi 500rb\")."),
     TRANSFER_PREVIOUS_RECIPIENT_UNAVAILABLE(
@@ -77,6 +83,8 @@ public enum AssistantReplyMessageEnum {
             "Nominal ini %dx lebih besar dari rata-rata transfer kamu (%s). Pastikan penerima & nominal sudah benar."),
     TRANSFER_DRAFT_READY(
             "Saya siapkan draf transfer ke %s. Cek detailnya dulu sebelum lanjut ke konfirmasi & PIN ya."),
+    TRANSFER_REPEAT_DRAFT_READY(
+            "Berdasarkan transfer terakhirmu ke %s sebesar %s, aku siapkan drafnya ya. Cek detailnya dulu sebelum lanjut ke konfirmasi & PIN."),
     TRANSFER_SUGGEST_SINGLE_RECIPIENT(
             "Tidak ada nama \"%s\" di kontak kamu. Apa mungkin yang kamu maksud %s? Balas \"iya\" untuk lanjut, atau pilih kontaknya di bawah."),
     TRANSFER_SUGGEST_MULTIPLE_RECIPIENTS(

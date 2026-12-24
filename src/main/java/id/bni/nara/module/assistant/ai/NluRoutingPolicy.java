@@ -20,7 +20,10 @@ import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.Tier0Result;
  *   <li>A complete Tier-0 command ("transfer ke X 200rb", "isi gopay 50rb") is never overruled; it
  *       carries more evidence than the sentence-level classifier.</li>
  *   <li>Otherwise a confident domain label that differs from Tier-0 replaces it.</li>
- *   <li>Otherwise a confident OUT_OF_SCOPE rejects the message.</li>
+ *   <li>Otherwise a confident OUT_OF_SCOPE rejects the message, except a Quest question: that reply is
+ *       read-only, while the model wrongly rejects casual Quest wording ("lencana baru apa yang kebuka",
+ *       OOS 0.91 on model 2.0), or a transfer naming a one-word recipient ("kirim ke yoga"): the contact
+ *       list decides, an unknown name gets "not found", and no draft exists without an amount.</li>
  * </ol>
  * Split-bill and recurring (not model classes) are only ever rejected, never replaced.
  */
@@ -67,6 +70,12 @@ public final class NluRoutingPolicy {
 
         if (isCompleteCommand(tier0)) {
             return keep(t, "TIER0_COMPLETE_COMMAND");
+        }
+        if (t == ParsedAction.QUEST_PROGRESS) {
+            return keep(t, "TIER0_READ_ONLY_QUEST");
+        }
+        if (t == ParsedAction.TRANSFER && tier0.recipientAlias() != null && tier0.recipientAlias().trim().matches("\\p{L}+")) {
+            return keep(t, "TIER0_NAMED_RECIPIENT");
         }
         return new Decision(Outcome.REJECT_OUT_OF_SCOPE, ParsedAction.UNKNOWN, "MODEL_OOS_OVER_" + t);
     }

@@ -37,9 +37,10 @@ import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.ParsedMutationC
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.Tier0Result;
 import id.bni.nara.module.assistant.parser.TransferFollowUpParser;
 import id.bni.nara.module.assistant.support.AssistantEdgeCaseHandler;
+import id.bni.nara.module.assistant.support.AssistantFinancialCalculator;
 import id.bni.nara.module.transactions.model.constants.LedgerCategoryCodeEnum;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.YearMonth;
@@ -55,12 +56,13 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AssistantIntentResolver {
 
     /** Reply that is only a number, e.g. "200" or "Rp 200": the transfer service then asks for a unit. */
     private static final Pattern BARE_NUMBER_REPLY =
             Pattern.compile("(?i)\\s*(?:rp\\.?\\s*)?\\d{1,3}\\s*(?:aja|saja|ya)?\\s*");
+    /** Short reply with digits the amount parser could not read, e.g. "3000s", "50k an". */
+    private static final Pattern UNREADABLE_AMOUNT = Pattern.compile("(?i)\\s*\\S{0,12}\\d\\S{0,12}(?:\\s+\\S{1,6})?\\s*");
     /** "maksudnya siti", "eh salah, ke siti", "bukan cakra, siti": the name after it answers the recipient question. */
     private static final String CORRECTION_PREFIX =
             "(?:eh\\s+|salah,?\\s+)*(?:(?:maksud(?:nya|ku|\\s+(?:saya|aku|gue|gw))?|bukan\\s+\\p{L}+,?)\\s+)?";
@@ -75,6 +77,58 @@ public class AssistantIntentResolver {
     private final TransferFollowUpParser transferFollowUpParser;
     private final AssistantTransferService assistantTransferService;
     private final AssistantEdgeCaseHandler edgeCaseHandler;
+    private final AssistantEwalletTopupDraftService assistantEwalletTopupDraftService;
+    private final WondrFaqService wondrFaqService;
+    private final AssistantFinancialCalculator financialCalculator;
+
+    @Autowired
+    public AssistantIntentResolver(
+            Tier0IndonesianParser tier0Parser,
+            RecipientSlotResolver recipientSlotResolver,
+            AiProviderRouter aiProviderRouter,
+            TransferFollowUpService transferFollowUpService,
+            TransferFollowUpParser transferFollowUpParser,
+            AssistantTransferService assistantTransferService,
+            AssistantEdgeCaseHandler edgeCaseHandler,
+            AssistantEwalletTopupDraftService assistantEwalletTopupDraftService,
+            WondrFaqService wondrFaqService,
+            AssistantFinancialCalculator financialCalculator
+    ) {
+        this.tier0Parser = tier0Parser;
+        this.recipientSlotResolver = recipientSlotResolver;
+        this.aiProviderRouter = aiProviderRouter;
+        this.transferFollowUpService = transferFollowUpService;
+        this.transferFollowUpParser = transferFollowUpParser;
+        this.assistantTransferService = assistantTransferService;
+        this.edgeCaseHandler = edgeCaseHandler;
+        this.assistantEwalletTopupDraftService = assistantEwalletTopupDraftService;
+        this.wondrFaqService = wondrFaqService;
+        this.financialCalculator = financialCalculator;
+    }
+
+    public AssistantIntentResolver(
+            Tier0IndonesianParser tier0Parser,
+            RecipientSlotResolver recipientSlotResolver,
+            AiProviderRouter aiProviderRouter,
+            TransferFollowUpService transferFollowUpService,
+            TransferFollowUpParser transferFollowUpParser,
+            AssistantTransferService assistantTransferService,
+            AssistantEdgeCaseHandler edgeCaseHandler,
+            AssistantEwalletTopupDraftService assistantEwalletTopupDraftService
+    ) {
+        this(
+                tier0Parser,
+                recipientSlotResolver,
+                aiProviderRouter,
+                transferFollowUpService,
+                transferFollowUpParser,
+                assistantTransferService,
+                edgeCaseHandler,
+                assistantEwalletTopupDraftService,
+                new WondrFaqService(),
+                new AssistantFinancialCalculator(tier0Parser)
+        );
+    }
 
     public ResolvedChatIntent resolve(String userId, AssistantChatRequest req) {
         ChatResolutionContext context = new ChatResolutionContext(userId, req);
@@ -94,7 +148,10 @@ public class AssistantIntentResolver {
         resolvePendingSuggestionConfirmation(context);
         resolveActiveDraftFollowUp(context);
         resolvePendingTransferSlot(context);
+        resolveDeterministicCalculator(context);
+        resolveEducationalFaqBeforeMenu(context);
         resolveMenuShortcut(context);
+        resolveFallbackFaq(context);
         resolveLlmFallback(context);
         return context.toResolvedIntent();
     }
@@ -113,7 +170,7 @@ public class AssistantIntentResolver {
         }
 
         var detail = analysis.get().detail();
-        NluRoutingPolicy.Decision decision = NluRoutingPolicy.decide(tier0, detail);
+        NluRoutingPolicy.Decision decision = NluRoutingPolicy.decide(withAdminAliasProvider(tier0, context.getMessage()), detail);
         if (!decision.changesRouting()) {
             return;
         }
@@ -353,14 +410,17 @@ public class AssistantIntentResolver {
         }
         String message = context.getMessage();
         if (pending.get().awaiting() == AssistantIntentOutcomeEnum.TOPUP_AWAITING_AMOUNT) {
-            if (context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches()) {
+            if (context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches()
+                    || UNREADABLE_AMOUNT.matcher(message).matches()) {
                 context.applyPendingTopupSlot(pending.get().recipientAlias(), context.getResolvedAmount());
             }
             return;
         }
         String namedRecipient = tier0Parser.extractRecipientQuery(message);
         if (pending.get().awaiting() == AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT) {
-            boolean answersAmount = context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches();
+            // An unreadable amount ("3000s") keeps the recipient: the null amount asks for it again.
+            boolean answersAmount = context.getResolvedAmount() != null || BARE_NUMBER_REPLY.matcher(message).matches()
+                    || (namedRecipient == null && UNREADABLE_AMOUNT.matcher(message).matches());
             if (answersAmount) {
                 context.applyPendingTransferSlot(
                         namedRecipient != null ? namedRecipient : pending.get().recipientAlias(),
@@ -377,6 +437,49 @@ public class AssistantIntentResolver {
                     : message.trim().replaceFirst("(?i)^(?:" + CORRECTION_PREFIX + ")?(?:ke|buat|untuk)?\\s*", "");
             context.applyPendingTransferSlot(recipient.trim(), pending.get().amount());
         }
+    }
+
+    /**
+     * Tier-0 only knows GoPay/OVO/LinkAja; an e-wallet from EWALLET_PROVIDERS (active or not, e.g. "isi dana")
+     * also makes a complete top-up, so the model cannot reject it before the "not supported yet" reply.
+     */
+    private Tier0Result withAdminAliasProvider(Tier0Result tier0, String message) {
+        if (tier0.action() != ParsedAction.TOPUP_EWALLET || tier0.ewalletProvider() != null) {
+            return tier0;
+        }
+        return assistantEwalletTopupDraftService.resolveProviderFromAliases(message)
+                .map(code -> new Tier0Result(tier0.action(), tier0.amount(), tier0.recipientAlias(), code,
+                        tier0.ewalletHint(), tier0.mutationCriteria()))
+                .orElse(tier0);
+    }
+
+    /** Deterministic savings target simulation when Tier-0 has not matched an active banking action. */
+    private void resolveDeterministicCalculator(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        financialCalculator.tryCalculateSavingsSimulation(context.getMessage())
+                .ifPresent(reply -> context.applyMenuShortcut(
+                        AssistantChatResponse.textOnly(null, AssistantIntentTypeEnum.GENERAL_HELP, reply)
+                ));
+    }
+
+    /** Educational BNI/wondr FAQ questions take precedence over bare menu-shortcut replies so the user gets an answer + shortcut button. */
+    private void resolveEducationalFaqBeforeMenu(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut() || !wondrFaqService.isEducationalQuestion(context.getMessage())) {
+            return;
+        }
+        wondrFaqService.findAnswerResponse(context.getMessage())
+                .ifPresent(context::applyMenuShortcut);
+    }
+
+    /** Product/feature FAQ fallback when no menu shortcut matched (e.g. "taplus muda" or "bni call"). */
+    private void resolveFallbackFaq(ChatResolutionContext context) {
+        if (!context.canAttemptMenuShortcut()) {
+            return;
+        }
+        wondrFaqService.findAnswerResponse(context.getMessage())
+                .ifPresent(context::applyMenuShortcut);
     }
 
     /** "Where is X?": point to an existing screen deterministically instead of asking the LLM. */

@@ -189,7 +189,25 @@ class Tier0IndonesianParserTest {
         java.util.Set<String> allowed = java.util.Set.of("trnsfer->transfer", "ewalletku->ewallet",
                 "pengeluaranku->pengeluaran", "tantanganku->tantangan", "pemasukanku->pemasukan",
                 // Speech-style typos added from the Dec 2026 chat probe (eval/candidates_probe.csv).
-                "transfre->transfer", "trasnfer->transfer", "mutsi->mutasi");
+                "transfre->transfer", "trasnfer->transfer", "mutsi->mutasi",
+                // Intentional typo_slang & code_switch rows added in the 1,900-row dataset expansion.
+                "anomalies->anomali", "anomaly->anomali", "anomli->anomali", "bngkak->bengkak",
+                "borso->boros", "gopya->gopay", "kirmin->kirimin", "lencna->lencana",
+                "linkja->linkaja", "lnjakan->lonjakan", "pengluaran->pengeluaran", "pmasukan->pemasukan",
+                "pngeluaran->pengeluaran", "qest->quest", "rewad->reward", "riwyat->riwayat",
+                "tntangan->tantangan", "topap->topup", "toup->topup", "tpup->topup",
+                "trnsaksi->transaksi", "vouchers->voucher",
+                // Intentional shorthand, elongation, and hard-case typos added in the 3,800-row expansion.
+                "bengkakkk->bengkak", "bgt->banget", "blm->belum", "bln->bulan", "borosss->boros",
+                "brp->berapa", "bwt->buat", "cuacaaa->cuaca", "donggg->dong", "enakkk->enak",
+                "ewalet->ewallet", "gimanaaa->gimana", "gmn->gimana", "gopayyy->gopay", "gopey->gopay",
+                "hadiahhh->hadiah", "hadih->hadiah", "iyaaa->iyaa", "kebocran->kebocoran",
+                "kirimkeun->kirimkan", "kirimmm->kirim", "kmrn->kemarin", "lingaja->linkaja",
+                "lonjkan->lonjakan", "lucuuu->lucu", "melonjakkk->melonjak", "melonjkk->melonjak",
+                "mgg->minggu", "misiii->misi", "pengeluarannnn->pengeluaran", "pngluaran->pengeluaran",
+                "qeust->quest", "questtt->quest", "skrg->sekarang", "tansfer->transfer", "tgl->tanggal",
+                "topuppp->topup", "tranfser->transfer", "transefr->transfer", "transferrrr->transfer",
+                "transfers->transfer", "trnasferin->transferin", "udh->udah", "utk->untuk", "voucer->voucher");
         var mapper = new tools.jackson.databind.ObjectMapper();
         java.util.Set<String> unexpected = new java.util.TreeSet<>();
         for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("nlp-training/dataset_nara_nlu.jsonl"))) {

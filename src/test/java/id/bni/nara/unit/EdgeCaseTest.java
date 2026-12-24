@@ -49,12 +49,17 @@ class EdgeCaseTest {
             "uangku hilang | COMPLAINT",
             "tadi aku transfer ke andi 200rb | COMPLAINT",
             "kemarin transfer ke siapa aja | NONE",
+            "apakah refund dari merchant kemarin sudah tercatat masuk | NONE",
             // scheduling
             "besok transfer ke andi 100rb | FUTURE_SCHEDULE",
             "transfer ke andi 100rb besok ya | FUTURE_SCHEDULE",
             "kirim ke budi 50rb tanggal 25 | FUTURE_SCHEDULE",
             "transfer ke andi 50rb buat makan besok | NONE",
             "transfer ke andi 100rb sekarang, jangan ditunda sampai besok | NONE",
+            "kemarin lusa aku bayar apa aja ya | NONE",
+            "kemarin sore jam 5 aku sempat bayar apa ya | NONE",
+            // debt repayment with past-loan preamble is not a money request
+            "kemarin aku pinjem duit ke sinta, tolong balikin ke sinta 20rb sekarang | NONE",
             // the object is not money (the contact list decides for words that can be names)
             "kirim salam ke siti | NON_MONEY_OBJECT",
             "transfer energi | NON_MONEY_OBJECT",
@@ -106,6 +111,7 @@ class EdgeCaseTest {
             "oke | ACKNOWLEDGEMENT",
             "makasih ya nara | ACKNOWLEDGEMENT",
             "terima kasih | ACKNOWLEDGEMENT",
+            "gokil | ACKNOWLEDGEMENT",
             "halo nara | GREETING",
             "kamu siapa | GREETING",
             "nara itu apa sih | GREETING",

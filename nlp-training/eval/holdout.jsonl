@@ -206,3 +206,15 @@
 {"text": "pengeluaran tahun ini", "label": "MUTATION_QUERY", "subgroup": "real_log"}
 {"text": "progres tantanganku sampai mana", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
 {"text": "transfer dimas", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "gimana caranya ambil hadiah tantangan", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "badge baru ku apa aja", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "reward ku udah masuk belum", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "poin wondr ku dapet dari mana aja", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "liat quest dong", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "reward quest bisa dipake buat apa", "label": "QUEST_PROGRESS", "subgroup": "real_log"}
+{"text": "isi dana 50rb", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "isi shopeepay 100rb", "label": "TOPUP_EWALLET", "subgroup": "real_log"}
+{"text": "level game ku susah banget", "label": "OUT_OF_SCOPE", "subgroup": "real_log"}
+{"text": "kirim ke kakak ya", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim ke om budi", "label": "TRANSFER", "subgroup": "real_log"}
+{"text": "kirim ke bayu ya", "label": "TRANSFER", "subgroup": "real_log"}

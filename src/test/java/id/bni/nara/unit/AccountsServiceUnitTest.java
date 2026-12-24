@@ -117,6 +117,36 @@ class AccountsServiceUnitTest {
         assertThat(result.get(1)).isEqualTo(new EwalletSummaryItemDto(null, "OVO", "OVO", false, null, null));
     }
 
+    @Test
+    void getEwalletSummaries_appendsActiveProvidersWithoutAccountAsUnlinked() {
+        EwalletAccount gopay = new EwalletAccount();
+        gopay.setProviderCode("GOPAY");
+        gopay.setProviderName("GoPay");
+        gopay.setIsLinked(1);
+        gopay.setCachedBalance(new BigDecimal("100000.00"));
+        when(ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc("usr-001")).thenReturn(List.of(gopay));
+
+        EwalletProvider ownedProvider = provider("gopay", "GoPay", 1);
+        EwalletProvider dana = provider("DANA", "DANA", 1);
+        EwalletProvider inactive = provider("SHOPEEPAY", "ShopeePay", 0);
+        when(ewalletProviderRepository.findAllByOrderByProviderNameAsc())
+                .thenReturn(List.of(dana, ownedProvider, inactive));
+
+        List<EwalletSummaryItemDto> result = accountsService.getEwalletSummaries("usr-001");
+
+        assertThat(result).containsExactly(
+                new EwalletSummaryItemDto(null, "GOPAY", "GoPay", true, new BigDecimal("100000.00"), null),
+                new EwalletSummaryItemDto(null, "DANA", "DANA", false, null, null));
+    }
+
+    private static EwalletProvider provider(String code, String name, int active) {
+        EwalletProvider provider = new EwalletProvider();
+        provider.setProviderCode(code);
+        provider.setProviderName(name);
+        provider.setIsActive(active);
+        return provider;
+    }
+
     private void givenActiveProvider(String code, String name) {
         EwalletProvider provider = new EwalletProvider();
         provider.setProviderCode(code);

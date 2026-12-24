@@ -107,7 +107,8 @@ class AssistantServiceUnitTest {
                 transferFollowUpService,
                 transferFollowUpParser,
                 assistantTransferService,
-                edgeCaseHandler
+                edgeCaseHandler,
+                assistantEwalletTopupDraftService
         );
         assistantService = new AssistantService(
                 intentResolver,
@@ -206,6 +207,16 @@ class AssistantServiceUnitTest {
 
         assertThat(topupRes.intentType()).isEqualTo("TOPUP_BILL_INTENT");
         assertThat(questRes.intentType()).isEqualTo("QUEST_PROGRESS");
+    }
+
+    @Test
+    void chat_acknowledgement_saysYouAreWelcomeOnlyWhenThanked() {
+        assertThat(assistantService.chat("usr_01", new AssistantChatRequest("ses_28", "oke makasih", null, null, null),
+                AssistantChannelEnum.TEXT.name()).replyText())
+                .isEqualTo(AssistantReplyMessageEnum.ACKNOWLEDGEMENT_IDLE.getTemplate());
+        assertThat(assistantService.chat("usr_01", new AssistantChatRequest("ses_28", "keren", null, null, null),
+                AssistantChannelEnum.TEXT.name()).replyText())
+                .isEqualTo(AssistantReplyMessageEnum.ACKNOWLEDGEMENT_IDLE_NO_THANKS.getTemplate());
     }
 
     @Test
@@ -420,7 +431,8 @@ class AssistantServiceUnitTest {
                 transferFollowUpService,
                 transferFollowUpParser,
                 assistantTransferService,
-                edgeCaseHandler
+                edgeCaseHandler,
+                assistantEwalletTopupDraftService
         ));
         TransactionOperations spyTxOps = spy(new TransactionOperations() {
             @Override
@@ -637,6 +649,18 @@ class AssistantServiceUnitTest {
                 new AssistantChatRequest("ses_26", "maksudnya siti", null, null, null), AssistantChannelEnum.TEXT.name());
 
         verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("siti"), isNull(), any());
+    }
+
+    @Test
+    void chat_unreadableAmountWhileWaitingForAmount_asksTheSameRecipientAgain() {
+        when(transferFollowUpService.findPendingTransferSlot("usr_01", "ses_27")).thenReturn(Optional.of(
+                new PendingTransferSlot(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_AMOUNT, "andi", null)));
+        stubTransferIntent();
+
+        assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_27", "3000s", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        verify(assistantTransferService).handleTransferIntent(eq("usr_01"), anyString(), any(), eq("andi"), isNull(), any());
     }
 
     @Test

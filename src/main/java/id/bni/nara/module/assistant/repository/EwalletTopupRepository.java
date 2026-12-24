@@ -2,10 +2,13 @@ package id.bni.nara.module.assistant.repository;
 
 import id.bni.nara.module.assistant.model.entity.EwalletTopup;
 import id.bni.nara.module.assistant.repository.projection.EwalletTopupReceiptProjection;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 public interface EwalletTopupRepository extends JpaRepository<EwalletTopup, String> {
@@ -30,5 +33,20 @@ public interface EwalletTopupRepository extends JpaRepository<EwalletTopup, Stri
     Optional<EwalletTopupReceiptProjection> findExecutedReceiptByUserIdAndIdempotencyKey(
             @Param("userId") String userId,
             @Param("idempotencyKey") String idempotencyKey
+    );
+
+    @Query("""
+            SELECT et.amount
+            FROM EwalletTopup et
+            WHERE et.userId = :userId
+              AND et.ewalletAccountId = :ewalletAccountId
+              AND et.status = :status
+            ORDER BY et.createdAt DESC
+            """)
+    List<BigDecimal> findRecentSuccessfulTopupAmountsByWallet(
+            @Param("userId") String userId,
+            @Param("ewalletAccountId") String ewalletAccountId,
+            @Param("status") String status,
+            Pageable pageable
     );
 }

@@ -1,0 +1,13 @@
+# Never leak local secrets or heavy offline training venvs into Docker build context
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.idea
+.vscode
+.DS_Store
+target/
+nlp-training/
+docs/
+*.log

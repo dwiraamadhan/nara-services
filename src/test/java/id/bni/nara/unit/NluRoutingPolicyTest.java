@@ -77,6 +77,20 @@ class NluRoutingPolicyTest {
     }
 
     @Test
+    void outOfScopeNeverRejectsAQuestQuestion() {
+        // "klaim hadiah tantangan hemat gimana caranya": model 2.0 says OOS 0.99; the Quest reply is read-only.
+        var quest = t0(ParsedAction.QUEST_PROGRESS, null, null, null);
+        assertThat(NluRoutingPolicy.decide(quest, oos(0.99)).outcome()).isEqualTo(Outcome.KEEP_TIER0);
+    }
+
+    @Test
+    void outOfScopeNeverRejectsATransferToAOneWordName() {
+        // "kirim ke yoga": model 2.1 says OOS; the contact lookup answers "not found" instead, without a draft.
+        var named = t0(ParsedAction.TRANSFER, null, "yoga", null);
+        assertThat(NluRoutingPolicy.decide(named, oos(0.99)).outcome()).isEqualTo(Outcome.KEEP_TIER0);
+    }
+
+    @Test
     void completeTier0CommandsAreNeverOverruled() {
         var transfer = t0(ParsedAction.TRANSFER, 200_000L, "siti", null);
         assertThat(NluRoutingPolicy.decide(transfer, oos(0.99)).outcome()).isEqualTo(Outcome.KEEP_TIER0);

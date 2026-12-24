@@ -34,8 +34,11 @@ import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -63,9 +66,16 @@ public class AccountsService {
 
     @Transactional(readOnly = true)
     public List<EwalletSummaryItemDto> getEwalletSummaries(String userId) {
-        return ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc(userId).stream()
-                .map(accountMapper::toEwalletSummaryDto)
-                .toList();
+        List<EwalletAccount> wallets = ewalletAccountRepository.findByUserIdOrderByProviderCodeAsc(userId);
+        Set<String> owned = new HashSet<>();
+        wallets.forEach(wallet -> owned.add(wallet.getProviderCode().toUpperCase(Locale.ROOT)));
+        // Active providers added from the Web Admin show up unlinked; id stays null until a link creates the row.
+        Stream<EwalletSummaryItemDto> notYetOwned = ewalletProviderRepository.findAllByOrderByProviderNameAsc().stream()
+                .filter(EwalletProvider::isActiveProvider)
+                .filter(provider -> !owned.contains(provider.getProviderCode().toUpperCase(Locale.ROOT)))
+                .map(provider -> new EwalletSummaryItemDto(
+                        null, provider.getProviderCode(), provider.getProviderName(), false, null, null));
+        return Stream.concat(wallets.stream().map(accountMapper::toEwalletSummaryDto), notYetOwned).toList();
     }
 
     /**

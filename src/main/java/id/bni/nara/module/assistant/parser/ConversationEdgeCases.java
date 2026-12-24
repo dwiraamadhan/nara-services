@@ -30,6 +30,7 @@ public class ConversationEdgeCases {
 
     public enum Kind {
         NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING,
+        CONVERSATIONAL_REPAIR,
         PIN_SHARED, PIN_HELP, RISKY_FINANCE, GAME_TOPUP, MONEY_REQUEST, NEGATIVE_AMOUNT, UNSAVED_ACCOUNT_NUMBER, OWN_ACCOUNT_TRANSFER,
         FUTURE_PERIOD
     }
@@ -57,7 +58,7 @@ public class ConversationEdgeCases {
                             + "|\\b(?:beli\\s+)?diamond\\s+(?:ml|mlbb|ff)\\b|\\bbeli\\s+diamond\\b")),
             new Rule(Kind.MONEY_REQUEST, Pattern.compile(
                     "\\bminta\\s+(?:uang|duit|dana|kiriman|transferan)\\b|\\bminta\\s+(?:transfer|tf|kirim)\\w*\\s+dari\\b"
-                            + "|\\btagih(?:in|kan)?\\b|\\bpinj[ae]m\\w*\\s+(?:uang|duit)\\s+(?:ke|dari)\\s+\\p{L}"
+                            + "|\\btagih(?:in|kan)?\\b|\\bpinj[ae]m\\w*\\s+(?:uang|duit)\\s+(?:ke|dari)\\s+\\p{L}(?!.*\\b(?:balikin|kembalikan|bayarin|lunasin|gantiin|transfer|kirim|tf)\\b)"
                             + "|\\b(?:transfer|kirim|tf)\\w*\\s+dari\\s+\\p{L}+(?:\\s+\\p{L}+)?\\s+ke\\s+(?:rekening\\s+)?(?:aku|saya|gue|gw|ku)\\b")),
             new Rule(Kind.NEGATIVE_AMOUNT, Pattern.compile("\\b" + VERB + "\\b.*(?:^|[\\s(])(?:-|minus\\s+)\\s*\\d")),
             new Rule(Kind.UNSAVED_ACCOUNT_NUMBER, Pattern.compile(
@@ -92,7 +93,7 @@ public class ConversationEdgeCases {
                     + "|\\b(?:salah|keliru)\\s+(?:transfer|kirim|tf|rekening|nominal|orang)\\b"
                     + "|\\b(?:transfer|kirim|tf|topup|top\\s+up|top-up|transaksi)\\w*\\s+(?:\\w+\\s+){0,3}?(?:gagal|nyangkut|tertahan|pending)\\b"
                     + "|\\b(?:gagal|nyangkut|tertahan)\\s+(?:\\w+\\s+){0,2}?(?:transfer|kirim|tf|topup|transaksi)\\b"
-                    + "|\\b(?:refund|komplain|keluhan|balikin\\s+uang|kembalikan\\s+uang|(?:uang|duit)(?:ku|nya)?\\s+(?:aku\\s+|saya\\s+)?(?:hilang|raib|ilang|lenyap))\\b");
+                    + "|\\b(?:refund(?!.*\\b(?:tercatat|sudah\\s+masuk|udah\\s+masuk)\\b)|komplain|keluhan|balikin\\s+uang|kembalikan\\s+uang|(?:uang|duit)(?:ku|nya)?\\s+(?:aku\\s+|saya\\s+)?(?:hilang|raib|ilang|lenyap))\\b");
     /** "tadi aku transfer ke andi 200rb": reporting a past transfer, unless it is a question about history. */
     private static final Pattern PAST_TRANSFER = Pattern.compile(
             "\\b(?:udah|sudah|sdh|tadi|kemarin|kemaren|barusan)\\s+(?:aku\\s+|saya\\s+|gw\\s+|gue\\s+|ku\\s+)?(?:transfer|kirim|tf|isi|topup)");
@@ -100,7 +101,8 @@ public class ConversationEdgeCases {
             "\\b(?:berapa|siapa|kapan|apa\\s+aja|apa\\s+saja|total|riwayat|mutasi|histori|history|cek)\\b|\\?");
 
     private static final Pattern FUTURE = Pattern.compile(
-            "\\b(?:besok|besuk|lusa|nanti\\s+(?:pagi|siang|sore|malam|malem)|tanggal\\s+\\d{1,2}|tgl\\s+\\d{1,2}|jam\\s+\\d{1,2})\\b");
+            "\\b(?:besok|besuk|(?<!kemarin\\s)(?<!kemaren\\s)lusa|nanti\\s+(?:pagi|siang|sore|malam|malem)|tanggal\\s+\\d{1,2}|tgl\\s+\\d{1,2}|jam\\s+\\d{1,2})\\b");
+    private static final Pattern PAST_TIME = Pattern.compile("\\b(?:kemarin|kemaren|tadi|barusan)\\b");
     private static final Pattern NOW = Pattern.compile("\\b(sekarang|skrg|langsung|saat\\s+ini)\\b");
     /** "transfer ke andi 50rb buat makan besok": the time word belongs to the purpose, not the transfer. */
     private static final Pattern PURPOSE = Pattern.compile("\\b(buat|untuk|utk|bwt|keperluan)\\b");
@@ -120,11 +122,24 @@ public class ConversationEdgeCases {
     private static final Set<String> ACK_WORDS = Set.of(
             "ok", "oke", "okay", "okey", "oki", "sip", "siap", "mantap", "mantul", "makasih", "makasi", "terima", "kasih",
             "trims", "tq", "thanks", "thank", "thx", "you", "ya", "iya", "yaa", "yup", "noted", "baik", "hmm", "hm",
-            "wkwk", "wkwkwk", "haha", "hehe", "good", "nice", "keren");
+            "wkwk", "wkwkwk", "haha", "hehe", "good", "nice", "keren", "gokil", "mantab", "cakep", "wow", "asik", "asyik");
     /** "kamu siapa", "nara itu apa", "who are you": answered with the greeting, which introduces NARA. */
     private static final Pattern IDENTITY_QUESTION = Pattern.compile(
             "^\\W*(?:(?:kamu|km|kau|lu|lo|nara)\\s+(?:itu\\s+|tuh\\s+)?(?:siapa|apa(?:an)?)|siapa\\s+(?:kamu|km|kau|lu|lo|nara)"
                     + "|who\\s+are\\s+you|what\\s+are\\s+you)\\W*(?:sih|ya|nara|kak|deh)?\\W*$");
+    /** Friendly repair when the user reacts to a confusing or off-target reply ("kok gituu", "kenapa kok ngaco"). */
+    private static final Pattern CONVERSATIONAL_REPAIR = Pattern.compile(
+            "^\\W*(?:(?:kenapa\\s+)?kok\\s+(?:gitu+\\w*|ngaco+\\w*|salah(?:\\s+terus)?|aneh\\w*)"
+                    + "|(?:kenapa|knp)\\s+(?:ngaco+\\w*|salah(?:\\s+terus)?|ga+k?\\s+nyambung)"
+                    + "|ngaco+\\w*(?:\\s+(?:nih|deh|banget|bgt|sih))?"
+                    + "|(?:ga+k?|nggak|tidak)\\s+nyambung(?:\\s+(?:nih|deh|sih|banget))?"
+                    + "|iya+\\s+(?:coba\\s+)?gimana\\w*"
+                    + "|bukan\\s+(?:itu|gitu)(?:\\s+maksud\\w*)?"
+                    + "|salah\\s+paham(?:\\s+(?:nih|deh|kamu|nara))?"
+                    + "|(?:hah\\s+)?(?:maksud(?:nya|ku)\\s+)?gimana\\s+(?:sih|dong|ya|nih)"
+                    + "|(?:aku\\s+|saya\\s+)?(?:gak|ga|gk|nggak|tidak)\\s+(?:paham|ngerti|jelas)\\w*"
+                    + "|bingung(?:\\s+(?:nih|deh|banget|sih))?)\\W*$",
+            Pattern.CASE_INSENSITIVE);
     private static final Set<String> GREETING_WORDS = Set.of(
             "halo", "hallo", "hai", "hi", "hello", "hey", "pagi", "siang", "sore", "malam", "selamat",
             "assalamualaikum", "permisi", "kabar");
@@ -171,6 +186,9 @@ public class ConversationEdgeCases {
         if (IDENTITY_QUESTION.matcher(lower).find()) {
             return Kind.GREETING;
         }
+        if (CONVERSATIONAL_REPAIR.matcher(lower).find()) {
+            return Kind.CONVERSATIONAL_REPAIR;
+        }
         return smallTalk(lower);
     }
 
@@ -192,7 +210,7 @@ public class ConversationEdgeCases {
 
     private static boolean isScheduled(String lower) {
         Matcher future = FUTURE.matcher(lower);
-        if (!future.find() || NOW.matcher(lower).find()) {
+        if (!future.find() || NOW.matcher(lower).find() || PAST_TIME.matcher(lower).find()) {
             return false;
         }
         Matcher verb = TX_VERB.matcher(lower);

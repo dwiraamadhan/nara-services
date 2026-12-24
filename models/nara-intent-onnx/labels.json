@@ -10,7 +10,7 @@
   ],
   "confidenceThreshold": 0.6,
   "marginThreshold": 0.2,
-  "temperature": 1.0,
+  "temperature": 0.591,
   "id2label": {
     "0": "TRANSFER",
     "1": "TOPUP_EWALLET",

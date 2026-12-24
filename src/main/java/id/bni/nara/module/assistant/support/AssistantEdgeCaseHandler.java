@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Classifies conversational edge cases (cancel, complaint, future schedule, multi-amount, greeting,
@@ -58,7 +59,8 @@ public class AssistantEdgeCaseHandler {
             case FUTURE_PERIOD -> fixed(AssistantReplyMessageEnum.MUTATION_FUTURE_PERIOD);
             case GREETING -> Optional.of(generalHelpReply(
                     ParsedAction.UNKNOWN, AssistantReplyMessageEnum.GREETING_WELCOME));
-            case ACKNOWLEDGEMENT -> handleAcknowledgement(userId, req.sessionId());
+            case CONVERSATIONAL_REPAIR -> handleConversationalRepair(userId, req.sessionId());
+            case ACKNOWLEDGEMENT -> handleAcknowledgement(userId, req.sessionId(), req.message());
         };
     }
 
@@ -82,13 +84,32 @@ public class AssistantEdgeCaseHandler {
                 : AssistantReplyMessageEnum.CANCEL_DRAFT_WITHOUT_AMOUNT.format(draft.holderName());
     }
 
-    private Optional<AssistantEdgeReply> handleAcknowledgement(String userId, String sessionId) {
+    private static final Pattern THANKS = Pattern.compile("(?i)\\b(?:makasi\\w*|terima\\s*kasih|trims|tq|thanks?|thx)\\b");
+
+    private Optional<AssistantEdgeReply> handleConversationalRepair(String userId, String sessionId) {
+        if (transferFollowUpService.findPendingSuggestion(userId, sessionId).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(new AssistantEdgeReply(
+                ParsedAction.UNKNOWN,
+                new AssistantChatResponse(
+                        null,
+                        AssistantIntentTypeEnum.CLARIFICATION.name(),
+                        AssistantReplyMessageEnum.CONVERSATIONAL_REPAIR_REPLY.getTemplate(),
+                        null
+                )
+        ));
+    }
+
+    private Optional<AssistantEdgeReply> handleAcknowledgement(String userId, String sessionId, String message) {
         if (transferFollowUpService.findPendingSuggestion(userId, sessionId).isPresent()) {
             return Optional.empty();
         }
         String reply = transferFollowUpService.findActiveDraft(userId, sessionId)
                 .map(draft -> AssistantReplyMessageEnum.ACKNOWLEDGEMENT_PENDING_DRAFT.format(draft.holderName()))
-                .orElseGet(AssistantReplyMessageEnum.ACKNOWLEDGEMENT_IDLE::getTemplate);
+                .orElseGet(() -> THANKS.matcher(message).find()
+                        ? AssistantReplyMessageEnum.ACKNOWLEDGEMENT_IDLE.getTemplate()
+                        : AssistantReplyMessageEnum.ACKNOWLEDGEMENT_IDLE_NO_THANKS.getTemplate());
         return Optional.of(generalHelpReply(ParsedAction.UNKNOWN, reply));
     }
 

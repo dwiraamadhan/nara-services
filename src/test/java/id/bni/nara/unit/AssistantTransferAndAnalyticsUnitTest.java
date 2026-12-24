@@ -147,12 +147,14 @@ class AssistantTransferAndAnalyticsUnitTest {
                 new AssistantChatRequest("ses_c", "tf 200rb", null, null, null), null, 200_000L, persist);
         assertThat(askRecipient.replyText())
                 .isEqualTo(AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_FOR_AMOUNT.format("Rp200.000"));
-        verify(persist).accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
 
         AssistantChatResponse askBoth = assistantTransferService.handleTransferIntent("usr_01", "i4",
                 new AssistantChatRequest("ses_c", "tf dong", null, null, null), null, null, persist);
         assertThat(askBoth.replyText())
                 .isEqualTo(AssistantReplyMessageEnum.TRANSFER_ASK_RECIPIENT_AND_AMOUNT.getTemplate());
+        // Both questions are remembered, so a bare name reply ("andi") continues the transfer.
+        verify(persist, org.mockito.Mockito.times(2))
+                .accept(AssistantIntentOutcomeEnum.TRANSFER_AWAITING_RECIPIENT.name(), null);
     }
 
     @Test
