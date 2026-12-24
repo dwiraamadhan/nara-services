@@ -5,6 +5,7 @@ import id.bni.nara.common.config.SecurityProperties;
 import id.bni.nara.common.constants.ErrorCodeEnum;
 import id.bni.nara.common.exception.error.BusinessException;
 import id.bni.nara.common.security.JwtService;
+import id.bni.nara.common.security.ProductionSecurityGuard;
 import id.bni.nara.common.util.AccountMaskingUtil;
 import id.bni.nara.common.util.IdrFormatter;
 import org.junit.jupiter.api.Test;
@@ -43,5 +44,28 @@ class UtilAndJwtTest {
         String raw = "{\"identifier\":\"nara\",\"pin\":\"123456\",\"refreshToken\":\"abc\"}";
         String redacted = PiiRedactionLoggingFilter.redact(raw);
         assertThat(redacted).doesNotContain("123456").doesNotContain("\"abc\"").contains("\"pin\":\"******\"");
+    }
+
+    @Test
+    void jwtServiceRejectsBlankOrShortSecret() {
+        assertThatThrownBy(() -> new JwtService(new SecurityProperties("   ", 900, 7, "")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be blank");
+
+        assertThatThrownBy(() -> new JwtService(new SecurityProperties("short-secret", 900, 7, "")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("32 bytes");
+    }
+
+    @Test
+    void productionSecurityGuardRejectsPlaceholderSecret() {
+        var placeholderProps = new SecurityProperties(
+                "change-this-in-prod-to-a-64-char-random-secret-key-for-nara-bni", 900, 7, "");
+        assertThatThrownBy(() -> new ProductionSecurityGuard(placeholderProps))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("placeholder");
+
+        var strongProps = new SecurityProperties("a-very-strong-production-secret-key-at-least-32-bytes", 900, 7, "");
+        assertThat(new ProductionSecurityGuard(strongProps)).isNotNull();
     }
 }

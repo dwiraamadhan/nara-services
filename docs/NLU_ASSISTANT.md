@@ -21,7 +21,7 @@ pesan -> PromptGuardrail -> edge case -> Tier-0 (regex + typo)  -> [routing mode
 
 Apa pun modelnya (ONNX atau LLM), outputnya tidak dipercaya begitu saja: `period` yang bukan `YYYY-MM` dibuang, `categoryCode` di luar katalog dibuang, dan `amount` dibuang bila pesan tidak menyebut nominal. Balasan ke pengguna tetap dari template.
 
-**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 membuat NARA bertanya balik bila pendapatnya berbeda (bagian 6), dan perbedaannya dicatat di log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE=ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 membuat NARA bertanya balik bila pendapatnya berbeda (bagian 6), dan perbedaannya dicatat di log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
 
 Urutan ini diimplementasikan di `AssistantIntentResolver`; `AssistantService` hanya mengorkestrasi dan membuka transaksi DB pendek **setelah** intent selesai di-resolve (tidak ada panggilan model di dalam transaksi).
 
@@ -79,7 +79,7 @@ Tier-0 diperketat: `berapa` atau `cek` saja tidak lagi memicu kueri mutasi; haru
 | Model ragu / error / tidak tersedia | Pakai Tier-0 |
 | Tier-0 = SPLIT_BILL atau RECURRING | Hanya boleh ditolak, tidak diganti |
 
-Mode (`NARA_AI_ONNX_ROUTING_MODE`, default **`ask`**; nilai yang tidak dikenal dibaca `shadow`):
+Mode (`NARA_AI_ONNX_ROUTING_MODE`, **`ask`** di `.env.example`; wajib diset di `.env` karena `application.yml` tidak punya nilai default, dan nilai kosong atau tidak dikenal dibaca `shadow`):
 
 - `off`: perilaku lama (model hanya saat Tier-0 `UNKNOWN`).
 - `shadow`: perbedaan hanya di-log (`NLU_ROUTING_DISAGREEMENT`, WARN, pesan tersensor); jawaban tidak berubah.
@@ -141,7 +141,7 @@ Yang membaik: "kirim salam/foto/pesan ke X" kini OOS (dulu TRANSFER ~1.00), "tf 
 
 ## 9. Variabel lingkungan
 
-| Variabel | Default | Fungsi |
+| Variabel | Nilai di `.env.example` | Fungsi |
 |---|---|---|
 | `NARA_AI_PROVIDER` | `onnx-local` | Penyedia NLU |
 | `NARA_AI_ONNX_ROUTING_MODE` | `ask` | `off` / `shadow` / `ask` / `enforce` |

@@ -901,7 +901,7 @@ flowchart TD
 | `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; bertanya balik bila berbeda dengan Tier-0 di mode `ask`; koreksi langsung hanya di mode `enforce`) | `onnx-bert-v1` | Aktif; routing mode `ask` |
 | `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat | **Nonaktif** (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`) |
 
-**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE` tidak diset sehingga `ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 hanya mencatat log `NLU_ROUTING_DISAGREEMENT`. Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
+**Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE=ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 membuat NARA bertanya balik bila pendapatnya berbeda (perbedaannya dicatat di log `NLU_ROUTING_DISAGREEMENT`). Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
 
 **Validasi output model fallback** (`AssistantIntentResolver`): output model (ONNX, atau LLM bila dinyalakan) dianggap tidak tepercaya. `period` yang bukan `YYYY-MM` dibuang (dipakai bulan berjalan), `categoryCode` di luar `CategoryMetaCatalog` dibuang, dan `amount` dibuang bila pesan pengguna tidak mengandung nominal, sehingga angka karangan model tidak masuk draf. Balasan ke pengguna selalu dari template, bukan teks model.
 
@@ -1467,7 +1467,7 @@ erDiagram
 - `onnx-local` (**aktif**): ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled. Karena `cloud-fallback-enabled=false`, model yang gagal dimuat berarti Disabled (`GENERAL_HELP`), bukan LLM cloud.
 - `openai-compatible` / `gemini`: provider tersebut (jika dikonfigurasi).
 
-**`NluRoutingPolicy`** (hanya untuk hit Tier-0; berlaku efektif hanya di mode **ENFORCE**; default **SHADOW** = log saja)
+**`NluRoutingPolicy`** (hanya untuk hit Tier-0; dijalankan di mode **ENFORCE**; di mode **ASK**, yang dipakai `.env.example`, `OVERRIDE_ACTION` menjadi pertanyaan balik; **SHADOW** = log saja)
 
 | Keputusan | Kondisi |
 |---|---|
@@ -1511,8 +1511,9 @@ flowchart LR
 
 ### 9.1 Environment Variables (`application.yml`)
 
-| Property | Env | Default |
+| Property | Env | Nilai contoh (wajib diset di `.env`) |
 |---|---|---|
+| `server.address` | `SERVER_ADDRESS` | `0.0.0.0` |
 | `server.port` | `SERVER_PORT` | 8080 |
 | `spring.profiles.active` | `SPRING_PROFILES_ACTIVE` | `dev` |
 | datasource URL | `SPRING_DATASOURCE_URL` / `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE` | `localhost:1521/FREEPDB1` |
@@ -1533,7 +1534,7 @@ flowchart LR
 | `nara.ai.onnx.confidence-threshold` | `NARA_AI_ONNX_CONFIDENCE_THRESHOLD` | 0.60 |
 | `nara.ai.onnx.margin-threshold` | `NARA_AI_ONNX_MARGIN_THRESHOLD` | 0.20 |
 | `nara.ai.onnx.max-length` | `NARA_AI_ONNX_MAX_LENGTH` | 64 |
-| `nara.ai.onnx.routing-mode` | `NARA_AI_ONNX_ROUTING_MODE` | `ask` (`off` \| `shadow` \| `enforce`) |
+| `nara.ai.onnx.routing-mode` | `NARA_AI_ONNX_ROUTING_MODE` | `ask` (`off` \| `shadow` \| `ask` \| `enforce`) |
 | `nara.ai.stt.provider` | `NARA_AI_STT_PROVIDER` | `openai-compatible` |
 | `nara.ai.stt.base-url` / `api-key` | `NARA_AI_STT_BASE_URL` / `NARA_AI_STT_API_KEY` | `https://api.groq.com/openai/v1` (Groq Whisper, free tier) / wajib diisi sendiri; key chat hanya dipakai jika base-url STT dikosongkan (host sama dengan chat) |
 | `nara.ai.stt.model` | `NARA_AI_STT_MODEL` | `whisper-large-v3-turbo` |

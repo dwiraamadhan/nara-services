@@ -3,12 +3,12 @@ package id.bni.nara.common.security;
 import id.bni.nara.common.config.SecurityProperties;
 import id.bni.nara.common.constants.ErrorCodeEnum;
 import id.bni.nara.common.exception.error.BusinessException;
-import id.bni.nara.common.util.CryptoHashUtil;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import lombok.Getter;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -16,19 +16,31 @@ import java.time.Instant;
 import java.util.Date;
 import javax.crypto.SecretKey;
 
+@Getter
 @Service
 public class JwtService {
+
+    private static final int MIN_HMAC_KEY_BYTES = 32;
 
     private final SecretKey signingKey;
     private final long accessExpSeconds;
 
     public JwtService(SecurityProperties props) {
-        byte[] secretBytes = props.jwtSecret().getBytes(StandardCharsets.UTF_8);
-        if (secretBytes.length < 32) {
-            secretBytes = CryptoHashUtil.sha256Hex(props.jwtSecret()).getBytes(StandardCharsets.UTF_8);
+        this.signingKey = createSigningKey(props.jwtSecret());
+        this.accessExpSeconds = props.accessExpSeconds();
+    }
+
+    private static SecretKey createSigningKey(String rawSecret) {
+        if (rawSecret == null || rawSecret.isBlank()) {
+            throw new IllegalArgumentException("JWT secret must not be blank.");
         }
-        this.signingKey = Keys.hmacShaKeyFor(secretBytes);
-        this.accessExpSeconds = props.accessExpSeconds() > 0 ? props.accessExpSeconds() : 900L;
+        byte[] keyBytes = rawSecret.getBytes(StandardCharsets.UTF_8);
+        if (keyBytes.length < MIN_HMAC_KEY_BYTES) {
+            throw new IllegalArgumentException(
+                    "JWT secret must be at least " + MIN_HMAC_KEY_BYTES + " bytes (256-bit) for HS256."
+            );
+        }
+        return Keys.hmacShaKeyFor(keyBytes);
     }
 
     public String issueAccessToken(String userId, String email, String role, String sessionId) {
@@ -68,7 +80,4 @@ public class JwtService {
         }
     }
 
-    public long getAccessExpSeconds() {
-        return accessExpSeconds;
-    }
 }

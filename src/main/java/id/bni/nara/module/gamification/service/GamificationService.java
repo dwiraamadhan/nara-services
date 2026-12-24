@@ -198,32 +198,32 @@ public class GamificationService {
             badgeTitleByCode.put(badge.getBadgeCode(), badge.getTitle());
         }
         return userQuestRepository.findByUserIdOrderByCreatedAtAsc(userId).stream()
-                .map(q -> {
-                    OffsetDateTime exp = q.getExpiresAt();
+                .map(quest -> {
+                    OffsetDateTime exp = quest.getExpiresAt();
                     int remDays = exp != null ? (int) Math.max(0, ChronoUnit.DAYS.between(now, exp)) : 0;
-                    String badgeTitle = q.getRewardBadgeCode() != null
-                            ? badgeTitleByCode.getOrDefault(q.getRewardBadgeCode(), DEFAULT_BADGE_TITLE)
+                    String badgeTitle = quest.getRewardBadgeCode() != null
+                            ? badgeTitleByCode.getOrDefault(quest.getRewardBadgeCode(), DEFAULT_BADGE_TITLE)
                             : DEFAULT_BADGE_TITLE;
-                    boolean claimable = ("ACTIVE".equals(q.getStatus()) || "COMPLETED".equals(q.getStatus()))
-                            && claimRejection(q, now) == null;
-                    String status = !claimable && !"CLAIMED".equals(q.getStatus()) && isExpired(q, now)
+                    boolean claimable = ("ACTIVE".equals(quest.getStatus()) || "COMPLETED".equals(quest.getStatus()))
+                            && claimRejection(quest, now) == null;
+                    String status = !claimable && !"CLAIMED".equals(quest.getStatus()) && isExpired(quest, now)
                             ? EXPIRED
-                            : q.getStatus();
+                            : quest.getStatus();
                     return new QuestItemDto(
-                            q.getId(),
-                            q.getCategoryCode(),
-                            q.getTitle(),
-                            q.getDescription() != null ? q.getDescription() : q.getTitle(),
-                            toLong(q.getTargetLimit()),
-                            toLong(q.getCurrentSpend()),
+                            quest.getId(),
+                            quest.getCategoryCode(),
+                            quest.getTitle(),
+                            quest.getDescription() != null ? quest.getDescription() : quest.getTitle(),
+                            toLong(quest.getTargetLimit()),
+                            toLong(quest.getCurrentSpend()),
                             remDays,
                             badgeTitle,
-                            q.getRewardVoucherTitle(),
-                            toLong(q.getRewardDiscountAmount()),
+                            quest.getRewardVoucherTitle(),
+                            toLong(quest.getRewardDiscountAmount()),
                             status,
-                            q.getQuestType(),
-                            q.getTargetCount(),
-                            q.getCurrentCount() != null ? q.getCurrentCount() : 0,
+                            quest.getQuestType(),
+                            quest.getTargetCount(),
+                            quest.getCurrentCount() != null ? quest.getCurrentCount() : 0,
                             claimable
                     );
                 })
