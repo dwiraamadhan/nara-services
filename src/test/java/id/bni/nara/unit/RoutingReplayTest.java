@@ -47,7 +47,8 @@ class RoutingReplayTest {
     @Test
     void reportsRoutingModesOnTheBlindHoldout() throws Exception {
         Path blind = Path.of("nlp-training/eval/holdout_blind.jsonl");
-        replay(blind, Path.of("target/routing-replay-blind.txt"), "blind_", false);
+        replay(blind, Path.of("target/routing-replay-blind.txt"), "blind_ai", false);
+        replay(blind, Path.of("target/routing-replay-blind-tim.txt"), "blind_tim", false);
         replay(blind, Path.of("target/routing-replay-blind-persona.txt"), "persona_", false);
     }
 

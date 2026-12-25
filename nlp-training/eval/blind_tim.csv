@@ -1,1 +1,61 @@
 TEXT,LABEL
+tf 50rb ke adek,TRANSFER
+"kirimin 1,5jt ke ibu dong buat belanja bulanan",TRANSFER
+mau transfer ke rek bank lain gmn caranya,TRANSFER
+tf ke rina 75000 makan siang kmrn,TRANSFER
+bisa ga tf nya dijadwalin tiap tgl 1? buat bayar kos,TRANSFER
+"eh td salah nominal, harusnya 200 bukan 20. kirim lg aja sisanya 180",TRANSFER
+tranfer ke bapak 300rb skrg,TRANSFER
+"kirim ke yg kemaren itu lho, yg terakhir aku tf. nominalnya sama",TRANSFER
+biaya admin klo kirim ke bank lain brp ya,TRANSFER
+"patungan kado 450rb bagi 3, tf bagian aku ke sinta",TRANSFER
+Kirim uang ke kakak 500 ribu. Pakai yang gratis biaya ya,TRANSFER
+batalin tf barusan bisa gak?? salah orang huhu,TRANSFER
+topup gopay 100,TOPUP_EWALLET
+isi ovo 50rb ke no aku yg biasa,TOPUP_EWALLET
+top up shopepay 200rb dong mau co nih,TOPUP_EWALLET
+"dana ku abis, isiin 150",TOPUP_EWALLET
+minimal isi gopay brp sih,TOPUP_EWALLET
+isiin gopay anakku 25rb aja jgn banyak2,TOPUP_EWALLET
+ini potongan 14.900 apaan ya aku ga ngerasa beli apa2,MUTATION_QUERY
+bulan ini udh abis brp,MUTATION_QUERY
+gaji udah masuk blm,MUTATION_QUERY
+pengeluaran makan minggu ini brp totalnya,MUTATION_QUERY
+td pagi kok kedebit 2x di indomaret pdhl bayar sekali,MUTATION_QUERY
+cek mutasi dr tgl 1 smp skrg,MUTATION_QUERY
+paling gede keluar duit buat apa sih bln ini,MUTATION_QUERY
+kapan terakhir aku byar listrik,MUTATION_QUERY
+refund shopee yg 230rb udh balik blm?,MUTATION_QUERY
+total gofood aku desember brpa. siap2 nangis,MUTATION_QUERY
+yg masuk 400rb kmrn itu dr siapa,MUTATION_QUERY
+"Tolong mutasi bulan november ya, mau buat syarat kpr",MUTATION_QUERY
+aku boros ga sih,SPENDING_ANOMALY
+jujur aja bln ini aku boros bgt ya?,SPENDING_ANOMALY
+dibanding bln lalu aku lbh irit apa malah parah,SPENDING_ANOMALY
+jajan kopi 600rb sebulan tuh wajar ga,SPENDING_ANOMALY
+"kok duit cepet bgt abis ya pdhl ga beli apa2, borosnya dmn coba",SPENDING_ANOMALY
+gaji 6jt nabung cm 300rb itu kebangetan ga,SPENDING_ANOMALY
+poin aku brp skrg,QUEST_PROGRESS
+poinnya bs dituker apa aja,QUEST_PROGRESS
+voucher kopinya kok ga bisa dipake,QUEST_PROGRESS
+misi hari ini apa,QUEST_PROGRESS
+udh transaksi 3x kok misinya blm kelar jg,QUEST_PROGRESS
+poinku angus kpn ya,QUEST_PROGRESS
+tuker poin jd pulsa bs ga,QUEST_PROGRESS
+ada voucer buat belanja akhir taun ga,QUEST_PROGRESS
+voucher yg kmrn aku klaim ilang kmn,QUEST_PROGRESS
+misi ajak temen itu dpt brp poin. temennya hrs buka rekening dulu?,QUEST_PROGRESS
+Voucher supermarket masih ada? Kalau ada saya ambil satu,QUEST_PROGRESS
+"males misi yg suruh topup, ada yg gampangan ga",QUEST_PROGRESS
+besok ujan ga ya,OUT_OF_SCOPE
+bikinin caption foto pantai dong yg ga alay,OUT_OF_SCOPE
+film yg bagus di netflix apaan,OUT_OF_SCOPE
+resep sambel matah gmn,OUT_OF_SCOPE
+"pr anakku nih, kpk 12 sama 18 brp",OUT_OF_SCOPE
+lg bete bgt hr ini,OUT_OF_SCOPE
+kucingku ga mau makan dr kmrn knp ya,OUT_OF_SCOPE
+timnas main jam brp nnti mlm,OUT_OF_SCOPE
+km robot apa orang sih,OUT_OF_SCOPE
+kado ultah buat cowok enaknya apa ya,OUT_OF_SCOPE
+ke bandung mending naik kreta apa travel,OUT_OF_SCOPE
+"wkwk gabut nih, cerita dong",OUT_OF_SCOPE

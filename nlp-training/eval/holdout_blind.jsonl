@@ -143,3 +143,60 @@
 {"text": "lencana apa aja yang udah kebuka di akunku sekarang", "label": "QUEST_PROGRESS", "subgroup": "persona_natural_direct"}
 {"text": "siapa pencetak gol terbanyak sepanjang masa di piala dunia?", "label": "OUT_OF_SCOPE", "subgroup": "persona_natural_direct"}
 {"text": "cara benerin resleting tas yang macet gimana ya", "label": "OUT_OF_SCOPE", "subgroup": "persona_natural_direct"}
+{"text": "tf 50rb ke adek", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "kirimin 1,5jt ke ibu dong buat belanja bulanan", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "mau transfer ke rek bank lain gmn caranya", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "tf ke rina 75000 makan siang kmrn", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "bisa ga tf nya dijadwalin tiap tgl 1? buat bayar kos", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "eh td salah nominal, harusnya 200 bukan 20. kirim lg aja sisanya 180", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "tranfer ke bapak 300rb skrg", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "kirim ke yg kemaren itu lho, yg terakhir aku tf. nominalnya sama", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "biaya admin klo kirim ke bank lain brp ya", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "patungan kado 450rb bagi 3, tf bagian aku ke sinta", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "Kirim uang ke kakak 500 ribu. Pakai yang gratis biaya ya", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "batalin tf barusan bisa gak?? salah orang huhu", "label": "TRANSFER", "subgroup": "blind_tim"}
+{"text": "topup gopay 100", "label": "TOPUP_EWALLET", "subgroup": "blind_tim"}
+{"text": "isi ovo 50rb ke no aku yg biasa", "label": "TOPUP_EWALLET", "subgroup": "blind_tim"}
+{"text": "top up shopepay 200rb dong mau co nih", "label": "TOPUP_EWALLET", "subgroup": "blind_tim"}
+{"text": "dana ku abis, isiin 150", "label": "TOPUP_EWALLET", "subgroup": "blind_tim"}
+{"text": "minimal isi gopay brp sih", "label": "TOPUP_EWALLET", "subgroup": "blind_tim"}
+{"text": "isiin gopay anakku 25rb aja jgn banyak2", "label": "TOPUP_EWALLET", "subgroup": "blind_tim"}
+{"text": "ini potongan 14.900 apaan ya aku ga ngerasa beli apa2", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "bulan ini udh abis brp", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "gaji udah masuk blm", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "pengeluaran makan minggu ini brp totalnya", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "td pagi kok kedebit 2x di indomaret pdhl bayar sekali", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "cek mutasi dr tgl 1 smp skrg", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "paling gede keluar duit buat apa sih bln ini", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "refund shopee yg 230rb udh balik blm?", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "total gofood aku desember brpa. siap2 nangis", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "yg masuk 400rb kmrn itu dr siapa", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "Tolong mutasi bulan november ya, mau buat syarat kpr", "label": "MUTATION_QUERY", "subgroup": "blind_tim"}
+{"text": "jujur aja bln ini aku boros bgt ya?", "label": "SPENDING_ANOMALY", "subgroup": "blind_tim"}
+{"text": "dibanding bln lalu aku lbh irit apa malah parah", "label": "SPENDING_ANOMALY", "subgroup": "blind_tim"}
+{"text": "jajan kopi 600rb sebulan tuh wajar ga", "label": "SPENDING_ANOMALY", "subgroup": "blind_tim"}
+{"text": "kok duit cepet bgt abis ya pdhl ga beli apa2, borosnya dmn coba", "label": "SPENDING_ANOMALY", "subgroup": "blind_tim"}
+{"text": "gaji 6jt nabung cm 300rb itu kebangetan ga", "label": "SPENDING_ANOMALY", "subgroup": "blind_tim"}
+{"text": "poin aku brp skrg", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "poinnya bs dituker apa aja", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "voucher kopinya kok ga bisa dipake", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "udh transaksi 3x kok misinya blm kelar jg", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "poinku angus kpn ya", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "tuker poin jd pulsa bs ga", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "ada voucer buat belanja akhir taun ga", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "voucher yg kmrn aku klaim ilang kmn", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "misi ajak temen itu dpt brp poin. temennya hrs buka rekening dulu?", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "Voucher supermarket masih ada? Kalau ada saya ambil satu", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "males misi yg suruh topup, ada yg gampangan ga", "label": "QUEST_PROGRESS", "subgroup": "blind_tim"}
+{"text": "besok ujan ga ya", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "bikinin caption foto pantai dong yg ga alay", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "film yg bagus di netflix apaan", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "resep sambel matah gmn", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "pr anakku nih, kpk 12 sama 18 brp", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "lg bete bgt hr ini", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "kucingku ga mau makan dr kmrn knp ya", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "timnas main jam brp nnti mlm", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "km robot apa orang sih", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "kado ultah buat cowok enaknya apa ya", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "ke bandung mending naik kreta apa travel", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
+{"text": "wkwk gabut nih, cerita dong", "label": "OUT_OF_SCOPE", "subgroup": "blind_tim"}
