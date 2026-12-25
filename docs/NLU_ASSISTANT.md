@@ -147,7 +147,7 @@ uv run export_known_words.py              # segarkan known-words.txt bila vocab 
 
 Test gerbang lulus untuk ketiganya. Seed 42 dipilih dari hasil validasi, bukan dari ujian buta. Aturan "tidak lebih buruk di holdout lama" sengaja dilonggarkan untuk 2 kalimat: "uang aku raib setelah transfer" sudah ditangkap aturan keluhan sebelum model, dan "pengen evaluasi keuangan pribadi nih … tampilkan mutasi minggu ini" kini dibaca SPENDING_ANOMALY oleh model, berbeda dari Tier-0, jadi NARA menampilkan analisis pengeluaran. Model saja juga membaca "kasih aku pinjaman 5 juta" sebagai TRANSFER, tetapi di chat kalimat itu ditangkap pencari menu lebih dulu.
 
-Model ini **belum diunggah ke GitHub Release**. `model.sha256` dan `scripts/fetch-model.sh` masih menunjuk `2.0`, jadi `labels.json` dan `eval_report.json` di repo menjelaskan model yang lebih baru daripada yang diunduh skrip. Selisih `temperature` kecil (0.613 → 0.642); gerbang tetap 0.60 / 0.20.
+Model ini dirilis sebagai **`2.1`** di GitHub Release; `model.sha256`, `labels.json`, dan `eval_report.json` di repo menjelaskan file yang sama. Model `2.0` tidak pernah diunggah. Selisih `temperature` kecil (0.613 → 0.642); gerbang tetap 0.60 / 0.20.
 
 **Model `2.0` (23 Des 2026).** Dilatih ulang dengan 64 kalimat berlabel dari probe chat (`eval/candidates_probe.csv`; dataset 711 baris, holdout 208). Dibandingkan pada holdout dan gerbang yang sama (p1 >= 0.60, margin >= 0.20):
 
@@ -176,7 +176,7 @@ Yang membaik: "kirim salam/foto/pesan ke X" kini OOS (dulu TRANSFER ~1.00), "tf 
 
 ## 8. Distribusi model
 
-`model.quant.onnx` (~125 MB) tidak masuk git (batas GitHub 100 MB). Tim mengunduhnya dengan `scripts/fetch-model.sh` (Windows: `scripts/fetch-model.ps1`) dari GitHub Release `2.0` (ganti tag lewat `NARA_MODEL_TAG`; model lama tetap di `1.0`); integritas dicek dengan `models/nara-intent-onnx/model.sha256`. Setelah melatih ulang: unggah ke Release baru, perbarui tag di skrip dan `model.sha256`.
+`model.quant.onnx` (~125 MB) tidak masuk git (batas GitHub 100 MB). Tim mengunduhnya dengan `scripts/fetch-model.sh` (Windows: `scripts/fetch-model.ps1`) dari GitHub Release `2.1` (ganti tag lewat `NARA_MODEL_TAG`; model lama tetap di `1.0`, tetapi hanya lolos cek dengan `model.sha256` miliknya); integritas dicek dengan `models/nara-intent-onnx/model.sha256`. Setelah melatih ulang: unggah ke Release baru, perbarui tag di skrip dan `model.sha256`.
 
 ## 9. Variabel lingkungan
 

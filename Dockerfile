@@ -16,7 +16,7 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 ARG FETCH_MODEL=false
-ARG NARA_MODEL_TAG=2.0
+ARG NARA_MODEL_TAG=2.1
 ARG NARA_MODEL_REPO=dwiraamadhan/nara-services
 
 RUN apt-get update \
