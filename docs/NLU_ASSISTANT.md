@@ -105,11 +105,20 @@ Hasil replay mode `ask` dengan model `36c4f3dd` (`RoutingReplayTest`, 25 Des 202
 
 | Kumpulan kalimat | In-domain benar | Salah baca tetapi ditanya balik | OOS bocor menjadi aksi (`off` → `ask`) |
 |---|---|---|---|
-| Validasi (754) | 591/601 | 6 | 34/153 → 7/153 |
+| Validasi (754) | 591/601 | 6 | 34/153 → 6/153 |
 | Ujian buta `blind_ai` (87) | 58/59 | 0 | 12/28 → 2/28 |
 | Ujian buta `persona_*` (58) | 46/46 | 0 | 1/12 → 0/12 |
+| **Ujian buta `blind_tim` (57), kalimat tim** | **33/45** saat pertama diukur; 35/45 setelah perbaikan di bawah | 1 | 1/12 → 1/12 |
 
-Dua kalimat `blind_ai` tentang riwayat transfer dipakai sebagai contoh saat menulis aturan di atas, dan tiga kalimat patungan (1 `blind_ai`, 2 `persona_*`) menjadi alasan aturan patungan. Aturan Quest dan hanya-baca juga dipilih setelah melihat kesalahan di kumpulan ini. Jadi angka di atas bukan lagi ujian yang benar-benar buta; perlu kalimat baru dari orang sungguhan (`eval/blind_tim.csv`).
+Dua kalimat `blind_ai` tentang riwayat transfer dipakai sebagai contoh saat menulis aturan di atas, dan tiga kalimat patungan (1 `blind_ai`, 2 `persona_*`) menjadi alasan aturan patungan. Aturan Quest dan hanya-baca juga dipilih setelah melihat kesalahan di kumpulan ini. Jadi angka ketiga baris pertama bukan lagi ujian yang benar-benar buta.
+
+Angka pertama `blind_tim` (33/45) diukur sebelum ada aturan atau data latih yang dibuat darinya, jadi angka itulah yang paling mendekati nasabah sungguhan. Setelah itu aturan di bawah ditulis dari kesalahannya, jadi kumpulan ini juga tidak buta lagi. Saat pertama diukur, mode `off` benar 35/45: sebagian selisihnya kalimat "gimana caranya" dan "batalin" yang dilabeli TRANSFER oleh tim, sedangkan dataset melabeli pembatalan sebagai OUT_OF_SCOPE.
+
+**Pertanyaan tentang layanan** (`AssistantIntentResolver.resolveServiceInfo`, sebelum Tier-0). Tanpa nominal, "biaya transfer ke bank lain berapa" dijawab dari `TRANSFER_METHODS`, "minimal isi gopay berapa" dari `EWALLET_PROVIDERS`, dan "cara transfer gimana" dari FAQ. Draf aktif tidak berubah. Dulu "bank lain" dicari sebagai nama kontak.
+
+**Kata Quest.** "voucher", "misi", "lencana", dan sejenisnya tidak diganti model menjadi mutasi atau cek boros ("voucher buat belanja"), tetapi tetap boleh ditolak sebagai luar topik.
+
+**E-wallet orang lain.** "isi gopay istriku 50rb", "gopay ke dewi", atau nomor HP yang bukan e-wallet tertaut tidak lagi dibuatkan draf ke nomor pengguna sendiri. Batasnya: "gopay siti" tanpa "ke" belum dikenali; drafnya tetap menampilkan nomor pengguna.
 
 ## 7. Evaluasi dan latih ulang
 
@@ -202,6 +211,8 @@ Selaras dengan modul transaksi (`TransactionsService`, preset `TODAY`, `LAST_7_D
 | "tahun lalu"/"tahun kemarin", "tahun 2025" | setahun kalender penuh |
 | "bulan ini", "bulan lalu"/"bulan kemarin", nama bulan | sebulan penuh (perilaku lama). Nama bulan mengalahkan frasa tahun: "pengeluaran november tahun ini" tetap November. |
 
+- **Satu transaksi menurut nominal**: "kepotong 27.500 itu buat apa", "yang masuk 1,2jt dari siapa" mencari transaksi dengan nominal persis itu dalam 3 bulan terakhir (maks. 5) dan menyebut tanggal serta namanya, bukan total. Rentang ("di atas 200rb") belum disaring.
+- **Nama merchant atau tagihan** (gofood, indomaret, listrik, pln, dll. di `Tier0IndonesianParser.MERCHANT`) menyaring `merchant_name`/`description`. Bila tidak ada, jawabannya "tidak ditemukan", bukan total semua pengeluaran. Merchant di luar daftar itu belum disaring.
 - Rentang pendek dipakai juga saat intent datang dari model ONNX (intent model hanya membawa bulan).
 - Tanggal tiap transaksi dibaca dari query native lewat `SYS_EXTRACT_UTC(created_at)` lalu ditampilkan dalam WIB. Sebelum 22 Des 2026 query ini error 500 setiap kali ada transaksi yang ditemukan (TSD N-22).
 - **Total dan jumlah transaksi tidak menghitung status `FAILED`** (uangnya tidak berpindah). `PENDING` tetap dihitung. Daftar 5 transaksi terakhir tetap menampilkan semua status.
@@ -289,6 +300,8 @@ Model IndoBERT hampir selalu yakin (p1 0.9-1.0), termasuk saat salah. Contohnya 
 | Batal | "gak jadi transfer", "batalin yang tadi", "jangan kirim dulu" | Semua draf aktif di sesi dibatalkan (`cancelled_at`). Balasannya menyebut draf yang dibatalkan, atau bahwa tidak ada draf aktif. Tidak membuat draf baru. |
 | Koreksi (bukan batal) | "gak jadi 200rb, 500rb aja", "gak jadi ke andi, ke budi aja" | Diproses sebagai revisi draf biasa (bagian 3). |
 | Komplain / transfer lampau | "kok belum masuk", "transfer tadi gagal", "salah transfer", "uangku hilang", "tadi aku transfer ke andi 200rb" | Tidak membuat draf. Mengarahkan ke Riwayat Transaksi dan layanan pelanggan. Pertanyaan riwayat ("kemarin transfer ke siapa aja?") tetap ke mutasi. |
+| Terpotong dua kali | "kedebet dua kali di alfamart", "kok terpotong dobel" | Diminta cek Riwayat Transaksi lalu lapor ke BNI Call. "naik dua kali lipat" tetap cek boros. |
+| Transaksi tidak dikenal | "ada transaksi yang gak aku kenal" | Diarahkan ke BNI Call dan diingatkan soal PIN/OTP. Bila nominalnya disebut, transaksinya dicari (bagian 11). |
 | Jadwal | "besok transfer ke andi 100rb", "kirim tanggal 25" | Tidak membuat draf. Penjadwalan belum tersedia, jadi pengguna diminta mengirim ulang tanpa waktu. "buat makan besok" (keperluan) dan "sekarang" tidak dianggap jadwal. |
 | Beberapa nominal | "transfer ke andi 50rb terus isi gopay 20rb" | `CLARIFICATION`: proses satu per satu. Sebelumnya nominal pertama diambil diam-diam. |
 | Basa-basi | "oke", "makasih ya nara", "halo" | Balasan ramah tanpa model. "Sama-sama!" hanya bila ada kata terima kasih; pujian seperti "keren" atau "gokil" dijawab "Siap!". Bila ada draf aktif, pengguna diingatkan untuk Konfirmasi + PIN. "iya/ok" yang menjawab saran nama (bagian 4) tetap masuk alur konfirmasi. |

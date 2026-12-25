@@ -858,4 +858,22 @@ class AssistantServiceUnitTest {
         assertThat(chatWithConfidentOutOfScope("ses_37", NluRoutingMode.SHADOW).intentType())
                 .isEqualTo(AssistantIntentTypeEnum.SPENDING_ANOMALY.name());
     }
+
+    @Test
+    void chat_questionsAboutFeesLimitsAndHowToNeverStartADraft() {
+        when(assistantTransferService.describeFees()).thenReturn(Optional.of(
+                AssistantChatResponse.textOnly(null, AssistantIntentTypeEnum.GENERAL_HELP, "biaya transfer")));
+        when(assistantEwalletTopupDraftService.describeLimits(anyString())).thenReturn(Optional.of(
+                AssistantChatResponse.textOnly(null, AssistantIntentTypeEnum.GENERAL_HELP, "batas top up")));
+
+        assertThat(replyTo("kena biaya berapa kalau tf ke bank lain")).isEqualTo("biaya transfer");
+        assertThat(replyTo("maksimal topup ovo brp")).isEqualTo("batas top up");
+        assertThat(replyTo("cara kirim uang ke bank lain gimana")).contains("Aku siapkan drafnya");
+        verify(assistantTransferService, never()).handleTransferIntent(any(), any(), any(), any(), any(), any());
+    }
+
+    private String replyTo(String message) {
+        return assistantService.chat("usr_01", new AssistantChatRequest("ses_info", message, null, null, null),
+                AssistantChannelEnum.TEXT.name()).replyText();
+    }
 }

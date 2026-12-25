@@ -48,6 +48,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class AssistantTransferService {
@@ -97,6 +98,20 @@ public class AssistantTransferService {
     ) {
         this(recipientRepository, accountRepository, recipientSlotResolver, transfersService,
                 transferAmountRiskEvaluator, assistantMapper, aiProviderRouter, null);
+    }
+
+    /** Fees and limits as configured in TRANSFER_METHODS, for "biaya transfer ke bank lain berapa". */
+    public Optional<AssistantChatResponse> describeFees() {
+        String methods = transfersService.findActiveMethods().stream()
+                .map(method -> AssistantReplyMessageEnum.TRANSFER_FEE_ITEM.format(
+                        // Some names already carry the fee ("Transfer BI Fast (Rp2.500)").
+                        method.getMethodName().replaceFirst("\\s*\\(.*\\)$", ""),
+                        method.getFeeAmount().signum() == 0 ? "gratis" : IdrFormatter.formatIdr(method.getFeeAmount().longValue()),
+                        IdrFormatter.formatIdr(method.getMinAmount().longValue()),
+                        IdrFormatter.formatIdr(method.getMaxAmount().longValue())))
+                .collect(Collectors.joining("; "));
+        return methods.isEmpty() ? Optional.empty() : Optional.of(AssistantChatResponse.textOnly(null,
+                AssistantIntentTypeEnum.GENERAL_HELP, AssistantReplyMessageEnum.TRANSFER_FEE_INFO.format(methods)));
     }
 
     @Transactional

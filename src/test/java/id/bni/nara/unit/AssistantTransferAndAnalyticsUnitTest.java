@@ -697,4 +697,34 @@ class AssistantTransferAndAnalyticsUnitTest {
         when(projection.getAmount()).thenReturn(BigDecimal.valueOf(amount));
         return projection;
     }
+
+    @Test
+    void handleMutationQuery_exactAmountNamesTheTransactionOrSaysItIsNotThere() {
+        OffsetDateTime start = OffsetDateTime.of(2026, 9, 25, 0, 0, 0, 0, ZoneOffset.ofHours(7));
+        ParsedMutationCriteria criteria = new ParsedMutationCriteria(
+                "2026-12", "3 bulan terakhir", null, "Uang keluar", null, false, start, null, 45_000L);
+        MutationTransactionProjection tx = mock(MutationTransactionProjection.class);
+        when(tx.getMerchantName()).thenReturn("APOTEK SEHAT");
+        when(tx.getAmount()).thenReturn(BigDecimal.valueOf(45_000L));
+        when(accountLedgerEntryRepository.findLatestTransactionsByAmount(
+                "usr_01", LedgerEntryTypeEnum.DEBIT.name(), BigDecimal.valueOf(45_000L), start))
+                .thenReturn(List.of(tx)).thenReturn(List.of());
+
+        assertThat(assistantAnalyticsService.handleMutationQuery("usr_01", "i1", criteria).replyText())
+                .contains("Rp45.000", "APOTEK SEHAT", "1500046");
+        assertThat(assistantAnalyticsService.handleMutationQuery("usr_01", "i2", criteria).replyText())
+                .contains("tidak menemukan", "Rp45.000");
+    }
+
+    @Test
+    void describeFees_readsTheTransferMethodMaster() {
+        var free = id.bni.nara.module.transfers.model.entity.TransferMethod.builder()
+                .methodCode("INTERNAL").methodName("Transfer Sesama BNI (Gratis)").feeAmount(BigDecimal.ZERO).build();
+        var fast = id.bni.nara.module.transfers.model.entity.TransferMethod.builder()
+                .methodCode("BI_FAST").methodName("Transfer BI Fast (Rp2.500)").feeAmount(BigDecimal.valueOf(3_000L)).build();
+        when(transfersService.findActiveMethods()).thenReturn(List.of(free, fast));
+
+        assertThat(assistantTransferService.describeFees().orElseThrow().replyText())
+                .contains("Transfer Sesama BNI gratis", "Transfer BI Fast Rp3.000").doesNotContain("Rp2.500");
+    }
 }

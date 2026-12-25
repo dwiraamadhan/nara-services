@@ -119,6 +119,13 @@ class EdgeCaseTest {
             "siapa kamu? | GREETING",
             "selamat pagi | GREETING",
             "oke transfer ke andi 50rb | NONE",
+            // disputed charges
+            "kedebet dua kali di alfamart | DOUBLE_CHARGE",
+            "kok terpotong dobel ya | DOUBLE_CHARGE",
+            "pengeluaran naik dua kali lipat | NONE",
+            "ada yang kepotong ganda gak bulan ini | NONE",
+            "ada transaksi yang gak aku kenal | UNRECOGNIZED_TRANSACTION",
+            "transaksi 75rb ini aku gak kenal | NONE",
             // ordinary commands stay untouched
             "transfer ke andi 200rb | NONE",
             "cek mutasi bulan ini | NONE",

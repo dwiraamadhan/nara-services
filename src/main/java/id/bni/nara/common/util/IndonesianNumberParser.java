@@ -98,6 +98,10 @@ public final class IndonesianNumberParser {
 
     /** Text with every recognised amount phrase removed (replaced by a space). */
     public static String stripAmountPhrases(String text) {
+        return replaceAmountPhrases(text, " ");
+    }
+
+    public static String replaceAmountPhrases(String text, String replacement) {
         List<Span> spans = findAmountSpans(text);
         if (spans.isEmpty()) {
             return text;
@@ -105,7 +109,7 @@ public final class IndonesianNumberParser {
         StringBuilder out = new StringBuilder(text.length());
         int cursor = 0;
         for (Span s : spans) {
-            out.append(text, cursor, s.start()).append(' ');
+            out.append(text, cursor, s.start()).append(replacement);
             cursor = s.end();
         }
         out.append(text, cursor, text.length());

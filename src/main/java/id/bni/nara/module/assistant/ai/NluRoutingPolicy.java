@@ -21,6 +21,7 @@ import java.util.Set;
  *       abstain, and Tier-0 stands.</li>
  *   <li>A complete Tier-0 command ("transfer ke X 200rb", "isi gopay 50rb") is never overruled; it
  *       carries more evidence than the sentence-level classifier.</li>
+ *   <li>A Quest word is not turned into a mutation or spending check.</li>
  *   <li>Otherwise a confident domain label that differs from Tier-0 replaces it.</li>
  *   <li>Otherwise a confident OUT_OF_SCOPE rejects the message, except a transfer naming a one-word
  *       recipient ("kirim ke yoga"): the contact list decides, an unknown name gets "not found", and no
@@ -73,6 +74,10 @@ public final class NluRoutingPolicy {
             if (modelAction == t) {
                 return keep(t, "AGREE");
             }
+            // "voucher", "misi", "lencana" name a feature; words like "belanja" next to them only say what it is for.
+            if (t == ParsedAction.QUEST_PROGRESS && READ_ONLY.contains(modelAction)) {
+                return keep(t, "TIER0_QUEST_WORD");
+            }
             if (modelHasNoClassForTier0 || isCompleteCommand(tier0)) {
                 return keep(t, modelHasNoClassForTier0 ? "TIER0_NOT_A_MODEL_CLASS" : "TIER0_COMPLETE_COMMAND");
             }
@@ -97,11 +102,12 @@ public final class NluRoutingPolicy {
                 && r.mutationCriteria().categoryCode().endsWith("_TRANSFER");
     }
 
-    /** Transfer with recipient and amount, or top-up with a named e-wallet. */
+    /** Transfer with recipient and amount, top-up with a named e-wallet, or a question about one transaction's amount. */
     static boolean isCompleteCommand(Tier0Result r) {
         return switch (r.action()) {
             case TRANSFER -> r.recipientAlias() != null && r.amount() != null;
             case TOPUP_EWALLET -> r.ewalletProvider() != null;
+            case MUTATION_QUERY -> r.mutationCriteria() != null && r.mutationCriteria().exactAmount() != null;
             default -> false;
         };
     }

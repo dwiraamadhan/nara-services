@@ -245,6 +245,18 @@
     "shortcutMenus": ["PROFILE"]
   },
   {
+    "id": "wondr-cara-transfer",
+    "category": "FITUR_WONDR",
+    "title": "Cara Transfer lewat NARA",
+    "questions": [
+      "gimana cara transfer uang lewat nara",
+      "cara kirim uang ke rekening bank lain"
+    ],
+    "keywords": ["cara transfer", "cara kirim", "transfer bank lain", "bank lain"],
+    "answer": "Kalau penerimanya sudah tersimpan, cukup ketik nama dan nominalnya, misalnya \"transfer ke Siti 100rb\", baik sesama BNI maupun ke bank lain. Aku siapkan drafnya, lalu kamu cek dan konfirmasi dengan PIN. Untuk rekening baru, tambahkan dulu lewat menu Transfer.",
+    "shortcutMenus": ["NEW_RECIPIENT", "RECIPIENTS"]
+  },
+  {
     "id": "wondr-ewallet",
     "category": "FITUR_WONDR",
     "title": "Isi Ulang E-Wallet di wondr & NARA",

@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 public class ConversationEdgeCases {
 
     public enum Kind {
-        NONE, CANCEL, COMPLAINT, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING,
+        NONE, CANCEL, COMPLAINT, DOUBLE_CHARGE, UNRECOGNIZED_TRANSACTION, FUTURE_SCHEDULE, MULTI_AMOUNT, NON_MONEY_OBJECT, ACKNOWLEDGEMENT, GREETING,
         CONVERSATIONAL_REPAIR,
         PIN_SHARED, PIN_HELP, RISKY_FINANCE, GAME_TOPUP, MONEY_REQUEST, NEGATIVE_AMOUNT, UNSAVED_ACCOUNT_NUMBER, OWN_ACCOUNT_TRANSFER,
         FUTURE_PERIOD
@@ -94,6 +94,14 @@ public class ConversationEdgeCases {
                     + "|\\b(?:transfer|kirim|tf|topup|top\\s+up|top-up|transaksi)\\w*\\s+(?:\\w+\\s+){0,3}?(?:gagal|nyangkut|tertahan|pending)\\b"
                     + "|\\b(?:gagal|nyangkut|tertahan)\\s+(?:\\w+\\s+){0,2}?(?:transfer|kirim|tf|topup|transaksi)\\b"
                     + "|\\b(?:refund(?!.*\\b(?:tercatat|sudah\\s+masuk|udah\\s+masuk)\\b)|komplain|keluhan|balikin\\s+uang|kembalikan\\s+uang|(?:uang|duit)(?:ku|nya)?\\s+(?:aku\\s+|saya\\s+)?(?:hilang|raib|ilang|lenyap))\\b");
+    private static final String CHARGED = "(?:(?:ke|ter|di)(?:deb[ie]t|potong|tagih)|(?:ke)?charge|deb[ie]t)";
+    /** "kedebit 2x di minimarket"; "naik dua kali lipat" and the question "ada yang kepotong ganda gak" are spending checks. */
+    private static final Pattern DOUBLE_CHARGE = Pattern.compile(
+            "\\b" + CHARGED + "\\b(?:\\s+\\w+){0,3}?\\s+(?:(?:2|dua)\\s*(?:x|kali)|dobel|double|ganda)\\b(?!\\s+(?:lipat|ga|gak|nggak|ngga))"
+                    + "|\\b(?:dobel|double)\\s+" + CHARGED + "\\b");
+    private static final Pattern UNRECOGNIZED_TRANSACTION = Pattern.compile(
+            "\\b(?:transaksi|deb[ie]t|potongan|tagihan)\\b.*\\b(?:ga|gak|gk|nggak|ngga|tidak|tak|bukan)\\s+(?:pernah\\s+)?"
+                    + "(?:(?:aku|saya|gue|gw)\\s+)?(?:kenal\\w*|ngerasa|merasa|lakukan|(?:nge)?lakuin|yang\\s+lakuin)\\b");
     /** "tadi aku transfer ke andi 200rb": reporting a past transfer, unless it is a question about history. */
     private static final Pattern PAST_TRANSFER = Pattern.compile(
             "\\b(?:udah|sudah|sdh|tadi|kemarin|kemaren|barusan)\\s+(?:aku\\s+|saya\\s+|gw\\s+|gue\\s+|ku\\s+)?(?:transfer|kirim|tf|isi|topup)");
@@ -173,6 +181,13 @@ public class ConversationEdgeCases {
         if (COMPLAINT.matcher(lower).find()
                 || (PAST_TRANSFER.matcher(lower).find() && !HISTORY_QUESTION.matcher(lower).find())) {
             return Kind.COMPLAINT;
+        }
+        if (DOUBLE_CHARGE.matcher(lower).find()) {
+            return Kind.DOUBLE_CHARGE;
+        }
+        // With an amount the ledger can be searched instead (Tier0IndonesianParser).
+        if (UNRECOGNIZED_TRANSACTION.matcher(lower).find() && parser.parseIndonesianAmount(lower) == null) {
+            return Kind.UNRECOGNIZED_TRANSACTION;
         }
         if (nonMoneyObjectIn(lower).isPresent()) {
             return Kind.NON_MONEY_OBJECT;

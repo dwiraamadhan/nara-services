@@ -36,6 +36,7 @@ public class Tier0IndonesianParser {
      * for a shorter window ("hari ini", "kemarin", "minggu ini", "7 hari terakhir") {@code startInclusive}
      * is set (and {@code endExclusive} when the window is closed), following the presets of the
      * transactions module (TransactionsService: TODAY, LAST_7_DAYS, LAST_30_DAYS, LAST_3_MONTHS).
+     * {@code exactAmount} is set when the user asks what one transaction of that amount was.
      */
     public record ParsedMutationCriteria(
             String period,
@@ -45,8 +46,16 @@ public class Tier0IndonesianParser {
             String keywordFilter,
             boolean isIncomeQuery,
             OffsetDateTime startInclusive,
-            OffsetDateTime endExclusive
+            OffsetDateTime endExclusive,
+            Long exactAmount
     ) {
+        public ParsedMutationCriteria(String period, String periodLabel, String categoryCode, String categoryLabel,
+                                      String keywordFilter, boolean isIncomeQuery,
+                                      OffsetDateTime startInclusive, OffsetDateTime endExclusive) {
+            this(period, periodLabel, categoryCode, categoryLabel, keywordFilter, isIncomeQuery,
+                    startInclusive, endExclusive, null);
+        }
+
         public ParsedMutationCriteria(String period, String periodLabel, String categoryCode,
                                       String categoryLabel, String keywordFilter, boolean isIncomeQuery) {
             this(period, periodLabel, categoryCode, categoryLabel, keywordFilter, isIncomeQuery, null, null);
@@ -58,7 +67,7 @@ public class Tier0IndonesianParser {
 
         ParsedMutationCriteria withRange(String newPeriod, String label, OffsetDateTime start, OffsetDateTime end) {
             return new ParsedMutationCriteria(newPeriod, label, categoryCode, categoryLabel, keywordFilter,
-                    isIncomeQuery, start, end);
+                    isIncomeQuery, start, end, exactAmount);
         }
     }
 
@@ -83,9 +92,14 @@ public class Tier0IndonesianParser {
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern FILLER_WORDS = Pattern.compile(
-            "\\b(mau|tolong|coba|dong|ya|yah|aja|deh|sih|nih|dulu|sekarang|sebesar|senilai|nominal|rupiah)\\b",
+            "\\b(mau|tolong|coba|dong|ya|yah|aja|deh|sih|nih|dulu|sekarang|sebesar|senilai|nominal|rupiah"
+                    // When it happens is never part of the name: "ke bapak 300rb skrg".
+                    + "|skrg|skr|skrng|tadi|td|barusan|kemarin|kemaren|kmrn|(?:hari|pagi|siang|sore|malam)\\s+ini"
+                    + "|segera|please|pls|plis)\\b",
             Pattern.CASE_INSENSITIVE
     );
+    /** Stands where an amount was: a name never continues past it ("ke rina 75000 makan siang" is "rina"). */
+    private static final String AMOUNT_MARK = " | ";
     private static final Pattern RECIPIENT_KE = Pattern.compile(
             // "buat/untuk" names the recipient only right after the verb; later it is the purpose ("50rb untuk jajan").
             "(?:(?:transfer|kirim|tf|trf)\\w*\\s+(?:buat|untuk)|\\bke)\\s+([a-zA-Z\\s]{2,30})",
@@ -161,6 +175,14 @@ public class Tier0IndonesianParser {
     /** "biaya transfer berapa total" asks about the feature; "transfer lagi seperti terakhir kali" is a command. */
     private static final Pattern P_NOT_HISTORY = Pattern.compile("\\b(?:biaya\\w*|admin|fee|limit\\w*|maksimal|cara\\w*"
             + "|(?:seperti|kayak|kaya)\\s+(?:yang\\s+)?terakhir)\\b");
+    private static final Pattern P_LEDGER_TRACE = Pattern.compile(
+            "\\b(?:(?:ke|ter|di)?potong(?:an)?|(?:ke|ter|di|auto)?deb[ie]t|transaksi|mutasi|tagihan|transferan|masuk|keluar|ditarik)\\b");
+    private static final Pattern P_WHICH_ONE = Pattern.compile(
+            "\\b(?:apaan|apa\\s+(?:ya|yah|sih|itu|tuh|nih|ini)|(?:itu|ini|tuh)\\s+apa|(?:buat|untuk|dari|transaksi)\\s+(?:apa|siapa|mana)"
+                    + "|(?:ga|gak|gk|nggak|ngga|tidak|tak)\\s+(?:(?:aku|saya)\\s+)?(?:ngerasa|merasa|kenal\\w*|tau|tahu))\\b");
+    private static final Pattern P_AMOUNT_RANGE = Pattern.compile(
+            "\\b(?:di\\s?atas|di\\s?bawah|lebih|kurang|minimal|maksimal|antara|sampai|apa\\s+(?:aja|saja))\\b");
+    private static final Pattern P_ONE_PAYEE_COMMAND = Pattern.compile("^\\W*(?:tolong\\s+|mau\\s+)?" + SEND + "\\b");
     private static final Pattern YEAR_NUMBER = Pattern.compile("\\b20\\d{2}\\b");
     private static final Pattern LAST_TIME_QUESTION = Pattern.compile(
             "(?i)\\b(?:kapan\\b.*\\b(?:terakhir|pernah)|terakhir\\s+kali|kali\\s+terakhir|last\\s+transfer|siapa\\b.*\\bterakhir)\\b");
@@ -214,7 +236,14 @@ public class Tier0IndonesianParser {
             Map.entry("kmrn", "kemarin"),
             Map.entry("tgl", "tanggal"),
             Map.entry("utk", "untuk"),
-            Map.entry("bwt", "buat")
+            Map.entry("bwt", "buat"),
+            Map.entry("yg", "yang"),
+            Map.entry("dr", "dari"),
+            Map.entry("td", "tadi"),
+            Map.entry("klo", "kalau"),
+            Map.entry("byr", "bayar"),
+            Map.entry("brpa", "berapa"),
+            Map.entry("brapa", "berapa")
     );
     private static final Set<String> KNOWN_WORDS = loadKnownWords();
 
@@ -356,6 +385,7 @@ public class Tier0IndonesianParser {
     public ParsedAction detectAction(String message) {
         String lower = message.toLowerCase();
         if (P_QUEST.matcher(lower).find()) return ParsedAction.QUEST_PROGRESS;
+        if (asksAboutOneTransaction(lower)) return ParsedAction.MUTATION_QUERY;
         boolean sharedCost = P_SPLIT.matcher(lower).find();
         if (sharedCost && !paysOnePerson(lower)) return ParsedAction.SPLIT_BILL;
         if (P_RECUR.matcher(lower).find()) return ParsedAction.RECURRING;
@@ -387,6 +417,13 @@ public class Tier0IndonesianParser {
         }
         return P_HISTORY_NOUN.matcher(lower).find() || (P_HISTORY_QUESTION.matcher(lower).find()
                 && readAmounts(YEAR_NUMBER.matcher(lower).replaceAll(" ")).equals(NO_AMOUNT));
+    }
+
+    /** "potongan 14.900 ini apa", "yang masuk 400rb dari siapa": wants the transaction of that amount, not a total. */
+    private boolean asksAboutOneTransaction(String lower) {
+        return P_LEDGER_TRACE.matcher(lower).find() && P_WHICH_ONE.matcher(lower).find()
+                && !P_AMOUNT_RANGE.matcher(lower).find() && !P_ONE_PAYEE_COMMAND.matcher(lower).find()
+                && parseIndonesianAmount(lower) != null;
     }
 
     /** "kapan terakhir aku transfer ke andi", "siapa yang terakhir kirim uang ke aku": wants the newest transaction. */
@@ -533,11 +570,16 @@ public class Tier0IndonesianParser {
     }
 
     public String extractRecipientQuery(String message) {
-        String cleaned = UNIT_AMOUNT.matcher(message).replaceAll("");
-        cleaned = IndonesianNumberParser.stripAmountPhrases(cleaned);
-        cleaned = PLAIN_AMOUNT.matcher(cleaned).replaceAll("");
+        String cleaned = UNIT_AMOUNT.matcher(message).replaceAll(AMOUNT_MARK);
+        cleaned = IndonesianNumberParser.replaceAmountPhrases(cleaned, AMOUNT_MARK);
+        cleaned = PLAIN_AMOUNT.matcher(cleaned).replaceAll(AMOUNT_MARK);
         cleaned = FILLER_WORDS.matcher(cleaned).replaceAll(" ").trim();
+        String recipient = findRecipient(cleaned);
+        // "kirim 50rb siti": the name comes after the amount.
+        return recipient != null ? recipient : findRecipient(cleaned.replace(AMOUNT_MARK.trim(), " "));
+    }
 
+    private static String findRecipient(String cleaned) {
         Matcher m = RECIPIENT_KE.matcher(cleaned);
         if (m.find()) {
             String candidate = TRAILING_PURPOSE.matcher(m.group(1).trim()).replaceFirst("").replaceAll("\\s+", " ");
@@ -597,6 +639,12 @@ public class Tier0IndonesianParser {
     public ParsedMutationCriteria parseMutationCriteria(String message, OffsetDateTime nowWib) {
         String lower = message.toLowerCase();
         ParsedMutationCriteria base = monthCriteria(lower, YearMonth.from(nowWib));
+        if (asksAboutOneTransaction(lower)) {
+            // "kemarin" is often loose here, so look back three months and let the reply show the date.
+            return new ParsedMutationCriteria(base.period(), "3 bulan terakhir", null,
+                    base.isIncomeQuery() ? "Uang masuk" : "Uang keluar", null, base.isIncomeQuery(),
+                    nowWib.minusMonths(3), null, parseIndonesianAmount(lower));
+        }
         DateWindow window = dateWindow(lower, nowWib);
         if (window == null && (isLastTimeQuestion(lower) || EVER_QUESTION.matcher(lower).find())
                 && !lower.matches(".*\\bbulan (ini|lalu|kemarin)\\b.*") && !mentionsMonth(lower)) {
@@ -671,6 +719,16 @@ public class Tier0IndonesianParser {
         return false;
     }
 
+    private static final Pattern MONEY_THAT_CAME_IN = Pattern.compile(
+            "\\b(?:yang|duit|dana)\\s+masuk\\b(?!\\s+(?:kategori|akal))");
+    /**
+     * Shops and bills searched by name in the ledger, so "total gofood" is never answered with all spending.
+     * shortcut: a fixed list and one LIKE term per word; read the user's own merchant names when it grows.
+     */
+    private static final Pattern MERCHANT = Pattern.compile(
+            "\\b(?:gofood|grabfood|shopeefood|gojek|grab|maxim|indomaret|alfamart|alfamidi|superindo|tokopedia|shopee|lazada"
+                    + "|tiktok|netflix|spotify|youtube|disney|starbucks|listrik|pln|pulsa|kuota|pdam|indihome|wifi|bpjs)\\b");
+
     private ParsedMutationCriteria monthCriteria(String lower, YearMonth currentYm) {
         String period = currentYm.toString();
         String periodLabel = WibTimeUtil.formatMonthLabel(period) + " (bulan ini)";
@@ -692,7 +750,15 @@ public class Tier0IndonesianParser {
             }
         }
 
-        boolean isIncome = lower.matches(".*\\b(pemasukan|gaji|uang masuk|incoming)\\b.*");
+        boolean isIncome = lower.matches(".*\\b(pemasukan|gaji|uang masuk|incoming)\\b.*")
+                || (MONEY_THAT_CAME_IN.matcher(lower).find() && !lower.contains("keluar"));
+
+        Matcher merchant = MERCHANT.matcher(lower);
+        if (merchant.find()) {
+            String name = merchant.group();
+            return new ParsedMutationCriteria(period, periodLabel, null,
+                    Character.toUpperCase(name.charAt(0)) + name.substring(1), name, isIncome);
+        }
 
         if (lower.matches(".*\\b(tiket pesawat|pesawat|penerbangan)\\b.*")) {
             return new ParsedMutationCriteria(period, periodLabel, null, "Tiket Pesawat", "PESAWAT", false);

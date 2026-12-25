@@ -197,4 +197,32 @@ public interface AccountLedgerEntryRepository extends JpaRepository<AccountLedge
             @Param("hasKeyword") int hasKeyword,
             @Param("keywordPattern") String keywordPattern
     );
+
+    /** "potongan 14.900 ini apa": the newest transactions of exactly this amount. */
+    @Query(value = """
+            SELECT ledger_entry_id AS ledgerEntryId,
+                   account_id AS accountId,
+                   period_ym AS periodYm,
+                   SYS_EXTRACT_UTC(created_at) AS createdAtUtc,
+                   entry_type AS entryType,
+                   category_code AS categoryCode,
+                   merchant_name AS merchantName,
+                   description AS description,
+                   method_code AS methodCode,
+                   status AS status,
+                   amount AS amount
+            FROM v_all_transactions
+            WHERE user_id = :userId
+              AND entry_type = :entryType
+              AND amount = :amount
+              AND created_at >= :startInclusive
+            ORDER BY created_at DESC
+            FETCH FIRST 5 ROWS ONLY
+            """, nativeQuery = true)
+    List<MutationTransactionProjection> findLatestTransactionsByAmount(
+            @Param("userId") String userId,
+            @Param("entryType") String entryType,
+            @Param("amount") BigDecimal amount,
+            @Param("startInclusive") OffsetDateTime startInclusive
+    );
 }

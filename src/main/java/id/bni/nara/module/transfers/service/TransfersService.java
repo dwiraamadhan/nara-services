@@ -288,6 +288,12 @@ public class TransfersService {
                 .toList();
     }
 
+    /** Active methods with their fee and per-transaction limits, cheapest first. */
+    @Transactional(readOnly = true)
+    public List<TransferMethod> findActiveMethods() {
+        return transferMethodRepository.findByIsActiveOrderByFeeAmountAsc(TransferFlagEnum.ACTIVE.getValue());
+    }
+
     @Transactional(readOnly = true)
     public BigDecimal resolveMethodFee(String methodCode) {
         return transferMethodRepository

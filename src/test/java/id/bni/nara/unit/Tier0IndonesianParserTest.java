@@ -222,7 +222,7 @@ class Tier0IndonesianParserTest {
                 "hadiahhh->hadiah", "hadih->hadiah", "iyaaa->iyaa", "kebocran->kebocoran",
                 "kirimkeun->kirimkan", "kirimmm->kirim", "kmrn->kemarin", "lingaja->linkaja",
                 "lonjkan->lonjakan", "lucuuu->lucu", "melonjakkk->melonjak", "melonjkk->melonjak",
-                "mgg->minggu", "misiii->misi", "pengeluarannnn->pengeluaran", "pngluaran->pengeluaran",
+                "mgg->minggu", "yg->yang", "dr->dari", "td->tadi", "misiii->misi", "pengeluarannnn->pengeluaran", "pngluaran->pengeluaran",
                 "qeust->quest", "questtt->quest", "skrg->sekarang", "tansfer->transfer", "tgl->tanggal",
                 "topuppp->topup", "tranfser->transfer", "transefr->transfer", "transferrrr->transfer",
                 "transfers->transfer", "trnasferin->transferin", "udh->udah", "utk->untuk", "voucer->voucher");
@@ -327,5 +327,43 @@ class Tier0IndonesianParserTest {
         assertThat(parser.parse("udah berapa kali aku kirim ke mama tahun ini").mutationCriteria().keywordFilter()).isNull();
         assertThat(parser.parse("terakhir kali aku kirim duit ke siti tanggal berapa").mutationCriteria().periodLabel())
                 .isEqualTo("12 bulan terakhir");
+    }
+
+    @Test
+    void recipientNameStopsAtTheAmountAndSkipsTimeWords() {
+        for (String[] c : new String[][]{
+                {"tf ke andi 80000 bensin motor", "andi"},
+                {"kirim ke siti dua ratus ribu bayar arisan", "siti"},
+                {"transfer ke nenek 150rb skrg", "nenek"},
+                {"kirimin moci 25rb barusan", "moci"},
+                {"transfer 50rb siti", "siti"},
+                {"kirim uang 50rb siti", "siti"},
+                {"transfer ke budi santoso 100rb", "budi santoso"}}) {
+            assertThat(parser.parse(c[0]).recipientAlias()).as(c[0]).isEqualTo(c[1]);
+        }
+    }
+
+    @Test
+    void mutationKeepsMerchantAndIncomingDirection() {
+        assertThat(parser.parseMutationCriteria("total grabfood november berapa").keywordFilter()).isEqualTo("grabfood");
+        assertThat(parser.parseMutationCriteria("kapan terakhir bayar pdam").keywordFilter()).isEqualTo("pdam");
+        assertThat(parser.parseMutationCriteria("duit yang masuk minggu ini").isIncomeQuery()).isTrue();
+        assertThat(parser.parseMutationCriteria("pengeluaran yang masuk kategori hiburan").isIncomeQuery()).isFalse();
+    }
+
+    @Test
+    void questionAboutOneAmountLooksThatTransactionUp() {
+        var debit = parser.parse("kepotong 27.500 itu buat apa ya");
+        assertThat(debit.action()).isEqualTo(ParsedAction.MUTATION_QUERY);
+        assertThat(debit.mutationCriteria().exactAmount()).isEqualTo(27_500L);
+        assertThat(debit.mutationCriteria().isIncomeQuery()).isFalse();
+
+        var credit = parser.parse("ada yg masuk 1,2jt dr siapa tuh");
+        assertThat(credit.mutationCriteria().exactAmount()).isEqualTo(1_200_000L);
+        assertThat(credit.mutationCriteria().isIncomeQuery()).isTrue();
+
+        assertThat(parser.parse("transaksi di atas 300rb bulan ini apa aja").mutationCriteria().exactAmount()).isNull();
+        assertThat(parser.parse("transfer ke siti 50rb").action()).isEqualTo(ParsedAction.TRANSFER);
+        assertThat(parser.parse("kirim 50rb ke siti, dia lagi ga ada uang masuk").action()).isEqualTo(ParsedAction.TRANSFER);
     }
 }

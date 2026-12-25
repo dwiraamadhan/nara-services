@@ -79,6 +79,18 @@ public class AssistantIntentResolver {
     private static final Pattern MUTATION_FOLLOWUP_PREFIX = Pattern.compile(
             "(?i)^\\s*(?:kalau|kalo|kl|gimana\\s+(?:kalau|kalo)|terus|trus|nah\\s+kalau|yang|yg|khusus|buat|untuk)\\b");
 
+    private static final Pattern FEE_OR_LIMIT = Pattern.compile(
+            "\\b(?:biaya(?:nya)?|admin(?:nya)?|tarif(?:nya)?|ongkos|fee|minimal(?:nya)?|minimum|maksimal(?:nya)?|maksimum|limit(?:nya)?)\\b");
+    private static final Pattern ASKS = Pattern.compile("\\b(?:berapa\\w*|kena|gratis|ada|apa|apakah|bayar)\\b|\\?");
+    private static final Pattern HOW_TO = Pattern.compile("\\bcara(?:nya)?\\b");
+    private static final Pattern TRANSFER_TOPIC = Pattern.compile(
+            "\\b(?:transfer\\w*|kirim\\w*|tf|trf|bi\\s?-?\\s?fast|antar\\s?bank|(?:bank|beda)\\s+(?:lain|bank)|sesama\\s+bni)\\b");
+    private static final Pattern TOPUP_TOPIC = Pattern.compile("\\b(?:top\\s?-?up|isi(?:\\s+ulang|\\s+saldo)?|e-?wallet|go\\s?pay|ovo|link\\s?aja)\\b");
+    /** Past charges, changing a limit, vouchers and other products have their own answers. */
+    private static final Pattern NOT_SERVICE_INFO = Pattern.compile(
+            "\\b(?:bulan|minggu|tahun|kemarin|total|(?:ke|ter)potong|voucher|quest|misi|ubah|ganti|naik\\w*|tapcash|terminal"
+                    + "|bandara|qris|taplus|tabungan|kartu|deposito|game|pulsa)\\b");
+
     private final Tier0IndonesianParser tier0Parser;
     private final RecipientSlotResolver recipientSlotResolver;
     private final AiProviderRouter aiProviderRouter;
@@ -158,6 +170,11 @@ public class AssistantIntentResolver {
             return routingChoice.get().toResolvedIntent();
         }
 
+        resolveServiceInfo(context);
+        if (context.getConfirmationResponse() != null) {
+            return context.toResolvedIntent();
+        }
+
         applyTier0AndOnnxRouting(context);
         resolvePendingSuggestionConfirmation(context);
         resolveActiveDraftFollowUp(context);
@@ -170,6 +187,28 @@ public class AssistantIntentResolver {
         resolveFallbackFaq(context);
         resolveLlmFallback(context);
         return context.toResolvedIntent();
+    }
+
+    /**
+     * Questions about the service itself: "biaya transfer ke bank lain berapa", "minimal isi gopay berapa",
+     * "cara transfer gimana". They hold a transfer or top-up word, so without this they would start a draft.
+     */
+    private void resolveServiceInfo(ChatResolutionContext context) {
+        String normalized = tier0Parser.normalizeTypos(context.getMessage());
+        if (context.hasSelectedOption() || normalized == null || tier0Parser.parseIndonesianAmount(normalized) != null
+                || NOT_SERVICE_INFO.matcher(normalized).find()) {
+            return;
+        }
+        boolean aboutTopup = TOPUP_TOPIC.matcher(normalized).find();
+        if (!aboutTopup && !TRANSFER_TOPIC.matcher(normalized).find()) {
+            return;
+        }
+        if (FEE_OR_LIMIT.matcher(normalized).find() && ASKS.matcher(normalized).find()) {
+            (aboutTopup ? assistantEwalletTopupDraftService.describeLimits(normalized) : assistantTransferService.describeFees())
+                    .ifPresent(context::applyMenuShortcut);
+        } else if (HOW_TO.matcher(normalized).find()) {
+            wondrFaqService.findAnswerResponse(normalized).ifPresent(context::applyMenuShortcut);
+        }
     }
 
     private void applyTier0AndOnnxRouting(ChatResolutionContext context) {
@@ -727,9 +766,14 @@ public class AssistantIntentResolver {
         if (action != ParsedAction.MUTATION_QUERY || context.getMutationCriteria() != null) {
             return context.getMutationCriteria();
         }
-        ParsedMutationCriteria local = tier0Parser.parseMutationCriteria(context.getMessage());
-        if (local != null && (local.hasDateRange() || local.isIncomeQuery())) {
+        ParsedMutationCriteria local = tier0Parser.parseMutationCriteria(tier0Parser.normalizeTypos(context.getMessage()));
+        boolean localHasFilter = local.categoryCode() != null || local.keywordFilter() != null;
+        if (local.hasDateRange() || local.isIncomeQuery() || (localHasFilter && extractedIntent.period() == null)) {
             return local;
+        }
+        if (localHasFilter) {
+            return new ParsedMutationCriteria(extractedIntent.period(), WibTimeUtil.formatMonthLabel(extractedIntent.period()),
+                    local.categoryCode(), local.categoryLabel(), local.keywordFilter(), false);
         }
         String period = extractedIntent.period() != null ? extractedIntent.period() : WibTimeUtil.currentPeriodYm();
         String categoryName = extractedIntent.categoryCode() != null

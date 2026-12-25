@@ -39,6 +39,8 @@ public class AssistantEdgeCaseHandler {
             case CANCEL -> Optional.of(handleCancel(userId, req.sessionId()));
             case COMPLAINT -> Optional.of(generalHelpReply(
                     ParsedAction.UNKNOWN, AssistantReplyMessageEnum.COMPLAINT_ACKNOWLEDGEMENT));
+            case DOUBLE_CHARGE -> fixed(AssistantReplyMessageEnum.DOUBLE_CHARGE_HELP);
+            case UNRECOGNIZED_TRANSACTION -> fixed(AssistantReplyMessageEnum.UNRECOGNIZED_TRANSACTION_HELP);
             case FUTURE_SCHEDULE -> Optional.of(generalHelpReply(
                     ParsedAction.RECURRING, AssistantReplyMessageEnum.FUTURE_SCHEDULE_UNAVAILABLE));
             case MULTI_AMOUNT -> Optional.of(new AssistantEdgeReply(

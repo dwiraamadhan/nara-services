@@ -35,6 +35,10 @@ public enum AssistantReplyMessageEnum {
             "Oke, tidak jadi. Saat ini tidak ada draf transfer yang aktif. Transfer yang sudah terkirim tidak bisa dibatalkan lewat chat; cek statusnya di Riwayat Transaksi ya."),
     COMPLAINT_ACKNOWLEDGEMENT(
             "Maaf ya, sepertinya ada kendala dengan transaksi sebelumnya. Aku tidak membuat transfer baru dari pesan ini. Cek statusnya di Riwayat Transaksi, atau tanya \"riwayat transfer hari ini\". Kalau statusnya berhasil tapi dana belum diterima, hubungi layanan pelanggan BNI dengan bukti transaksinya."),
+    DOUBLE_CHARGE_HELP(
+            "Maaf ya, pasti bikin khawatir. Cek dulu di Riwayat Transaksi: apakah ada dua transaksi dengan nominal sama dan waktu berdekatan? Kalau memang terpotong dua kali, laporkan ke BNI Call 1500046 dengan bukti transaksinya."),
+    UNRECOGNIZED_TRANSACTION_HELP(
+            "Kalau ada transaksi yang tidak kamu kenali, segera hubungi BNI Call 1500046 dan jangan bagikan PIN atau OTP ke siapa pun. Aku juga bisa bantu cari kalau kamu sebut nominalnya, misalnya \"potongan 50rb ini apa\"."),
     FUTURE_SCHEDULE_UNAVAILABLE(
             "Transfer terjadwal (besok, tanggal tertentu, atau jam tertentu) belum tersedia di NARA, jadi aku belum menyiapkan draf. Kalau mau kirim sekarang, ketik perintahnya tanpa waktu, misalnya \"Transfer ke Andi 100rb\" (tetap wajib Konfirmasi + PIN)."),
     MULTI_AMOUNT_CLARIFICATION(
@@ -58,6 +62,12 @@ public enum AssistantReplyMessageEnum {
     TOPUP_SELECT_WALLET_PROMPT("Pilih akun e-wallet tujuan yang ingin diisi ulang:"),
     TOPUP_ASK_AMOUNT_CLARIFICATION("Mau isi %s (%s) berapa rupiah?"),
     TOPUP_INSUFFICIENT_BALANCE("Saldo rekening %s tidak cukup untuk top-up %s."),
+    TOPUP_OTHER_OWNER(
+            "Aku cuma bisa isi e-wallet yang tertaut di akunmu (%s), belum bisa ke e-wallet orang lain, jadi aku belum menyiapkan draf. Kalau mau kirim uang ke kontakmu, coba \"transfer ke Siti 50rb\"."),
+    TOPUP_LIMIT_INFO("Isi e-wallet per transaksi: %s."),
+    TOPUP_LIMIT_ITEM("%s minimal %s, maksimal %s, biaya admin %s"),
+    TRANSFER_FEE_INFO("Biaya dan batas transfer per transaksi: %s."),
+    TRANSFER_FEE_ITEM("%s %s (%s sampai %s)"),
     TOPUP_DRAFT_READY("Saya siapkan draf isi ulang %s ke nomor %s sebesar %s. Lanjut konfirmasi & PIN ya."),
     TOPUP_REPEAT_DRAFT_READY(
             "Berdasarkan isi ulang terakhirmu ke %s (%s) sebesar %s, aku siapkan drafnya ya. Lanjut konfirmasi & PIN."),
@@ -129,6 +139,10 @@ public enum AssistantReplyMessageEnum {
     ANALYTICS_MUTATION_EMPTY("Tidak ditemukan transaksi %s%s (Total: Rp0)."),
     ANALYTICS_MUTATION_SUMMARY("Total %s%s adalah %s (%d transaksi)."),
     ANALYTICS_LAST_TRANSACTION("Yang terakhir %s, %s, sebesar %s."),
+    ANALYTICS_AMOUNT_FOUND("Ini %s sebesar %s dalam %s, dari yang terbaru: %s."),
+    ANALYTICS_AMOUNT_NOT_FOUND(
+            "Aku tidak menemukan %s sebesar %s dalam %s. Coba cek lagi nominalnya di Riwayat Transaksi ya."),
+    ANALYTICS_UNRECOGNIZED_HINT("Kalau kamu merasa tidak melakukannya, segera hubungi BNI Call 1500046."),
     ANALYTICS_ANOMALY_PRIVACY_DISABLED(
             "Analisis lonjakan pengeluaran dinonaktifkan di AI Privacy Vault. Aktifkan izin analisis di Pengaturan Privasi untuk melihat anomali."),
     ANALYTICS_ANOMALY_CONTROLLED(

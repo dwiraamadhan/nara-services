@@ -38,6 +38,7 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -86,6 +87,9 @@ public class AssistantAnalyticsService {
             String rawMessage
     ) {
         MutationQueryFilter filter = assistantMapper.toMutationQueryFilter(userId, criteria);
+        if (criteria.exactAmount() != null) {
+            return handleAmountLookup(intentId, criteria, filter);
+        }
 
         MutationAggregateProjection aggregate = accountLedgerEntryRepository.findMutationAggregate(
                 filter.userId(),
@@ -137,6 +141,27 @@ public class AssistantAnalyticsService {
                 criteria, totalAmount, transactionCount, topTransactions
         );
         return AssistantChatResponse.of(intentId, AssistantIntentTypeEnum.MUTATION_QUERY, reply.toString(), payload);
+    }
+
+    private AssistantChatResponse handleAmountLookup(
+            String intentId, ParsedMutationCriteria criteria, MutationQueryFilter filter) {
+        List<CategoryTransactionItemDto> matches = accountLedgerEntryRepository.findLatestTransactionsByAmount(
+                        filter.userId(), filter.entryType(), BigDecimal.valueOf(criteria.exactAmount()), filter.startInclusive())
+                .stream()
+                .map(assistantMapper::toCategoryTransactionItemDto)
+                .toList();
+        String amount = IdrFormatter.formatIdr(criteria.exactAmount());
+        String kind = criteria.categoryLabel().toLowerCase(Locale.ROOT);
+        String reply = matches.isEmpty()
+                ? AssistantReplyMessageEnum.ANALYTICS_AMOUNT_NOT_FOUND.format(kind, amount, criteria.periodLabel())
+                : AssistantReplyMessageEnum.ANALYTICS_AMOUNT_FOUND.format(kind, amount, criteria.periodLabel(),
+                        matches.stream().map(t -> t.dateLabel() + ", " + t.subtitle()).collect(Collectors.joining("; ")));
+        if (!criteria.isIncomeQuery()) {
+            reply += " " + AssistantReplyMessageEnum.ANALYTICS_UNRECOGNIZED_HINT.getTemplate();
+        }
+        long total = matches.stream().mapToLong(CategoryTransactionItemDto::amount).sum();
+        return AssistantChatResponse.of(intentId, AssistantIntentTypeEnum.MUTATION_QUERY, reply,
+                assistantMapper.toMutationQueryPayload(criteria, total, matches.size(), matches));
     }
 
     @Transactional(readOnly = true)

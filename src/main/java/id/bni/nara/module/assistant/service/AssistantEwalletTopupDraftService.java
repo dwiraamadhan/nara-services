@@ -45,6 +45,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -57,6 +58,22 @@ public class AssistantEwalletTopupDraftService {
 
     public static final String FORM_TOPUP_SESSION_ID = "form-topup";
     private static final String FORM_TOPUP_MESSAGE = "top-up form";
+    private static final Pattern PHONE_NUMBER = Pattern.compile("(?<!\\d)(?:\\+?62|0)[ -]?(8\\d{1,3}(?:[ -]?\\d{3,4}){2})(?!\\d)");
+    private static final String FAMILY = "(?:anak|adik|adek|kakak|mama|mamah|ibu|bapak|ayah|papa|papah|bunda|umi|abi|istri|suami"
+            + "|pacar|ortu|nenek|kakek|teman|temen|tante|bokap|nyokap|sepupu|ponakan|keponakan|saudara)(?:ku|nya)?";
+    private static final String WALLET = "(?:go\\s?pay|ovo|link\\s?aja|e-?wallet)(?:nya)?";
+    /**
+     * Someone else's wallet: "gopay mama", "gopay 50rb buat adik", "isiin adikku gopay", "gopay ke siti".
+     * "buat beli kado mama" is only the purpose. shortcut: "gopay siti" without "ke" is not caught, the draft
+     * still shows the user's own number; check the contact list here if that turns out to be common.
+     */
+    private static final Pattern OTHER_OWNER = Pattern.compile(
+            "\\b" + WALLET + "\\s+(?:(?:rp\\s*)?[\\d.,]+\\s*(?:rb|rbu|ribu|rebu|k|jt|juta)?\\s+|(?:punya|milik|buat|untuk|utk|ke|no|nomor|nomer|akun|si)\\s+)*" + FAMILY + "\\b"
+                    + "|\\b(?:isi\\w*|top\\s?-?up\\w*)\\s+(?:buat\\s+|untuk\\s+)?" + FAMILY + "\\b"
+                    + "|\\bke\\s+" + FAMILY + "\\b"
+                    // "50rb buat ongkos ke kampus" / "mau ke bandung" name a place, not an owner.
+                    + "|^(?!.*\\b(?:buat|untuk|utk|bwt|biar|ongkos)\\b.*\\bke\\b)(?!.*\\bmau\\s+ke\\b).*\\bke\\s+(?!(?:no|nomor|nomer|nmr|wallet|hp|nomorku|aku|saya|gue|gua|gw|akun|akunku|rekening|rek|saldo|dompet|yang|yg|sini"
+                    + "|utama|biasa|go|gopay\\w*|ovo\\w*|link\\w*|e|ewallet)\\b)\\p{L}{3,}");
 
     private final EwalletAccountRepository ewalletAccountRepository;
     private final EwalletProviderRepository ewalletProviderRepository;
@@ -117,6 +134,13 @@ public class AssistantEwalletTopupDraftService {
         List<EwalletAccount> matchingWallets = resolveTargetWallets(
                 userId, providerCode, chatRequest.selectedOptionId(), walletLabelHint
         );
+        boolean choseWallet = chatRequest.selectedOptionId() != null && !chatRequest.selectedOptionId().isBlank();
+        if (!choseWallet && !matchingWallets.isEmpty() && targetsOtherWallet(chatRequest.message(), matchingWallets)) {
+            return AssistantChatResponse.textOnly(intentId, AssistantIntentTypeEnum.GENERAL_HELP,
+                    AssistantReplyMessageEnum.TOPUP_OTHER_OWNER.format(matchingWallets.stream()
+                            .map(wallet -> wallet.getProviderName() + " " + wallet.getPhoneNumber())
+                            .collect(Collectors.joining(", "))));
+        }
         if (matchingWallets.isEmpty()) {
             return buildWalletNotFoundResponse(intentId, providerCode);
         }
@@ -395,6 +419,40 @@ public class AssistantEwalletTopupDraftService {
                 .map(EwalletProvider::getProviderCode)
                 .toList();
         return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
+    }
+
+    /** "isiin gopay anakku", "gopay ke 0852...": only linked wallets can be filled, never silently swap in the user's own. */
+    private static boolean targetsOtherWallet(String message, List<EwalletAccount> linkedWallets) {
+        if (message == null) {
+            return false;
+        }
+        Matcher phone = PHONE_NUMBER.matcher(message);
+        if (phone.find()) {
+            String number = phone.group(1).replaceAll("\\D", "");
+            return linkedWallets.stream().noneMatch(wallet -> wallet.getPhoneNumber() != null
+                    && wallet.getPhoneNumber().replaceAll("\\D", "").endsWith(number));
+        }
+        return OTHER_OWNER.matcher(message.toLowerCase(Locale.ROOT)).find();
+    }
+
+    /** Fee and limits as configured in EWALLET_PROVIDERS, for "minimal isi gopay berapa". */
+    public Optional<AssistantChatResponse> describeLimits(String message) {
+        String providerCode = resolveProviderFromAliases(message).orElse(null);
+        Optional<AssistantChatResponse> unsupported = unsupportedProviderResponse(null, providerCode);
+        if (unsupported.isPresent()) {
+            return unsupported;
+        }
+        String limits = ewalletProviderRepository.findAllByOrderByProviderNameAsc().stream()
+                .filter(EwalletProvider::isActiveProvider)
+                .filter(provider -> providerCode == null || provider.getProviderCode().equals(providerCode))
+                .map(provider -> AssistantReplyMessageEnum.TOPUP_LIMIT_ITEM.format(
+                        provider.getProviderName(),
+                        IdrFormatter.formatIdr(provider.getMinTopupAmount().longValue()),
+                        IdrFormatter.formatIdr(provider.getMaxTopupAmount().longValue()),
+                        IdrFormatter.formatIdr(ewalletTopupPolicyValidator.resolveEffectiveFee(provider).longValue())))
+                .collect(Collectors.joining("; "));
+        return limits.isEmpty() ? Optional.empty() : Optional.of(AssistantChatResponse.textOnly(null,
+                AssistantIntentTypeEnum.GENERAL_HELP, AssistantReplyMessageEnum.TOPUP_LIMIT_INFO.format(limits)));
     }
 
     private static List<String> providerTerms(EwalletProvider provider) {

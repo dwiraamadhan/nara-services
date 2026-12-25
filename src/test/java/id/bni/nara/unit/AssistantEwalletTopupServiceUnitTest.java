@@ -659,4 +659,40 @@ class AssistantEwalletTopupServiceUnitTest {
         p.setMaxTopupAmount(BigDecimal.valueOf(max));
         return p;
     }
+
+    @Test
+    void handleTopupEwalletIntent_neverSwapsSomeoneElsesWalletForTheUsersOwn() {
+        @SuppressWarnings("unchecked")
+        BiConsumer<String, AssistantPayload> persist = mock(BiConsumer.class);
+        EwalletAccount gopay = ewalletAccount("tb_gopay_01", "GOPAY", "GoPay");
+        gopay.setPhoneNumber("081200001111");
+        when(ewalletAccountRepository.findByUserIdAndProviderCodeIgnoreCase("usr_01", "GOPAY")).thenReturn(List.of(gopay));
+
+        for (String other : new String[]{"isi gopay istriku 50rb", "topup gopay 50rb buat adik", "isiin mama gopay 50rb",
+                "isi gopay ke dewi 50rb", "gopay nomor temen 085211112222 isi 50rb", "isi gopay 0852-1111-2222 50rb"}) {
+            AssistantChatResponse response = draftService.handleTopupEwalletIntent("usr_01", "i1",
+                    new AssistantChatRequest("ses_o", other, null, null, null), "GOPAY", null, 50_000L, persist);
+            assertThat(response.replyText()).as(other).contains("belum bisa ke e-wallet orang lain");
+        }
+        verifyNoInteractions(ewalletTopupDraftRepository);
+
+        // The user's own wallet, however it is written, still goes on to the amount question.
+        for (String own : new String[]{"isi gopay ke 081200001111", "isi gopay ke +62 812-0000-1111", "isi gopay ke nomor aku yang biasa",
+                "isi gopay buat ongkos ke kampus", "isi gopay buat beli kado mama", "isi saldo ke gopay"}) {
+            AssistantChatResponse response = draftService.handleTopupEwalletIntent("usr_01", "i2",
+                    new AssistantChatRequest("ses_o", own, null, null, null), "GOPAY", null, null, persist);
+            assertThat(response.intentType()).as(own).isEqualTo(AssistantIntentTypeEnum.CLARIFICATION.name());
+        }
+    }
+
+    @Test
+    void describeLimits_readsTheProviderMaster() {
+        EwalletProvider gopay = provider("GOPAY", 1, 2_000L, 20_000L, 5_000_000L);
+        gopay.setProviderName("GoPay");
+        when(ewalletProviderRepository.findAllByOrderByProviderNameAsc()).thenReturn(List.of(gopay));
+        when(ewalletProviderRepository.findById("GOPAY")).thenReturn(Optional.of(gopay));
+
+        assertThat(draftService.describeLimits("minimal topup gopay berapa").orElseThrow().replyText())
+                .contains("GoPay minimal Rp20.000", "maksimal Rp5.000.000", "biaya admin Rp2.000");
+    }
 }
