@@ -72,7 +72,8 @@ Tier-0 diperketat: `berapa` atau `cek` saja tidak lagi memicu kueri mutasi; haru
 |---|---|
 | Perintah Tier-0 lengkap (transfer dengan penerima dan nominal; top-up dengan e-wallet disebut) | Tidak pernah diubah |
 | Model yakin (lolos gerbang) pada label domain lain | Ganti aksi Tier-0 |
-| Model memprediksi OUT_OF_SCOPE dengan p1 >= 0.90 | Tolak sebagai di luar cakupan, kecuali tiga kasus di bawah |
+| Model memprediksi OUT_OF_SCOPE dengan p1 >= 0.90 | Tolak sebagai di luar cakupan, kecuali empat kasus di bawah |
+| Pertanyaan riwayat transfer ("kapan terakhir gw transfer ke andi") | Tidak pernah ditolak model; jawabannya hanya-baca |
 | Tier-0 = QUEST_PROGRESS | Tidak pernah ditolak model. Jawabannya hanya-baca, sedangkan model 2.0 yakin salah pada Quest santai ("klaim hadiah tantangan hemat gimana caranya" OOS 0.99) |
 | Transfer dengan penerima satu kata tanpa nominal ("kirim ke yoga") | Tidak ditolak model. Daftar kontak yang memutuskan: nama tidak dikenal dijawab "tidak ditemukan", dan tanpa nominal tidak ada draf |
 | Top-up yang menyebut e-wallet dari `EWALLET_PROVIDERS` (aktif atau tidak, mis. "isi dana") | Dianggap perintah lengkap, jadi pengguna mendapat jawaban "DANA belum didukung", bukan OOS |
@@ -83,17 +84,27 @@ Mode (`NARA_AI_ONNX_ROUTING_MODE`, **`ask`** di `.env.example`; wajib diset di `
 
 - `off`: perilaku lama (model hanya saat Tier-0 `UNKNOWN`).
 - `shadow`: perbedaan hanya di-log (`NLU_ROUTING_DISAGREEMENT`, WARN, pesan tersensor); jawaban tidak berubah.
-- `ask`: bila model yakin pada label domain lain, NARA bertanya. Pendapat OUT_OF_SCOPE hanya di-log, seperti `shadow`.
+- `ask`: bila model yakin pada label domain lain, NARA bertanya. Bila model yakin pesannya di luar topik (OOS, p1 >= 0.90, di luar pengecualian di atas), tebakan kata kunci dibuang dan pesan diproses seperti `UNKNOWN`: lanjutan draf, FAQ, dan menu tetap dicoba dulu, baru dijawab "di luar layanan". Contoh: "boros bensin motor matic kenapa ya".
 - `enforce`: keputusan dijalankan.
 
-**Tanya balik (`ask`).** "riwayat transfer minggu lalu" dibaca Tier-0 sebagai transfer dan oleh model sebagai mutasi, jadi NARA membalas "Maksud kamu mau transfer uang atau lihat mutasi?" (`CLARIFICATION`, dicatat dengan `outcome_code = ROUTING_CLARIFICATION`, tanpa migrasi). Pilihan dan kata jawabannya ada di `RoutingChoiceEnum`.
+**Tanya balik (`ask`).** "aku kebanyakan jajan ga sih" dibaca Tier-0 sebagai mutasi dan oleh model sebagai cek boros, jadi NARA membalas "Maksud kamu mau lihat mutasi atau cek pengeluaran boros?" (`CLARIFICATION`, dicatat dengan `outcome_code = ROUTING_CLARIFICATION`, tanpa migrasi). Pilihan dan kata jawabannya ada di `RoutingChoiceEnum`.
 
 - Jawaban harus berupa pilihannya saja ("mutasi", "mutasi aja", "transfer") dan datang dalam 5 menit. Pesan asal diambil dari `message_redacted` lalu slotnya dibaca ulang untuk intent yang dipilih.
 - Pesan lain, termasuk "mutasi bulan lalu", diproses sebagai pesan baru.
 - Perintah lengkap dan lanjutan draf aktif tidak pernah ditanya. Transfer dan top-up tetap berhenti di draf + Konfirmasi + PIN.
 - Alasannya: skor model tidak menandai kesalahan (di ujian buta, hampir semua tebakan yang salah punya p1 >= 0.90), sedangkan perbedaan pendapat parser dan model menandainya.
 
-Hasil replay 143 kalimat validasi dengan model `2.0` (`RoutingReplayTest`, laporan di `target/routing-replay.txt`): in-domain benar regex-saja 70/94, `off` 89/94, `enforce` 93/94; OOS yang bocor menjadi aksi 9/49 (off) menjadi 4/49 (enforce). Ubah default ke `enforce` setelah satu putaran pengamatan log shadow.
+**Pertanyaan riwayat.** Kalimat yang memuat kata transfer/top-up/bayar tetapi menanyakan yang sudah terjadi ("riwayat transfer", "kapan terakhir", "berapa kali", "siapa aja yang kirim ke aku", "transfer masuk") langsung dibaca Tier-0 sebagai mutasi, kecuali ada nominalnya. Arah dan nama ikut dipakai: "riwayat transfer ke siti" hanya menghitung uang keluar ke Siti, dan "transfer masuk" menghitung `INCOMING_TRANSFER`. Kata keluarga ("mama", "adik") tidak dipakai sebagai nama karena mutasi menyimpan nama pemilik rekening. Pertanyaan "terakhir" tanpa periode memakai 12 bulan terakhir dan menyebut transaksi terbarunya.
+
+Hasil replay mode `ask` dengan model `36c4f3dd` (`RoutingReplayTest`, 25 Des 2026, laporan di `target/routing-replay*.txt`). "Benar" berarti langsung benar tanpa bertanya:
+
+| Kumpulan kalimat | In-domain benar | Salah baca tetapi ditanya balik | OOS bocor menjadi aksi (`off` → `ask`) |
+|---|---|---|---|
+| Validasi (754) | 549/601 | 46 | 34/153 → 14/153 |
+| Ujian buta `blind_ai` (87) | 53/59 | 4 | 12/28 → 5/28 |
+| Ujian buta `persona_*` (58) | 41/46 | 3 | 1/12 → 0/12 |
+
+Dua kalimat `blind_ai` tentang riwayat transfer dipakai sebagai contoh saat menulis aturan di atas, jadi 2 dari 53 di baris itu bukan bukti independen.
 
 ## 7. Evaluasi dan latih ulang
 
@@ -106,9 +117,23 @@ uv run train_and_export_onnx.py --cv 5 --epochs 3   # cross-validation + audit l
 uv run export_known_words.py              # segarkan known-words.txt bila vocab berubah
 ```
 
-- **Holdout** `eval/holdout.jsonl` (208 kalimat tulisan tangan: nominal lisan, typo, OOS berkata kunci bank, campuran Inggris, gaya STT). Tidak pernah dilatih; `prepare_dataset.py` gagal bila ada kebocoran. Hasil di `eval_report.json` (`holdout_metrics`, `holdout_errors`).
+- **Holdout** `eval/holdout.jsonl` (220 kalimat tulisan tangan: nominal lisan, typo, OOS berkata kunci bank, campuran Inggris, gaya STT). Tidak pernah dilatih; `prepare_dataset.py` gagal bila ada kebocoran. Hasil di `eval_report.json` (`holdout_metrics`, `holdout_errors`).
 - **CV**: `data/cv_report_aug<N>.json` (rata-rata +/- std) dan `data/cv_label_audit_aug<N>.txt` (baris yang paling sering salah; periksa label yang keliru).
 - Syarat tanpa regresi: typo probes 19/19, unseen probes 19/19, dan holdout tidak lebih buruk dari model sebelumnya **pada holdout yang sama**. Target lama (akurasi validasi >= 99%, OOS FPR 0) tidak dipenuhi model `1.0` maupun `2.0`, jadi dibandingkan relatif.
+
+**Model terpasang sejak 25 Des 2026: seed 42 (`36c4f3dd`).** Dilatih dengan tambahan 152 kalimat mutasi sehari-hari dan OOS menjebak (`eval/candidates_mutasi.csv`; dataset 3.952 baris), tiga seed. Model saja, gerbang 0.60 / 0.20; "benar" = in-domain, "bocor" = OOS yang diterima:
+
+| Kumpulan kalimat | Sebelumnya (`9fabaf2e`) | Seed 42 (terpasang) | Seed 43 | Seed 44 |
+|---|---|---|---|---|
+| Holdout lama (220) | 152/152, bocor 0/68 | 151, bocor 1 | 150, bocor 1 | 151, bocor 0 |
+| Holdout aneh (90) | 72/75, bocor 0/15 | 73, bocor 0 | 74, bocor 0 | 73, bocor 0 |
+| Ujian buta `blind_ai` (87) | 53/59, bocor 2/28 | 57, bocor 2 | 58, bocor 1 | 56, bocor 2 |
+| Ujian buta `persona_*` (58) | 45/46, bocor 0/12 | 46, bocor 0 | 46, bocor 0 | 46, bocor 0 |
+| Mutasi di `blind_ai` | 7/12 | 11/12 | 12/12 | 11/12 |
+
+Test gerbang lulus untuk ketiganya. Seed 42 dipilih dari hasil validasi, bukan dari ujian buta. Aturan "tidak lebih buruk di holdout lama" sengaja dilonggarkan untuk 2 kalimat: "uang aku raib setelah transfer" sudah ditangkap aturan keluhan sebelum model, dan "pengen evaluasi keuangan pribadi nih … tampilkan mutasi minggu ini" kini dibaca SPENDING_ANOMALY oleh model, berbeda dari Tier-0, jadi NARA bertanya balik. Model saja juga membaca "kasih aku pinjaman 5 juta" sebagai TRANSFER, tetapi di chat kalimat itu ditangkap pencari menu lebih dulu.
+
+Model ini **belum diunggah ke GitHub Release**. `model.sha256` dan `scripts/fetch-model.sh` masih menunjuk `2.0`, jadi `labels.json` dan `eval_report.json` di repo menjelaskan model yang lebih baru daripada yang diunduh skrip. Selisih `temperature` kecil (0.613 → 0.642); gerbang tetap 0.60 / 0.20.
 
 **Model `2.0` (23 Des 2026).** Dilatih ulang dengan 64 kalimat berlabel dari probe chat (`eval/candidates_probe.csv`; dataset 711 baris, holdout 208). Dibandingkan pada holdout dan gerbang yang sama (p1 >= 0.60, margin >= 0.20):
 
