@@ -170,6 +170,24 @@ class Tier0IndonesianParserTest {
     }
 
     @Test
+    void payingOnePersonForASharedCostIsATransferNotASplitBill() {
+        for (String s : new String[]{"kirim 75rb ke dimas buat patungan sewa lapangan", "split bill makan tadi send ke dimas 75rb",
+                "bayar patungan kado ke dimas, 75rb ya", "duit patungan 75rb kasih ke dimas"}) {
+            var r = parser.parse(s);
+            assertThat(r.action()).as(s).isEqualTo(ParsedAction.TRANSFER);
+            assertThat(r.amount()).as(s).isEqualTo(75_000L);
+            assertThat(r.recipientAlias()).as(s).isEqualToIgnoringCase("dimas");
+        }
+        for (String s : new String[]{"patungan makan 360rb berempat berapa per orang?", "split bill 100rb dibagi 3",
+                "bagi tagihan 150rb ke dimas", "split bill 200rb ke dimas dan rani", "patungan 200rb ke dimas, rani, joko",
+                "patungan 300rb ke 3 orang", "mau patungan makan", "patungan ke dimas"}) {
+            assertThat(parser.parse(s).action()).as(s).isEqualTo(ParsedAction.SPLIT_BILL);
+        }
+        assertThat(parser.parse("berapa kali aku transfer patungan ke dimas").action()).isEqualTo(ParsedAction.MUTATION_QUERY);
+        assertThat(parser.parse("tiap bulan kirim patungan wifi 75rb ke dimas").action()).isEqualTo(ParsedAction.RECURRING);
+    }
+
+    @Test
     void realWordsAreNeverRewrittenAsKeywordTypos() {
         // Each of these used to be "corrected" into an intent keyword.
         for (String word : new String[]{"tabungan", "beberapa", "bersama", "rencana", "program", "dikirim", "dibayar",

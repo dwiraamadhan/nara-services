@@ -109,11 +109,13 @@ class RoutingReplayTest {
                             : of(t0.action());
                 }
 
-                // ASK: the user is asked exactly when ENFORCE would replace the action; a rejected Tier-0 hit
-                // is dropped, so the model answers as it does for UNKNOWN.
-                Outcome outcome = NluRoutingPolicy.decide(t0, analysis.detail()).outcome();
-                boolean asks = outcome == Outcome.OVERRIDE_ACTION;
-                Final ask = outcome == Outcome.REJECT_OUT_OF_SCOPE ? modelFinal(analysis) : off;
+                // ASK: the user is asked when the model reads another intent that can move money; between two
+                // read-only intents the model is followed. A rejected Tier-0 hit is dropped, so the model
+                // answers as it does for UNKNOWN.
+                var askDecision = NluRoutingPolicy.decide(t0, analysis.detail());
+                boolean asks = NluRoutingPolicy.needsUserChoice(t0.action(), askDecision);
+                Final ask = askDecision.outcome() == Outcome.REJECT_OUT_OF_SCOPE ? modelFinal(analysis)
+                        : askDecision.outcome() == Outcome.OVERRIDE_ACTION ? of(askDecision.action()) : off;
                 if (asks) {
                     if ("OUT_OF_SCOPE".equals(r.label())) {
                         askedOos++;

@@ -924,7 +924,7 @@ flowchart TD
 | Tier | Arti | Model version | Status konfigurasi aktif |
 |---|---|---|---|
 | `TIER_0_GATEWAY` | Guardrail, edge case, parser rule-based, konteks sesi, pencari menu (tanpa biaya AI) | `guardrail-pre-v1`, `tier0-regex-v1`, `tier0-edge-v1`, `tier0-context-v1` | Aktif, dijalankan pertama |
-| `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; bertanya balik bila berbeda dengan Tier-0 di mode `ask`; koreksi langsung hanya di mode `enforce`) | `onnx-bert-v1` | Aktif; routing mode `ask` |
+| `TIER_1_SLM` | ONNX IndoBERT lokal (fallback pesan `UNKNOWN`; di mode `ask` bertanya balik bila berbeda dengan Tier-0, atau langsung mengoreksi bila keduanya hanya menampilkan data; di mode `enforce` selalu mengoreksi) | `onnx-bert-v1` | Aktif; routing mode `ask` |
 | `TIER_2_LLM` | LLM cloud (Sumopod / Gemini) | nama model chat | **Nonaktif** (`NARA_AI_CLOUD_FALLBACK_ENABLED=false`) |
 
 **Konfigurasi aktif (default `.env`):** `NARA_AI_PROVIDER=onnx-local`, `NARA_AI_CLOUD_FALLBACK_ENABLED=false`, `NARA_AI_ONNX_ROUTING_MODE=ask`. Artinya **LLM cloud tidak pernah dipanggil**: model fallback untuk pesan `UNKNOWN` adalah ONNX IndoBERT lokal (`TIER_1_SLM`), dan ONNX pada pesan yang sudah dikenali Tier-0 membuat NARA bertanya balik bila pendapatnya berbeda (perbedaannya dicatat di log `NLU_ROUTING_DISAGREEMENT`). Kode provider LLM (OpenAI-compatible, Gemini) tetap ada dan bisa dinyalakan lewat `.env` (lihat bagian 9). Satu-satunya layanan cloud yang aktif adalah STT untuk voice (Groq Whisper).
@@ -1463,7 +1463,7 @@ erDiagram
 
 **2. `detectAction`** (urutan prioritas)
 1. QUEST
-2. SPLIT_BILL
+2. SPLIT_BILL (patungan ke satu orang bernominal dibaca TRANSFER)
 3. RECURRING
 4. SPENDING_ANOMALY
 5. MUTATION_QUERY
@@ -1493,7 +1493,7 @@ erDiagram
 - `onnx-local` (**aktif**): ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled. Karena `cloud-fallback-enabled=false`, model yang gagal dimuat berarti Disabled (`GENERAL_HELP`), bukan LLM cloud.
 - `openai-compatible` / `gemini`: provider tersebut (jika dikonfigurasi).
 
-**`NluRoutingPolicy`** (hanya untuk hit Tier-0; dijalankan di mode **ENFORCE**; di mode **ASK**, yang dipakai `.env.example`, `OVERRIDE_ACTION` menjadi pertanyaan balik dan `REJECT_OUT_OF_SCOPE` membuang tebakan kata kunci; **SHADOW** = log saja)
+**`NluRoutingPolicy`** (hanya untuk hit Tier-0; dijalankan di mode **ENFORCE**; di mode **ASK**, yang dipakai `.env.example`, `OVERRIDE_ACTION` menjadi pertanyaan balik (kecuali antara mutasi, cek boros, dan Quest: model langsung diikuti) dan `REJECT_OUT_OF_SCOPE` membuang tebakan kata kunci; **SHADOW** = log saja)
 
 | Keputusan | Kondisi |
 |---|---|

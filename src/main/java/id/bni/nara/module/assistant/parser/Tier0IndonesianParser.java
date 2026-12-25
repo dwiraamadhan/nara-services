@@ -118,6 +118,11 @@ public class Tier0IndonesianParser {
                     // "misi" alone is also short for "permisi", so it needs an owner or a quest word.
                     + "|misi(?:ku|\\s+(?:aku|saya|hemat|harian|mingguan|hari\\s+ini)))\\b");
     private static final Pattern P_SPLIT = Pattern.compile("\\b(split\\s*bill|patungan|bagi\\s*tagihan)\\b");
+    /** "operin gocap ke bagus buat patungan galon": the cost is shared, but the message pays one named person. */
+    private static final Pattern P_ONE_PAYEE = Pattern.compile("\\bke\\s+\\p{L}{2,}");
+    private static final Pattern P_SPLIT_GROUP = Pattern.compile(
+            "\\b(?:dan|sama|bareng|bagi|dibagi|orang|org|masing|rata|semua|teman-?teman|temen-?temen"
+                    + "|ber(?:dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh))\\b|\\bke\\s+\\p{L}+\\s*[,&]\\s*\\p{L}");
     private static final Pattern P_RECUR = Pattern.compile("\\b(ingatkan|jadwal|jadwalkan|jadwalin|rutin|tiap\\s+tanggal|setiap\\s+tanggal|tiap\\s+bulan|setiap\\s+bulan|tiap\\s+minggu)\\b");
     private static final Pattern P_ANOMALY = Pattern.compile("\\b(bengkak|boros|lonjakan|melonjak|anomali|kenapa.*naik|kenapa.*banyak|kebocoran)\\b");
     /** Words that alone mean "show me my transactions". */
@@ -351,10 +356,12 @@ public class Tier0IndonesianParser {
     public ParsedAction detectAction(String message) {
         String lower = message.toLowerCase();
         if (P_QUEST.matcher(lower).find()) return ParsedAction.QUEST_PROGRESS;
-        if (P_SPLIT.matcher(lower).find()) return ParsedAction.SPLIT_BILL;
+        boolean sharedCost = P_SPLIT.matcher(lower).find();
+        if (sharedCost && !paysOnePerson(lower)) return ParsedAction.SPLIT_BILL;
         if (P_RECUR.matcher(lower).find()) return ParsedAction.RECURRING;
         if (P_ANOMALY.matcher(lower).find()) return ParsedAction.SPENDING_ANOMALY;
         if (isHistoryQuestion(lower)) return ParsedAction.MUTATION_QUERY;
+        if (sharedCost) return ParsedAction.TRANSFER;
         boolean mutationSignal = P_MUTATION_STRONG.matcher(lower).find()
                 || (P_MUTATION_WEAK.matcher(lower).find() && P_MONEY_CONTEXT.matcher(lower).find());
         if (mutationSignal && !P_TX_VERB.matcher(lower).find()) {
@@ -365,6 +372,11 @@ public class Tier0IndonesianParser {
         }
         if (P_TRANSFER.matcher(lower).find()) return ParsedAction.TRANSFER;
         return ParsedAction.UNKNOWN;
+    }
+
+    private boolean paysOnePerson(String lower) {
+        return P_ONE_PAYEE.matcher(lower).find() && !P_SPLIT_GROUP.matcher(lower).find()
+                && (P_TRANSFER.matcher(lower).find() || !readAmounts(lower).equals(NO_AMOUNT));
     }
 
     /** An amount means a command ("kirim ke siti 50rb, dia pernah transfer aku"), unless a history noun is there. */

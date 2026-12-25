@@ -77,10 +77,26 @@ class NluRoutingPolicyTest {
     }
 
     @Test
-    void outOfScopeNeverRejectsAQuestQuestion() {
-        // "klaim hadiah tantangan hemat gimana caranya": model 2.0 says OOS 0.99; the Quest reply is read-only.
+    void confidentOutOfScopeRejectsAQuestKeywordInAnOffTopicQuestion() {
+        // "voucher hotel di bali murah": the keyword alone is not a Quest question.
         var quest = t0(ParsedAction.QUEST_PROGRESS, null, null, null);
-        assertThat(NluRoutingPolicy.decide(quest, oos(0.99)).outcome()).isEqualTo(Outcome.KEEP_TIER0);
+        assertThat(NluRoutingPolicy.decide(quest, oos(0.99)).outcome()).isEqualTo(Outcome.REJECT_OUT_OF_SCOPE);
+    }
+
+    @Test
+    void onlyAReadingThatCanMoveMoneyNeedsTheUsersChoice() {
+        var mutation = t0(ParsedAction.MUTATION_QUERY, null, null, null);
+        var topup = t0(ParsedAction.TOPUP_EWALLET, null, null, null);
+        assertThat(needsChoice(mutation, "SPENDING_ANOMALY")).isFalse();
+        assertThat(needsChoice(mutation, "QUEST_PROGRESS")).isFalse();
+        assertThat(needsChoice(mutation, "TOPUP_EWALLET")).isTrue();
+        assertThat(needsChoice(topup, "MUTATION_QUERY")).isTrue();
+        assertThat(needsChoice(topup, "TRANSFER")).isTrue();
+        assertThat(needsChoice(mutation, "MUTATION_QUERY")).as("agreement").isFalse();
+    }
+
+    private static boolean needsChoice(Tier0Result tier0, String modelLabel) {
+        return NluRoutingPolicy.needsUserChoice(tier0.action(), NluRoutingPolicy.decide(tier0, accepted(modelLabel, 0.98)));
     }
 
     @Test
@@ -144,6 +160,13 @@ class NluRoutingPolicyTest {
             assertThat(parser.parse(gift).action()).isEqualTo(ParsedAction.QUEST_PROGRESS);
             var d1 = NluRoutingPolicy.decide(parser.parse(gift), provider.analyze(gift).detail());
             assertThat(d1.action()).isEqualTo(ParsedAction.TRANSFER);
+
+            // Casual Quest questions must survive now that OOS may reject a Quest keyword (model 2.0 failed this).
+            for (String q : new String[]{"klaim hadiah tantangan hemat gimana caranya", "lencana baru apa yang kebuka",
+                    "voucher ku masih ada berapa", "progres aku sampai mana", "tukar voucher dimana"}) {
+                assertThat(NluRoutingPolicy.decide(parser.parse(q), provider.analyze(q).detail()).outcome())
+                        .as(q).isEqualTo(Outcome.KEEP_TIER0);
+            }
 
             // Complete commands stay as the regex read them.
             String cmd = "transfer ke siti 200rb";

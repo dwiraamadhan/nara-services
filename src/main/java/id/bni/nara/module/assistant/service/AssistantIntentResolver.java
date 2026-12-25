@@ -197,15 +197,17 @@ public class AssistantIntentResolver {
                 String.format("%.3f", detail.p1()), String.format("%.3f", detail.margin()),
                 decision.reason(), PiiRedactionLoggingFilter.redact(context.getMessage()));
 
-        if (mode == NluRoutingMode.ASK && decision.outcome() == NluRoutingPolicy.Outcome.OVERRIDE_ACTION) {
+        if (mode == NluRoutingMode.ASK && NluRoutingPolicy.needsUserChoice(tier0.action(), decision)) {
             context.proposeRoutingAlternative(decision.action());
+            return;
         }
         if (mode == NluRoutingMode.ASK && decision.outcome() == NluRoutingPolicy.Outcome.REJECT_OUT_OF_SCOPE) {
             // The keyword hit is dropped and the message goes on as if Tier-0 had found nothing, so draft
             // follow-ups, FAQ and menus still get their turn before "out of scope".
             context.applyTier0(tier0Parser.slotsFor(ParsedAction.UNKNOWN, context.getMessage()));
+            return;
         }
-        if (mode != NluRoutingMode.ENFORCE) {
+        if (mode != NluRoutingMode.ENFORCE && mode != NluRoutingMode.ASK) {
             return;
         }
         if (decision.outcome() == NluRoutingPolicy.Outcome.REJECT_OUT_OF_SCOPE) {

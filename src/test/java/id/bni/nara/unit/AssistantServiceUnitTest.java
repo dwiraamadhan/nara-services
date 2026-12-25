@@ -750,6 +750,18 @@ class AssistantServiceUnitTest {
     }
 
     @Test
+    void chat_askMode_followsTheModelWithoutAskingWhenBothReadingsOnlyShowData() {
+        stubModelReads("aku kebanyakan jajan ga sih", "SPENDING_ANOMALY", NluRoutingMode.ASK);
+        when(assistantAnalyticsService.handleSpendingAnomaly(eq("usr_01"), anyString()))
+                .thenAnswer(inv -> new AssistantChatResponse(inv.getArgument(1), "SPENDING_ANOMALY", "Total", null));
+
+        AssistantChatResponse response = assistantService.chat("usr_01",
+                new AssistantChatRequest("ses_38", "aku kebanyakan jajan ga sih", null, null, null), AssistantChannelEnum.TEXT.name());
+
+        assertThat(response.intentType()).isEqualTo(AssistantIntentTypeEnum.SPENDING_ANOMALY.name());
+    }
+
+    @Test
     void chat_shadowMode_keepsTheParserAnswerWithoutAsking() {
         stubModelReads("cek transfer minggu lalu", "MUTATION_QUERY", NluRoutingMode.SHADOW);
         stubTransferIntent();
