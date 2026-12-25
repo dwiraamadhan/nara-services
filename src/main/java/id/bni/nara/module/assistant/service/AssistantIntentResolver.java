@@ -200,6 +200,11 @@ public class AssistantIntentResolver {
         if (mode == NluRoutingMode.ASK && decision.outcome() == NluRoutingPolicy.Outcome.OVERRIDE_ACTION) {
             context.proposeRoutingAlternative(decision.action());
         }
+        if (mode == NluRoutingMode.ASK && decision.outcome() == NluRoutingPolicy.Outcome.REJECT_OUT_OF_SCOPE) {
+            // The keyword hit is dropped and the message goes on as if Tier-0 had found nothing, so draft
+            // follow-ups, FAQ and menus still get their turn before "out of scope".
+            context.applyTier0(tier0Parser.slotsFor(ParsedAction.UNKNOWN, context.getMessage()));
+        }
         if (mode != NluRoutingMode.ENFORCE) {
             return;
         }
@@ -720,9 +725,9 @@ public class AssistantIntentResolver {
         if (action != ParsedAction.MUTATION_QUERY || context.getMutationCriteria() != null) {
             return context.getMutationCriteria();
         }
-        ParsedMutationCriteria localWindow = tier0Parser.parseMutationCriteria(context.getMessage());
-        if (localWindow != null && localWindow.hasDateRange()) {
-            return localWindow;
+        ParsedMutationCriteria local = tier0Parser.parseMutationCriteria(context.getMessage());
+        if (local != null && (local.hasDateRange() || local.isIncomeQuery())) {
+            return local;
         }
         String period = extractedIntent.period() != null ? extractedIntent.period() : WibTimeUtil.currentPeriodYm();
         String categoryName = extractedIntent.categoryCode() != null

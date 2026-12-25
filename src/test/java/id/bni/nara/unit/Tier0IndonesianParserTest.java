@@ -278,4 +278,36 @@ class Tier0IndonesianParserTest {
     private static java.time.OffsetDateTime jan1(int year) {
         return java.time.OffsetDateTime.parse(year + "-01-01T00:00:00+07:00");
     }
+
+    @Test
+    void questionsAboutPastTransfersAreMutationQueries() {
+        for (String question : new String[]{
+                "riwayat transfer minggu lalu", "kapan terakhir aku isi saldo linkaja", "berapa kali aku topup gopay bulan ini",
+                "siapa aja yang ngirim duit ke aku bulan ini?", "last transfer gw ke dewi kapan", "ada transfer masuk hari ini gak?"}) {
+            assertThat(parser.parse(question).action()).as(question).isEqualTo(ParsedAction.MUTATION_QUERY);
+        }
+        for (String command : new String[]{
+                "transfer ke siti 50rb", "transfer lagi seperti terakhir kali ke siti", "kirim ke siti 50rb kayak yang pernah aku kirim",
+                "biaya transfer berapa total", "cara transfer ke bank lain", "ulangi transfer terakhir"}) {
+            assertThat(parser.parse(command).action()).as(command).isEqualTo(ParsedAction.TRANSFER);
+        }
+    }
+
+    @Test
+    void transferHistoryKeepsDirectionPersonAndPeriod() {
+        var toSiti = parser.parse("riwayat transfer ke siti bulan lalu").mutationCriteria();
+        assertThat(toSiti.categoryCode()).isEqualTo("OUTGOING_TRANSFER");
+        assertThat(toSiti.categoryLabel()).isEqualTo("Uang keluar ke Siti");
+        assertThat(toSiti.keywordFilter()).isEqualTo(" siti");
+
+        var fromBudi = parser.parse("apakah transfer dari pak budi minggu ini sudah masuk").mutationCriteria();
+        assertThat(fromBudi.categoryCode()).isEqualTo("INCOMING_TRANSFER");
+        assertThat(fromBudi.isIncomeQuery()).isTrue();
+        assertThat(fromBudi.keywordFilter()).isEqualTo(" budi");
+
+        // "mama" is a contact alias, not the holder name in the ledger: filtering on it would wrongly report Rp0.
+        assertThat(parser.parse("udah berapa kali aku kirim ke mama tahun ini").mutationCriteria().keywordFilter()).isNull();
+        assertThat(parser.parse("terakhir kali aku kirim duit ke siti tanggal berapa").mutationCriteria().periodLabel())
+                .isEqualTo("12 bulan terakhir");
+    }
 }

@@ -1467,7 +1467,7 @@ erDiagram
 - `onnx-local` (**aktif**): ONNX jika model ter-load. Jika tidak, dan `cloud-fallback-enabled=true`: OpenAI-compatible, lalu Gemini, lalu Disabled. Karena `cloud-fallback-enabled=false`, model yang gagal dimuat berarti Disabled (`GENERAL_HELP`), bukan LLM cloud.
 - `openai-compatible` / `gemini`: provider tersebut (jika dikonfigurasi).
 
-**`NluRoutingPolicy`** (hanya untuk hit Tier-0; dijalankan di mode **ENFORCE**; di mode **ASK**, yang dipakai `.env.example`, `OVERRIDE_ACTION` menjadi pertanyaan balik; **SHADOW** = log saja)
+**`NluRoutingPolicy`** (hanya untuk hit Tier-0; dijalankan di mode **ENFORCE**; di mode **ASK**, yang dipakai `.env.example`, `OVERRIDE_ACTION` menjadi pertanyaan balik dan `REJECT_OUT_OF_SCOPE` membuang tebakan kata kunci; **SHADOW** = log saja)
 
 | Keputusan | Kondisi |
 |---|---|

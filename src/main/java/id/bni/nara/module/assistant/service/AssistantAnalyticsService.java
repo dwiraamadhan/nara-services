@@ -14,6 +14,7 @@ import id.bni.nara.module.assistant.model.dto.response.AssistantMutationQueryPay
 import id.bni.nara.module.assistant.model.dto.response.AssistantQuestProgressPayload;
 import id.bni.nara.module.assistant.model.dto.response.AssistantSpendingAnomalyPayload;
 import id.bni.nara.module.assistant.model.dto.response.SpendingAnomalyItemDto;
+import id.bni.nara.module.assistant.parser.Tier0IndonesianParser;
 import id.bni.nara.module.assistant.parser.Tier0IndonesianParser.ParsedMutationCriteria;
 import id.bni.nara.module.assistant.repository.CategoryMonthlyBaselineRepository;
 import id.bni.nara.module.gamification.model.dto.response.BadgeItemDto;
@@ -64,7 +65,8 @@ public class AssistantAnalyticsService {
 
     public static boolean needsExtraMutationInsight(String rawMessage) {
         return rawMessage != null && !rawMessage.isBlank()
-                && (COMPARISON_QUERY.matcher(rawMessage).find() || TOP_SPEND_QUERY.matcher(rawMessage).find());
+                && (COMPARISON_QUERY.matcher(rawMessage).find() || TOP_SPEND_QUERY.matcher(rawMessage).find()
+                || Tier0IndonesianParser.isLastTimeQuestion(rawMessage));
     }
 
     @Transactional(readOnly = true)
@@ -125,6 +127,11 @@ public class AssistantAnalyticsService {
         StringBuilder reply = new StringBuilder(buildMutationReply(criteria, totalAmount, transactionCount));
         appendComparisonInsightIfRequested(reply, userId, criteria, filter, totalAmount, rawMessage);
         appendTopCategoriesInsightIfRequested(reply, userId, criteria, rawMessage);
+        if (Tier0IndonesianParser.isLastTimeQuestion(rawMessage) && !topTransactions.isEmpty()) {
+            CategoryTransactionItemDto newest = topTransactions.getFirst();
+            reply.append(' ').append(AssistantReplyMessageEnum.ANALYTICS_LAST_TRANSACTION.format(
+                    newest.dateLabel(), newest.subtitle(), IdrFormatter.formatIdr(newest.amount())));
+        }
 
         AssistantMutationQueryPayload payload = assistantMapper.toMutationQueryPayload(
                 criteria, totalAmount, transactionCount, topTransactions

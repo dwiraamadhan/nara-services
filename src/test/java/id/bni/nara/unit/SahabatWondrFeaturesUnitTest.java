@@ -43,6 +43,7 @@ import id.bni.nara.module.transactions.model.constants.LedgerEntryTypeEnum;
 import id.bni.nara.module.transactions.repository.AccountLedgerEntryRepository;
 import id.bni.nara.module.transactions.repository.projection.CategorySpendTotalProjection;
 import id.bni.nara.module.transactions.repository.projection.MutationAggregateProjection;
+import id.bni.nara.module.transactions.repository.projection.MutationTransactionProjection;
 import id.bni.nara.module.transfers.model.dto.response.TransferInquiryDataDto;
 import id.bni.nara.module.transfers.repository.RecipientRepository;
 import id.bni.nara.module.transfers.repository.TransferRepository;
@@ -194,6 +195,37 @@ class SahabatWondrFeaturesUnitTest {
 
         assertThat(resp.intentType()).isEqualTo(AssistantIntentTypeEnum.TOPUP_BILL_INTENT.name());
         assertThat(resp.replyText()).contains("GoPay").contains("Rp50.000").contains("konfirmasi & PIN");
+    }
+
+    @Test
+    void lastTimeQuestionNamesTheNewestTransaction() {
+        AssistantAnalyticsService analytics = new AssistantAnalyticsService(
+                accountLedgerEntryRepository, categoryMonthlyBaselineRepository,
+                privacyService, gamificationService, assistantMapper
+        );
+        MutationAggregateProjection agg = mock(MutationAggregateProjection.class);
+        when(agg.getTotalAmount()).thenReturn(BigDecimal.valueOf(2_500_000));
+        when(agg.getTransactionCount()).thenReturn(2L);
+        when(accountLedgerEntryRepository.findMutationAggregate(
+                anyString(), eq("DEBIT"), anyString(), eq(1), any(), any(), anyInt(), any(), anyInt(), any(), eq(1), eq("% SITI%")))
+                .thenReturn(agg);
+        MutationTransactionProjection newest = mock(MutationTransactionProjection.class);
+        when(newest.getMerchantName()).thenReturn("BNI · SITI RAHMAWATI");
+        when(newest.getEntryType()).thenReturn("DEBIT");
+        when(newest.getCategoryCode()).thenReturn("OUTGOING_TRANSFER");
+        when(newest.getAmount()).thenReturn(BigDecimal.valueOf(500_000));
+        when(newest.getCreatedAtUtc()).thenReturn(java.time.LocalDateTime.of(2026, 11, 25, 7, 20));
+        when(accountLedgerEntryRepository.findTop5MutationTransactions(
+                anyString(), anyString(), anyInt(), any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any()))
+                .thenReturn(List.of(newest));
+
+        String question = "kapan terakhir aku transfer ke siti";
+        assertThat(AssistantAnalyticsService.needsExtraMutationInsight(question)).isTrue();
+        String reply = analytics.handleMutationQuery("usr_01", "int_05",
+                new Tier0IndonesianParser().parse(question).mutationCriteria(), question).replyText();
+
+        assertThat(reply).contains("Uang keluar ke Siti dalam 12 bulan terakhir")
+                .contains("Yang terakhir 25 Nov 2026, BNI · SITI RAHMAWATI, sebesar Rp500.000.");
     }
 
     @Test

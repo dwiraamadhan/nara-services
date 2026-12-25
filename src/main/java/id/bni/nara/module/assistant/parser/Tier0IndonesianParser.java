@@ -142,6 +142,43 @@ public class Tier0IndonesianParser {
     private static final Pattern P_EWALLET_NAME = Pattern.compile("\\b(go\\s?pay|ovo|link\\s?aja|ewallet|e-wallet)\\b");
     private static final Pattern P_TRANSFER = Pattern.compile("\\b(" + TRANSFER_VERBS + ")\\b");
 
+    private static final String ME = "(?:aku|saya|gue|gua|gw)";
+    private static final String SEND = "(?:transfer(?:in|kan)?|kirim(?:in|kan)?|ngirim(?:in)?|tf(?:in|kan)?|trf(?:in)?)";
+    private static final Pattern P_HISTORY_NOUN = Pattern.compile("\\b(?:riwayat|mutasi|histor[iy]|rekap)\\b");
+    /** Asks about money that already moved, although it contains a transfer or top-up verb. */
+    private static final Pattern P_HISTORY_QUESTION = Pattern.compile(
+            "\\b(?:kapan\\b.*\\b(?:terakhir|pernah)|terakhir\\s+kali|kali\\s+terakhir|last\\s+transfer"
+                    + "|(?:berapa|brapa)\\s+(?:kali|total)|total\\b.*\\bberapa|how\\s+many\\s+times"
+                    + "|(?<!belum )pernah\\s+(?:gak|ga|nggak|ngga|" + ME + "|" + SEND + ")"
+                    + "|(?:transfer(?:an)?|uang|duit|dana)\\s+(?:yang\\s+)?(?:masuk|keluar)|transfer(?:an)?\\s+dari\\b.*\\bmasuk|incoming"
+                    + "|siapa\\s+(?:(?:aja|saja)\\s+)?yang\\s+(?:\\w+\\s+)?" + SEND
+                    + "|" + SEND + "\\s+ke\\s+siapa\\s+(?:aja|saja))\\b");
+    /** "biaya transfer berapa total" asks about the feature; "transfer lagi seperti terakhir kali" is a command. */
+    private static final Pattern P_NOT_HISTORY = Pattern.compile("\\b(?:biaya\\w*|admin|fee|limit\\w*|maksimal|cara\\w*"
+            + "|(?:seperti|kayak|kaya)\\s+(?:yang\\s+)?terakhir)\\b");
+    private static final Pattern YEAR_NUMBER = Pattern.compile("\\b20\\d{2}\\b");
+    private static final Pattern LAST_TIME_QUESTION = Pattern.compile(
+            "(?i)\\b(?:kapan\\b.*\\b(?:terakhir|pernah)|terakhir\\s+kali|kali\\s+terakhir|last\\s+transfer|siapa\\b.*\\bterakhir)\\b");
+    private static final Pattern EVER_QUESTION = Pattern.compile("\\bpernah\\b");
+    private static final Pattern INCOMING_TRANSFER = Pattern.compile(
+            "\\b(?:transfer(?:an)?|kiriman)\\b(?:\\s+\\w+){0,6}\\s+masuk\\b|\\bincoming\\s+transfer"
+                    + "|\\b" + SEND + "\\s+(?:(?:uang|duit|dana)\\s+)?ke\\s+(?:rekeningku|(?:rekening\\s+)?" + ME + ")\\b");
+    private static final Pattern OUTGOING_TRANSFER = Pattern.compile("\\b(?:" + SEND + "|uang keluar)\\b");
+    /** The first name after "ke"/"dari", skipping "rekening" and titles; ledger rows carry the holder's name. */
+    private static final Pattern COUNTERPARTY = Pattern.compile(
+            "\\b(ke|dari)\\s+(?:(?:rekening|rek|pak|bapak|bu|mas|mbak|mba|kak|bang|om|tante|si)\\s+)*(\\p{L}{3,})\\b");
+    /**
+     * Words after "ke"/"dari" that are not a holder name: periods, pronouns, places, and family words. A family
+     * word is a contact alias, so searching the ledger for "mama" would wrongly report zero.
+     */
+    private static final Set<String> NOT_A_COUNTERPARTY = Set.of(
+            "aku", "saya", "gue", "gua", "rekening", "rekeningku", "siapa", "orang", "mana", "sini", "sana", "luar",
+            "semua", "bank", "awal", "akhir", "bulan", "minggu", "tahun", "hari", "tanggal", "kemarin", "kemaren",
+            "ibu", "bapak", "ayah", "mama", "mamah", "papa", "papah", "bunda", "umi", "abi", "adik", "adek", "kakak",
+            "kakek", "nenek", "anak", "istri", "suami", "pacar", "keluarga", "ortu", "teman", "temen", "tante",
+            "gopay", "ovo", "dana", "linkaja", "shopeepay", "ewallet", "wallet", "wondr", "tabungan", "yang", "ada"
+    );
+
     /**
      * Intent keywords eligible for typo correction. Deliberately excludes amount words
      * ("juta", "ribu"), month names, and short tokens, so a name like "Juna" is never turned
@@ -317,6 +354,7 @@ public class Tier0IndonesianParser {
         if (P_SPLIT.matcher(lower).find()) return ParsedAction.SPLIT_BILL;
         if (P_RECUR.matcher(lower).find()) return ParsedAction.RECURRING;
         if (P_ANOMALY.matcher(lower).find()) return ParsedAction.SPENDING_ANOMALY;
+        if (isHistoryQuestion(lower)) return ParsedAction.MUTATION_QUERY;
         boolean mutationSignal = P_MUTATION_STRONG.matcher(lower).find()
                 || (P_MUTATION_WEAK.matcher(lower).find() && P_MONEY_CONTEXT.matcher(lower).find());
         if (mutationSignal && !P_TX_VERB.matcher(lower).find()) {
@@ -327,6 +365,21 @@ public class Tier0IndonesianParser {
         }
         if (P_TRANSFER.matcher(lower).find()) return ParsedAction.TRANSFER;
         return ParsedAction.UNKNOWN;
+    }
+
+    /** An amount means a command ("kirim ke siti 50rb, dia pernah transfer aku"), unless a history noun is there. */
+    private boolean isHistoryQuestion(String lower) {
+        boolean namesTransaction = P_TX_VERB.matcher(lower).find() || P_TOPUP_VERB.matcher(lower).find();
+        if (!namesTransaction || P_NOT_HISTORY.matcher(lower).find()) {
+            return false;
+        }
+        return P_HISTORY_NOUN.matcher(lower).find() || (P_HISTORY_QUESTION.matcher(lower).find()
+                && readAmounts(YEAR_NUMBER.matcher(lower).replaceAll(" ")).equals(NO_AMOUNT));
+    }
+
+    /** "kapan terakhir aku transfer ke andi", "siapa yang terakhir kirim uang ke aku": wants the newest transaction. */
+    public static boolean isLastTimeQuestion(String message) {
+        return message != null && LAST_TIME_QUESTION.matcher(message).find();
     }
 
     /**
@@ -355,6 +408,8 @@ public class Tier0IndonesianParser {
 
     private record AmountReading(Long amount, boolean conflicting) {
     }
+
+    private static final AmountReading NO_AMOUNT = new AmountReading(null, false);
 
     /**
      * "dari", "bukan", "gak jadi", "batal" right before an amount mark it as the value being replaced;
@@ -531,6 +586,11 @@ public class Tier0IndonesianParser {
         String lower = message.toLowerCase();
         ParsedMutationCriteria base = monthCriteria(lower, YearMonth.from(nowWib));
         DateWindow window = dateWindow(lower, nowWib);
+        if (window == null && (isLastTimeQuestion(lower) || EVER_QUESTION.matcher(lower).find())
+                && !lower.matches(".*\\bbulan (ini|lalu|kemarin)\\b.*") && !mentionsMonth(lower)) {
+            // Without a period, "this month" would wrongly answer "never".
+            window = new DateWindow("12 bulan terakhir", nowWib.minusMonths(12), null);
+        }
         if (window == null) {
             return base;
         }
@@ -620,7 +680,7 @@ public class Tier0IndonesianParser {
             }
         }
 
-        boolean isIncome = lower.matches(".*\\b(pemasukan|gaji|uang masuk)\\b.*");
+        boolean isIncome = lower.matches(".*\\b(pemasukan|gaji|uang masuk|incoming)\\b.*");
 
         if (lower.matches(".*\\b(tiket pesawat|pesawat|penerbangan)\\b.*")) {
             return new ParsedMutationCriteria(period, periodLabel, null, "Tiket Pesawat", "PESAWAT", false);
@@ -632,7 +692,7 @@ public class Tier0IndonesianParser {
         if (lower.matches(".*\\b(transport|transportasi|ojek|kereta|commuter|bensin)\\b.*")) {
             return new ParsedMutationCriteria(period, periodLabel, "TRANSPORT", "Transportasi", null, false);
         }
-        if (lower.matches(".*\\b(topup|top-up|top up|gopay|ovo|ewallet|e-wallet)\\b.*")) {
+        if (lower.matches(".*\\b(topup|top-up|top up|gopay|ovo|linkaja|ewallet|e-wallet)\\b.*")) {
             return new ParsedMutationCriteria(period, periodLabel, "TOPUP", "Top-up", null, false);
         }
         if (lower.matches(".*\\b(belanja|shopping|marketplace)\\b.*")) {
@@ -641,12 +701,37 @@ public class Tier0IndonesianParser {
         if (lower.matches(".*\\b(kesehatan|apotek|obat|dokter)\\b.*")) {
             return new ParsedMutationCriteria(period, periodLabel, "HEALTH", "Kesehatan", null, false);
         }
-        if (lower.matches(".*\\b(transfer|uang keluar)\\b.*")) {
-            return new ParsedMutationCriteria(period, periodLabel, "OUTGOING_TRANSFER", "Uang keluar", null, false);
+        boolean mentionsSalary = lower.matches(".*\\b(gaji|salary)\\b.*");
+        boolean mentionsOutgoing = lower.contains("keluar");
+        if (!mentionsSalary && !mentionsOutgoing && INCOMING_TRANSFER.matcher(lower).find()) {
+            return transferCriteria(period, periodLabel, true, lower);
+        }
+        if (OUTGOING_TRANSFER.matcher(lower).find() && (!isIncome || mentionsOutgoing)) {
+            return transferCriteria(period, periodLabel, false, lower);
         }
         if (lower.matches(".*\\bgaji\\b.*")) {
             return new ParsedMutationCriteria(period, periodLabel, "SALARY", "Gaji", null, true);
         }
         return new ParsedMutationCriteria(period, periodLabel, null, isIncome ? "Pemasukan" : "Semua Pengeluaran", null, isIncome);
+    }
+
+    /** Transfers in one direction, narrowed to the named person when there is one ("riwayat transfer ke siti"). */
+    private static ParsedMutationCriteria transferCriteria(String period, String periodLabel,
+                                                           boolean incoming, String lower) {
+        String direction = incoming ? "dari" : "ke";
+        String label = incoming ? "Uang masuk" : "Uang keluar";
+        String keyword = null;
+        Matcher m = COUNTERPARTY.matcher(lower);
+        while (m.find()) {
+            String name = m.group(2);
+            if (m.group(1).equals(direction) && !NOT_A_COUNTERPARTY.contains(name) && !MONTH_KEYWORDS.containsKey(name)) {
+                // The leading space matches whole first words only ("BNI · ANDI PRATAMA", not "SANDI").
+                keyword = " " + name;
+                label += " " + direction + " " + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+                break;
+            }
+        }
+        return new ParsedMutationCriteria(period, periodLabel, incoming ? "INCOMING_TRANSFER" : "OUTGOING_TRANSFER",
+                label, keyword, incoming);
     }
 }

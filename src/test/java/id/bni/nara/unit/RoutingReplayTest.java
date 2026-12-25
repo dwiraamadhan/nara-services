@@ -22,13 +22,13 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Replays labelled sentences through the real Tier-0 parser, the real ONNX model, and
- * {@link NluRoutingPolicy}, comparing the three routing modes. Skipped when the model or the validation
+ * {@link NluRoutingPolicy}, comparing the routing modes. Skipped when the model or the validation
  * split (nlp-training/data/val.jsonl, created by prepare_dataset.py) is missing. The report is written to
  * target/routing-replay.txt and summarised in docs/NLU_ASSISTANT.md.
  */
 class RoutingReplayTest {
 
-    private record Row(String text, String label) {
+    private record Row(String text, String label, String subgroup) {
     }
 
     /** What the app would do with the message in each mode: the final action, OOS, or UNKNOWN (help text). */
@@ -40,16 +40,18 @@ class RoutingReplayTest {
 
     @Test
     void enforceModeIsAtLeastAsAccurateAsTier0OnlyOnHeldOutSentences() throws Exception {
-        replay(Path.of("nlp-training/data/val.jsonl"), Path.of("target/routing-replay.txt"), true);
+        replay(Path.of("nlp-training/data/val.jsonl"), Path.of("target/routing-replay.txt"), "", true);
     }
 
     /** Hand-written sentences whose misses are never copied into the training data: a report, not a gate. */
     @Test
     void reportsRoutingModesOnTheBlindHoldout() throws Exception {
-        replay(Path.of("nlp-training/eval/holdout_blind.jsonl"), Path.of("target/routing-replay-blind.txt"), false);
+        Path blind = Path.of("nlp-training/eval/holdout_blind.jsonl");
+        replay(blind, Path.of("target/routing-replay-blind.txt"), "blind_", false);
+        replay(blind, Path.of("target/routing-replay-blind-persona.txt"), "persona_", false);
     }
 
-    private static void replay(Path valPath, Path reportPath, boolean gate) throws Exception {
+    private static void replay(Path valPath, Path reportPath, String subgroupPrefix, boolean gate) throws Exception {
         assumeTrue(Files.isRegularFile(valPath), "run `uv run prepare_dataset.py` in nlp-training first");
 
         ObjectMapper mapper = new ObjectMapper();
@@ -58,7 +60,10 @@ class RoutingReplayTest {
         for (String line : Files.readAllLines(valPath)) {
             if (!line.isBlank()) {
                 JsonNode n = mapper.readTree(line);
-                rows.add(new Row(n.path("text").asString(), n.path("label").asString()));
+                Row row = new Row(n.path("text").asString(), n.path("label").asString(), n.path("subgroup").asString(""));
+                if (row.subgroup().startsWith(subgroupPrefix)) {
+                    rows.add(row);
+                }
             }
         }
 
@@ -79,6 +84,8 @@ class RoutingReplayTest {
             int askedNeeded = 0;
             int askedNeedlessly = 0;
             int askedOos = 0;
+            int askCorrect = 0;
+            int askLeak = 0;
             StringBuilder report = new StringBuilder();
 
             for (Row r : rows) {
@@ -102,9 +109,11 @@ class RoutingReplayTest {
                             : of(t0.action());
                 }
 
-                // ASK: the user is asked exactly when ENFORCE would replace the action.
-                boolean asks = t0.action() != ParsedAction.UNKNOWN
-                        && NluRoutingPolicy.decide(t0, analysis.detail()).outcome() == Outcome.OVERRIDE_ACTION;
+                // ASK: the user is asked exactly when ENFORCE would replace the action; a rejected Tier-0 hit
+                // is dropped, so the model answers as it does for UNKNOWN.
+                Outcome outcome = NluRoutingPolicy.decide(t0, analysis.detail()).outcome();
+                boolean asks = outcome == Outcome.OVERRIDE_ACTION;
+                Final ask = outcome == Outcome.REJECT_OUT_OF_SCOPE ? modelFinal(analysis) : off;
                 if (asks) {
                     if ("OUT_OF_SCOPE".equals(r.label())) {
                         askedOos++;
@@ -121,11 +130,13 @@ class RoutingReplayTest {
                     regexOnlyLeak += leaks(regexOnly);
                     offLeak += leaks(off);
                     enforceLeak += leaks(enforce);
+                    askLeak += asks ? 0 : leaks(ask);
                 } else {
                     inDomain++;
                     regexOnlyCorrect += regexOnly.name().equals(r.label()) ? 1 : 0;
                     offCorrect += off.name().equals(r.label()) ? 1 : 0;
                     enforceCorrect += enforce.name().equals(r.label()) ? 1 : 0;
+                    askCorrect += !asks && ask.name().equals(r.label()) ? 1 : 0;
                 }
                 if (!off.equals(enforce) || (!isOos && !enforce.name().equals(r.label())) || (isOos && leaks(enforce) == 1)) {
                     report.append(String.format("  label=%-16s regex=%-16s off=%-16s enforce=%-16s | %s%n",
@@ -137,11 +148,13 @@ class RoutingReplayTest {
                     "Held-out sentences: %d (%d in-domain, %d out-of-scope)%n"
                             + "In-domain routed correctly : regex-only %d/%d | off %d/%d | enforce %d/%d%n"
                             + "Out-of-scope leaked as action: regex-only %d/%d | off %d/%d | enforce %d/%d%n"
+                            + "ASK mode: in-domain answered right without a question %d/%d | out-of-scope leaked %d/%d%n"
                             + "ASK mode questions: %d on misread in-domain, %d on correctly read in-domain (of %d), %d on out-of-scope%n"
                             + "Rows where a mode differs from the label or from OFF:%n%s",
                     rows.size(), inDomain, oos,
                     regexOnlyCorrect, inDomain, offCorrect, inDomain, enforceCorrect, inDomain,
                     regexOnlyLeak, oos, offLeak, oos, enforceLeak, oos,
+                    askCorrect, inDomain, askLeak, oos,
                     askedNeeded, askedNeedlessly, offCorrect, askedOos, report);
             Files.createDirectories(Path.of("target"));
             Files.writeString(reportPath, summary);

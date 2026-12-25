@@ -55,7 +55,7 @@ Artefak output disimpan di `models/nara-intent-onnx/` (`model.quant.onnx`, `toke
 - **Kegagalan di file ini tidak boleh disalin atau diparafrasa ke data latih.** Perbaiki polanya dengan kalimat lain.
 - `prepare_dataset.py` gagal bila ada baris data latih yang kemiripannya >= 0.80 (cosine TF-IDF karakter 3-5).
 - Hasilnya (`holdout_blind_metrics` di `eval_report.json`) hanya laporan: tidak dipakai untuk kalibrasi, memilih epoch, atau memilih seed.
-- Baris `blind_ai` ditulis AI. Baris `blind_tim` ditulis tim dan paling mewakili nasabah. Untuk menambah, isi `eval/blind_tim.csv` (`TEXT,LABEL`), lalu:
+- Baris `blind_ai` dan `persona_*` ditulis AI. Baris `blind_tim` ditulis tim dan paling mewakili nasabah. Untuk menambah, isi `eval/blind_tim.csv` (`TEXT,LABEL`), lalu:
 
 ```bash
 uv run import_labeled_logs.py eval/blind_tim.csv --holdout eval/holdout_blind.jsonl --holdout-fraction 1 --subgroup blind_tim --apply

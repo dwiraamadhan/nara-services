@@ -91,6 +91,12 @@ class NluRoutingPolicyTest {
     }
 
     @Test
+    void outOfScopeNeverRejectsAQuestionAboutPastTransfers() {
+        var history = new Tier0IndonesianParser().parse("kapan terakhir aku transfer ke dewi");
+        assertThat(NluRoutingPolicy.decide(history, oos(0.99)).outcome()).isEqualTo(Outcome.KEEP_TIER0);
+    }
+
+    @Test
     void completeTier0CommandsAreNeverOverruled() {
         var transfer = t0(ParsedAction.TRANSFER, 200_000L, "siti", null);
         assertThat(NluRoutingPolicy.decide(transfer, oos(0.99)).outcome()).isEqualTo(Outcome.KEEP_TIER0);

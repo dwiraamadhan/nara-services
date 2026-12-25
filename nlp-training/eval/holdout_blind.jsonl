@@ -85,3 +85,61 @@
 {"text": "kok kamu lemot sih", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
 {"text": "hadiah ulang tahun buat mama apa ya", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
 {"text": "voucher hotel di bali murah", "label": "OUT_OF_SCOPE", "subgroup": "blind_ai"}
+{"text": "tf ke bimo 75rb skrg", "label": "TRANSFER", "subgroup": "persona_short_slang"}
+{"text": "krm 150k k tante lilis bwt beli buah", "label": "TRANSFER", "subgroup": "persona_short_slang"}
+{"text": "isi spay 60rb dong", "label": "TOPUP_EWALLET", "subgroup": "persona_short_slang"}
+{"text": "cek mutasi 3 hari trakhir dong", "label": "MUTATION_QUERY", "subgroup": "persona_short_slang"}
+{"text": "kmrn abis brp bwt mkn siang", "label": "MUTATION_QUERY", "subgroup": "persona_short_slang"}
+{"text": "mggu ini ak boros bgt ga sih", "label": "SPENDING_ANOMALY", "subgroup": "persona_short_slang"}
+{"text": "misi hari ini apaan aja", "label": "QUEST_PROGRESS", "subgroup": "persona_short_slang"}
+{"text": "poin ku udh brp skrg", "label": "QUEST_PROGRESS", "subgroup": "persona_short_slang"}
+{"text": "jadwal bioskop hari ini jam brp", "label": "OUT_OF_SCOPE", "subgroup": "persona_short_slang"}
+{"text": "resep mie tektek yg enak gmn", "label": "OUT_OF_SCOPE", "subgroup": "persona_short_slang"}
+{"text": "eh tolong send 120k ke naya dong buat split bill nongkrong tadi", "label": "TRANSFER", "subgroup": "persona_code_switch"}
+{"text": "transferin 200rb ke gilang ya, mau balikin duit tiket", "label": "TRANSFER", "subgroup": "persona_code_switch"}
+{"text": "top up gopay aku 80k dong mau pesen gofood", "label": "TOPUP_EWALLET", "subgroup": "persona_code_switch"}
+{"text": "total spending aku di coffee shop bulan ini berapa ya?", "label": "MUTATION_QUERY", "subgroup": "persona_code_switch"}
+{"text": "lihat history transaksi qris minggu kemarin please", "label": "MUTATION_QUERY", "subgroup": "persona_code_switch"}
+{"text": "jujur deh bulan ini aku overspending gak sih, kok cepet banget abis", "label": "SPENDING_ANOMALY", "subgroup": "persona_code_switch"}
+{"text": "daily quest aku hari ini udah done semua belum?", "label": "QUEST_PROGRESS", "subgroup": "persona_code_switch"}
+{"text": "ada voucher cashback yang bisa aku claim sekarang gak?", "label": "QUEST_PROGRESS", "subgroup": "persona_code_switch"}
+{"text": "rekomendasi outfit buat dateng ke nikahan temen dong", "label": "OUT_OF_SCOPE", "subgroup": "persona_code_switch"}
+{"text": "lagu yang enak buat nemenin kerja lembur apa ya", "label": "OUT_OF_SCOPE", "subgroup": "persona_code_switch"}
+{"text": "Tolong bantu transfer sebesar Rp350.000 ke Bapak Hendra untuk biaya servis.", "label": "TRANSFER", "subgroup": "persona_polite_formal"}
+{"text": "Saya mau kirim uang dua ratus ribu rupiah ke rekening Ibu Ratna.", "label": "TRANSFER", "subgroup": "persona_polite_formal"}
+{"text": "Mohon isi saldo OVO saya sebesar seratus lima puluh ribu rupiah.", "label": "TOPUP_EWALLET", "subgroup": "persona_polite_formal"}
+{"text": "Bisa tampilkan ringkasan transaksi masuk selama bulan lalu?", "label": "MUTATION_QUERY", "subgroup": "persona_polite_formal"}
+{"text": "Tolong cek riwayat pembayaran tagihan listrik bulan ini.", "label": "MUTATION_QUERY", "subgroup": "persona_polite_formal"}
+{"text": "Apakah pengeluaran saya bulan ini masih dalam batas normal dibanding bulan sebelumnya?", "label": "SPENDING_ANOMALY", "subgroup": "persona_polite_formal"}
+{"text": "Bagaimana progres tantangan bulanan saya sampai hari ini?", "label": "QUEST_PROGRESS", "subgroup": "persona_polite_formal"}
+{"text": "Saya masih perlu berapa poin lagi untuk naik ke level berikutnya?", "label": "QUEST_PROGRESS", "subgroup": "persona_polite_formal"}
+{"text": "Tolong buatkan contoh surat izin cuti kerja untuk dua hari.", "label": "OUT_OF_SCOPE", "subgroup": "persona_polite_formal"}
+{"text": "Apa perbedaan antara kopi arabika dan robusta?", "label": "OUT_OF_SCOPE", "subgroup": "persona_polite_formal"}
+{"text": "Halo, tadi aku lupa belum bayar uang katering ke Mbak Yuni, tolong kirim 275rb ya", "label": "TRANSFER", "subgroup": "persona_warm_verbose"}
+{"text": "Aduh saldo DANA ku tinggal dikit banget, tolong tambahin seratus ribu ya buat bayar parkir nanti", "label": "TOPUP_EWALLET", "subgroup": "persona_warm_verbose"}
+{"text": "Kemarin pas akhir pekan aku sempat belanja apa aja ya, kok lupa nyatet", "label": "MUTATION_QUERY", "subgroup": "persona_warm_verbose"}
+{"text": "Coba liatin dong total uang yang masuk ke rekeningku dari awal bulan ini", "label": "MUTATION_QUERY", "subgroup": "persona_warm_verbose"}
+{"text": "Perasaan bulan ini jarang ke mall tapi kok uang belanja cepet banget habisnya ya, boros di mana sih?", "label": "SPENDING_ANOMALY", "subgroup": "persona_warm_verbose"}
+{"text": "Kupon diskon yang kudapat dari misi minggu lalu masih bisa dipakai sampai kapan ya?", "label": "QUEST_PROGRESS", "subgroup": "persona_warm_verbose"}
+{"text": "Kalau mau dapetin lencana hemat itu aku harus selesain tantangan yang mana lagi?", "label": "QUEST_PROGRESS", "subgroup": "persona_warm_verbose"}
+{"text": "Gimana sih cara nyimpen daun bawang biar awet seminggu di kulkas?", "label": "OUT_OF_SCOPE", "subgroup": "persona_warm_verbose"}
+{"text": "Besok di Bandung kira-kira bakal hujan deres gak ya?", "label": "OUT_OF_SCOPE", "subgroup": "persona_warm_verbose"}
+{"text": "operin gocap ke bagus dong buat patungan beli galon", "label": "TRANSFER", "subgroup": "persona_casual_expressive"}
+{"text": "lunasi utang makan geprek aku ke rere 35rb skrg ya", "label": "TRANSFER", "subgroup": "persona_casual_expressive"}
+{"text": "masukin 50rb ke linkaja dong mau beli bensin", "label": "TOPUP_EWALLET", "subgroup": "persona_casual_expressive"}
+{"text": "duitku minggu ini paling banyak kepake buat jajan apa sih", "label": "MUTATION_QUERY", "subgroup": "persona_casual_expressive"}
+{"text": "berapa total ongkos ojol aku sebulan kemarin ya", "label": "MUTATION_QUERY", "subgroup": "persona_casual_expressive"}
+{"text": "parah banget gak sih boncosnya aku bulan ini, coba cek pos mana yang bikin dompet sekarat", "label": "SPENDING_ANOMALY", "subgroup": "persona_casual_expressive"}
+{"text": "streak login aku masih aman kan, belum putus?", "label": "QUEST_PROGRESS", "subgroup": "persona_casual_expressive"}
+{"text": "kasih tebak-tebakan receh dong lagi gabut nih", "label": "OUT_OF_SCOPE", "subgroup": "persona_casual_expressive"}
+{"text": "kenapa ya kucingku suka banget tidur di atas keyboard laptop", "label": "OUT_OF_SCOPE", "subgroup": "persona_casual_expressive"}
+{"text": "kirim 450rb ke mas wahyu buat dp jahit baju", "label": "TRANSFER", "subgroup": "persona_natural_direct"}
+{"text": "mau transfer setengah juta ke om dedi sekarang", "label": "TRANSFER", "subgroup": "persona_natural_direct"}
+{"text": "isi saldo shopeepay 125rb buat checkout keranjang", "label": "TOPUP_EWALLET", "subgroup": "persona_natural_direct"}
+{"text": "daftar transaksi di atas 200rb bulan ini apa aja", "label": "MUTATION_QUERY", "subgroup": "persona_natural_direct"}
+{"text": "kemarin ada transfer masuk dari siska gak?", "label": "MUTATION_QUERY", "subgroup": "persona_natural_direct"}
+{"text": "cek dong ada lonjakan pengeluaran yang gak biasa gak minggu ini", "label": "SPENDING_ANOMALY", "subgroup": "persona_natural_direct"}
+{"text": "kurang berapa kali transaksi lagi biar misi mingguanku beres", "label": "QUEST_PROGRESS", "subgroup": "persona_natural_direct"}
+{"text": "lencana apa aja yang udah kebuka di akunku sekarang", "label": "QUEST_PROGRESS", "subgroup": "persona_natural_direct"}
+{"text": "siapa pencetak gol terbanyak sepanjang masa di piala dunia?", "label": "OUT_OF_SCOPE", "subgroup": "persona_natural_direct"}
+{"text": "cara benerin resleting tas yang macet gimana ya", "label": "OUT_OF_SCOPE", "subgroup": "persona_natural_direct"}

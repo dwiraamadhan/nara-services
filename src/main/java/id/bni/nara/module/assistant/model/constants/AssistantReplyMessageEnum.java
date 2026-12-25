@@ -128,6 +128,7 @@ public enum AssistantReplyMessageEnum {
     ANALYTICS_PERIOD_ON(" pada %s"),
     ANALYTICS_MUTATION_EMPTY("Tidak ditemukan transaksi %s%s (Total: Rp0)."),
     ANALYTICS_MUTATION_SUMMARY("Total %s%s adalah %s (%d transaksi)."),
+    ANALYTICS_LAST_TRANSACTION("Yang terakhir %s, %s, sebesar %s."),
     ANALYTICS_ANOMALY_PRIVACY_DISABLED(
             "Analisis lonjakan pengeluaran dinonaktifkan di AI Privacy Vault. Aktifkan izin analisis di Pengaturan Privasi untuk melihat anomali."),
     ANALYTICS_ANOMALY_CONTROLLED(
